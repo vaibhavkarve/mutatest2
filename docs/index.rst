@@ -1,7 +1,7 @@
 Mutatest: Python mutation testing
 =================================
 
-|  |py-versions| |license| |ci-azure| |ci-travis| |docs| |coverage| |black|
+|  |py-versions| |license| |ci-github| |docs| |black|
 |  |pypi-version| |pypi-status| |pypi-format| |pypi-downloads|
 |  |conda-version| |conda-recipe| |conda-platform| |conda-downloads|
 
@@ -26,7 +26,7 @@ Features:
     - Flexible enough to run on a `whole package <https://mutatest.readthedocs.io/en/latest/commandline.html#auto-detected-package-structures>`_
       or a `single file <https://mutatest.readthedocs.io/en/latest/commandline.html#specifying-source-files-and-test-commands>`_.
     - Includes an `API for custom mutation controls <https://mutatest.readthedocs.io/en/latest/modules.html>`_.
-    - Tested on Linux, Windows, and MacOS with `Azure pipelines <https://dev.azure.com/evankepner/mutatest/_build/latest?definitionId=1&branchName=master>`_.
+    - CI runs on Linux, Windows, and macOS with GitHub Actions.
     - Full strict static type annotations throughout the source code and the API.
 
 
@@ -237,18 +237,12 @@ Indices and tables
 .. |pypi-downloads| image:: https://pepy.tech/badge/mutatest
     :target: https://pepy.tech/project/mutatest
     :alt: PyPI Downloads
-.. |ci-travis| image:: https://travis-ci.org/EvanKepner/mutatest.svg?branch=master
-    :target: https://travis-ci.org/EvanKepner/mutatest
-    :alt: TravisCI
-.. |ci-azure| image:: https://dev.azure.com/evankepner/mutatest/_apis/build/status/EvanKepner.mutatest?branchName=master
-    :target: https://dev.azure.com/evankepner/mutatest/_build/latest?definitionId=1&branchName=master
-    :alt: Azure Pipelines
+.. |ci-github| image:: https://github.com/gliptak/mutatest2/actions/workflows/ci.yml/badge.svg
+    :target: https://github.com/gliptak/mutatest2/actions/workflows/ci.yml
+    :alt: GitHub Actions CI
 .. |docs| image:: https://readthedocs.org/projects/mutatest/badge/?version=latest
     :target: https://mutatest.readthedocs.io/en/latest/?badge=latest
     :alt: RTD status
-.. |coverage| image:: https://codecov.io/gh/EvanKepner/mutatest/branch/master/graph/badge.svg
-    :target: https://codecov.io/gh/EvanKepner/mutatest
-    :alt: CodeCov
 .. |black| image:: https://img.shields.io/badge/code%20style-black-000000.svg
     :target: https://github.com/psf/black
     :alt: Black

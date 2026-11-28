@@ -45,7 +45,7 @@ Features
     - Capable of running parallel mutation trials with multiprocessing.
     - Flexible enough to run on a whole package or a single file.
     - Includes an API for custom mutation controls.
-    - Tested on Linux. Relies on the upstream project's tests on Windows, and MacOS.
+    - CI runs on Linux, Windows, and macOS with Python 3.11 through 3.15.
     - Full strict static type annotations throughout the source code and the API.
 
 Install
@@ -56,6 +56,19 @@ Install from `PyPI <https://pypi.org/project/mutatest2/>`_:
 .. code-block:: bash
 
     $ pip install mutatest2
+
+Development
+-----------
+
+Run the test suite with ``uv``:
+
+.. code-block:: bash
+
+    $ uv run --locked --group tests --group qa --group build pytest
+
+GitHub Actions uploads coverage using Codecov's OIDC authentication without a
+stored upload token. The repository must be enabled in Codecov for uploads to
+succeed; upload failures do not fail the test job.
 
 
 Example Output
@@ -117,6 +130,3 @@ license, ``mutatest`` is free and open source software, so is ``mutatest2``.
 .. |pypi-downloads| image:: https://pepy.tech/badge/mutatest2
     :target: https://pepy.tech/project/mutatest2
     :alt: PyPI Downloads
-.. |coverage| image:: https://codecov.io/gh/vaibhavkarve/mutatest2/branch/master/graph/badge.svg
-    :target: https://codecov.io/gh/vaibhavkarve/mutatest2
-    :alt: CodeCov
