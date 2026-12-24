@@ -9,19 +9,21 @@ import contextlib
 import importlib
 import itertools
 import logging
-import multiprocessing
 import os
 import random
 import shutil
 import signal
 import subprocess
 import sys
+import threading
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Generator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from multiprocessing.pool import ThreadPool
 from operator import attrgetter
 from pathlib import Path
+from types import FrameType
 from typing import Any, Final, NamedTuple
 
 from mutatest import cache
@@ -156,12 +158,15 @@ def run_with_timeout(
     output = subprocess.DEVNULL if capture_output(LOGGER.getEffectiveLevel()) else None
     process = subprocess.Popen(cmds, env=env, stdout=output, stderr=output, start_new_session=True)
     try:
+        STOPPING.add_command(process)
         return process.wait(timeout)
     except subprocess.TimeoutExpired:
         return None
     finally:
         if process.returncode is None:
             stop_process_group(process)
+            process.wait()
+        STOPPING.remove_command(process)
 
 
 def stop_process_group(process: subprocess.Popen[bytes]) -> None:
@@ -171,7 +176,7 @@ def stop_process_group(process: subprocess.Popen[bytes]) -> None:
         process: the process, started with ``start_new_session=True``
 
     Returns:
-        None, returns when the process has ended.
+        None, without waiting for the process to end.
     """
     if sys.platform == "win32":
         # Windows has no process groups in this sense. This command finds the child processes.
@@ -180,7 +185,134 @@ def stop_process_group(process: subprocess.Popen[bytes]) -> None:
         # The group may end by itself just before this. macOS then gives a permission error.
         with contextlib.suppress(ProcessLookupError, PermissionError):
             os.killpg(process.pid, signal.SIGKILL)
-    process.wait()
+
+
+class Stopping:
+    """Decides what happens when this process is told to stop, so that no mutant is left behind.
+
+    An exception at an arbitrary moment could interrupt the cleaning up itself. So a request to stop
+    ends the test commands that are running, and their trials then end as usual, with their cleaning
+    up. If the main thread is running a trial itself, it only stops after that.
+    """
+
+    def __init__(self) -> None:
+        """Start without a request and without trials."""
+        # A signal handler can interrupt the thread that holds the lock, so it must be reentrant.
+        self._lock = threading.RLock()
+        self._commands: set[subprocess.Popen[bytes]] = set()
+        self._main_in_trial = False
+        self._leave: Callable[[], None] | None = None
+
+    @property
+    def requested(self) -> bool:
+        """Whether this process has been told to stop, so that no more trials should start."""
+        return self._leave is not None
+
+    def reset(self) -> None:
+        """Forget an earlier request, before new trials.
+
+        Returns:
+            None
+        """
+        self._leave = None
+
+    @contextlib.contextmanager
+    def after_trial(self) -> Generator[None, None, None]:
+        """Put off stopping until the end of this block, which holds one trial.
+
+        Signals only interrupt the main thread. In other threads this does nothing.
+
+        Yields:
+            None
+        """
+        in_main_thread = threading.current_thread() is threading.main_thread()
+        if in_main_thread:
+            self._main_in_trial = True
+        try:
+            yield
+        finally:
+            if in_main_thread:
+                self._main_in_trial = False
+                if self._leave:
+                    self._leave()
+
+    def add_command(self, command: subprocess.Popen[bytes]) -> None:
+        """Add a test command that is running. Stop it if the request came while it was starting.
+
+        Args:
+            command: the test command
+
+        Returns:
+            None
+        """
+        with self._lock:
+            self._commands.add(command)
+            if self._leave:
+                stop_process_group(command)
+
+    def remove_command(self, command: subprocess.Popen[bytes]) -> None:
+        """Remove a test command that has ended.
+
+        Args:
+            command: the test command
+
+        Returns:
+            None
+        """
+        with self._lock:
+            self._commands.discard(command)
+
+    def request(self, leave: Callable[[], None]) -> None:
+        """Stop all test commands, and end this process when it is safe. Only the first call counts.
+
+        Args:
+            leave: called in the main thread to end this process, now or at the end of its trial
+
+        Returns:
+            None
+        """
+        with self._lock:
+            if self._leave:
+                return
+            self._leave = leave
+            for command in self._commands:
+                stop_process_group(command)
+
+        if not self._main_in_trial:
+            leave()
+
+
+# There is one for the whole process, because signals are for a process as a whole.
+STOPPING: Stopping = Stopping()
+
+
+def set_signal_handlers(handler: Callable[[int, FrameType | None], None]) -> dict[int, Any]:
+    """Call a function when this process gets a signal to stop.
+
+    Args:
+        handler: the function to call, with the number of the signal and the current frame
+
+    Returns:
+        The handlers that were there before, by the number of the signal
+    """
+    # Windows has no SIGHUP, which is sent when a terminal is closed.
+    names = [name for name in ["SIGINT", "SIGTERM", "SIGHUP"] if hasattr(signal, name)]
+    numbers = [getattr(signal, name) for name in names]
+    return {number: signal.signal(number, handler) for number in numbers}
+
+
+def exit_on_signals() -> dict[int, Any]:
+    """Exit in an orderly way when the command line tool is told to stop.
+
+    Returns:
+        The handlers that were there before, by the number of the signal
+    """
+
+    def stop(signal_number: int, _: FrameType | None) -> None:
+        # 128 plus the number of the signal is what a shell reports for a stopped command.
+        STOPPING.request(lambda: sys.exit(128 + signal_number))
+
+    return set_signal_handlers(stop)
 
 
 def clean_trial(src_loc: Path, test_cmds: list[str]) -> timedelta:
@@ -430,13 +562,18 @@ def create_mutation_run_trial(
     """
     LOGGER.debug("Running trial for %s", mutation_op)
 
-    mutant = genome.mutate(target_idx, mutation_op, write_cache=True)
+    mutant = genome.mutate(target_idx, mutation_op, write_cache=False)
 
-    return_code = run_with_timeout(test_cmds, timeout=max_runtime)
+    with STOPPING.after_trial():
+        try:
+            mutant.write_cache()
+            return_code = run_with_timeout(test_cmds, timeout=max_runtime)
+        finally:
+            # Always, because Python would run a mutant that is left here as the real code.
+            cache.remove_existing_cache_files(mutant.src_file)
+
     if return_code is None:
         return_code = 3
-
-    cache.remove_existing_cache_files(mutant.src_file)
 
     return MutantTrialResult(
         mutant=MutantReport(
@@ -480,24 +617,27 @@ def create_mutation_run_parallelcache_trial(
         mutant.mutant_code, mutant.source_stats["mtime"], mutant.source_stats["size"]
     )
 
-    LOGGER.debug("Writing parallel mutant cache file: %s", parallel_cfile)
-    cache.create_cache_dirs(parallel_cfile)
-    importlib._bootstrap_external._write_atomic(  # type: ignore
-        parallel_cfile,
-        bytecode,
-        mutant.mode,
-    )
-
     copy_env = os.environ.copy()
     copy_env["PYTHONPYCACHEPREFIX"] = str(parallel_cache)
-    return_code = run_with_timeout(
-        test_cmds, timeout=max_runtime + MULTI_PROC_TIMEOUT_BUFFER, env=copy_env
-    )
+
+    with STOPPING.after_trial():
+        try:
+            LOGGER.debug("Writing parallel mutant cache file: %s", parallel_cfile)
+            cache.create_cache_dirs(parallel_cfile)
+            importlib._bootstrap_external._write_atomic(  # type: ignore
+                parallel_cfile,
+                bytecode,
+                mutant.mode,
+            )
+            return_code = run_with_timeout(
+                test_cmds, timeout=max_runtime + MULTI_PROC_TIMEOUT_BUFFER, env=copy_env
+            )
+        finally:
+            LOGGER.debug("Removing parallel cache file: %s", parallel_cache.parts[-1])
+            shutil.rmtree(parallel_cache, ignore_errors=True)
+
     if return_code is None:
         return_code = 3
-
-    LOGGER.debug("Removing parallel cache file: %s", parallel_cache.parts[-1])
-    shutil.rmtree(parallel_cache)
 
     return MutantTrialResult(
         mutant=MutantReport(
@@ -548,7 +688,7 @@ def mutation_sample_dispatch(
     LOGGER.debug("MUTATION OPS: %s", mutant_operations)
     LOGGER.debug("MUTATION: %s", ggrp_target.loc_idx)
 
-    while mutant_operations:
+    while mutant_operations and not STOPPING.requested:
         current_mutation = random.sample(list(mutant_operations), k=1)[0]
         mutant_operations.remove(current_mutation)
 
@@ -571,6 +711,17 @@ def mutation_sample_dispatch(
     return results
 
 
+def remove_parallel_cache_folder() -> None:
+    """Remove the folder that holds the caches of parallel trials, if it is there and empty."""
+    if PARALLEL_PYCACHE_DIR.exists():
+        # The subfolders should be deleted as trials proceed making this directory empty
+        LOGGER.info("Cleaning up parallel cache dir %s.", str(PARALLEL_PYCACHE_DIR))
+        try:
+            PARALLEL_PYCACHE_DIR.rmdir()
+        except OSError:
+            LOGGER.info("%s is not empty and cannot be removed.", str(PARALLEL_PYCACHE_DIR))
+
+
 def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> ResultsSummary:
     """This is the main function for running the mutation trials.
 
@@ -588,6 +739,7 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
         ``ResultsSummary`` object of the mutation trials.
     """
     start = datetime.now(tz=UTC)
+    STOPPING.reset()
 
     # Create a GenomeGroup from the source-location with config flags
     ggrp = get_genome_group(src_loc, config)
@@ -603,47 +755,58 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
     LOGGER.info("Starting individual mutation trials!")
     results: list[MutantTrialResult] = []
 
-    if config.multi_processing:
-        LOGGER.info("Running parallel (multi-processor) dispatch mode. CPUs: %s", os.cpu_count())
-
-        with multiprocessing.Pool() as pool:
-            mp_results = pool.starmap_async(
-                mutation_sample_dispatch,
-                itertools.product(
-                    mutation_sample,  # map each mutation_sample item as a tuple with other args
-                    [ggrp],
-                    [test_cmds],
-                    [config],
-                    [create_mutation_run_parallelcache_trial],
-                ),
+    try:
+        if config.multi_processing:
+            LOGGER.info(
+                "Running parallel (multi-processor) dispatch mode. CPUs: %s", os.cpu_count()
             )
-            # mp_results.get() will be list of single item lists e.g., [[1], [2], [3]]
-            # this unpacks to to be a flat list [1, 2, 3]
-            results = [i for j in mp_results.get() for i in j]
 
-    else:
-        LOGGER.info("Running serial (single processor) dispatch mode.")
-
-        for ggrp_target in mutation_sample:
-            results.extend(
-                mutation_sample_dispatch(
-                    ggrp_target=ggrp_target,
-                    ggrp=ggrp,
-                    test_cmds=test_cmds,
-                    config=config,
-                    trial_runner=create_mutation_run_trial,
+            # Threads are enough, because the tests run in processes of their own. Worker processes
+            # would get signals too, and one that ends at the wrong moment makes the whole run hang.
+            pool = ThreadPool()
+            try:
+                mp_results = pool.starmap_async(
+                    mutation_sample_dispatch,
+                    itertools.product(
+                        mutation_sample,  # map each mutation_sample item as a tuple with other args
+                        [ggrp],
+                        [test_cmds],
+                        [config],
+                        [create_mutation_run_parallelcache_trial],
+                    ),
                 )
-            )
+                # Without a time limit, a signal just before the wait can go unnoticed.
+                while not mp_results.ready():
+                    mp_results.wait(timeout=1)
+                # mp_results.get() will be list of single item lists e.g., [[1], [2], [3]]
+                # this unpacks to to be a flat list [1, 2, 3]
+                results = [i for j in mp_results.get() for i in j]
+            except BaseException:
+                STOPPING.request(lambda: None)
+                raise
+            finally:
+                # Wait for trials that are still cleaning up. After a request, no new ones start.
+                pool.close()
+                pool.join()
+
+        else:
+            LOGGER.info("Running serial (single processor) dispatch mode.")
+
+            for ggrp_target in mutation_sample:
+                results.extend(
+                    mutation_sample_dispatch(
+                        ggrp_target=ggrp_target,
+                        ggrp=ggrp,
+                        test_cmds=test_cmds,
+                        config=config,
+                        trial_runner=create_mutation_run_trial,
+                    )
+                )
+
+    finally:
+        remove_parallel_cache_folder()
 
     end = datetime.now(tz=UTC)
-
-    if PARALLEL_PYCACHE_DIR.exists():
-        # The subfolders should be deleted as trials proceed making this directory empty
-        LOGGER.info("Cleaning up parallel cache dir %s.", str(PARALLEL_PYCACHE_DIR))
-        try:
-            PARALLEL_PYCACHE_DIR.rmdir()
-        except OSError:
-            LOGGER.info("%s is not empty and cannot be removed.", str(PARALLEL_PYCACHE_DIR))
 
     return ResultsSummary(
         results=results,
