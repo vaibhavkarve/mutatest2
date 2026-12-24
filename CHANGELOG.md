@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 4.1.1 (2026-12-24)
+
+- Make runs with the same seed try the same mutations.
+
 ### 4.1.0 (2026-12-24)
 
 - Skip type hints when looking for mutations. Defaults, decorators and assigned values next to a hint
