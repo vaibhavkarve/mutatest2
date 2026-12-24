@@ -5,7 +5,6 @@ for other customized running requirements. The ``Config`` data-class defines the
 parameters for the full trial suite. Sampling functions are defined here as well.
 """
 
-import importlib
 import itertools
 import logging
 import multiprocessing
@@ -445,16 +444,14 @@ def create_mutation_run_parallelcache_trial(
     resolved_source_parts = genome.source_file.resolve().parent.parts[1:]  # type: ignore
     parallel_cfile = parallel_cache.joinpath(*resolved_source_parts) / mutant.cfile.name
 
-    bytecode = importlib._bootstrap_external._code_to_timestamp_pyc(  # type: ignore
-        mutant.mutant_code, mutant.source_stats["mtime"], mutant.source_stats["size"]
-    )
-
     LOGGER.debug("Writing parallel mutant cache file: %s", parallel_cfile)
     cache.create_cache_dirs(parallel_cfile)
-    importlib._bootstrap_external._write_atomic(  # type: ignore
+    cache.write_cache_file(
         parallel_cfile,
-        bytecode,
-        mutant.mode,
+        mutant.mutant_code,
+        mtime=mutant.source_stats["mtime"],
+        size=mutant.source_stats["size"],
+        mode=mutant.mode,
     )
 
     copy_env = os.environ.copy()
