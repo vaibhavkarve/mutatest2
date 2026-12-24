@@ -3,6 +3,7 @@
 import argparse
 import contextlib
 import importlib.metadata
+import sys
 from datetime import timedelta
 from pathlib import Path
 from textwrap import dedent
@@ -620,3 +621,18 @@ def test_config_files_can_be_ignored(tmp_path, monkeypatch):
 
     assert cli.cli_args([]).parallel
     assert not cli.cli_args([], search_config_files=False).parallel
+
+
+def test_failing_tests_stop_the_run_with_a_message(tmp_path, monkeypatch, capfd):
+    """The user sees why the run stopped, without a traceback."""
+    monkeypatch.chdir(tmp_path)
+    Path("source.py").touch()
+    command = f'"{Path(sys.executable).as_posix()}" -c "exit(7)"'
+    monkeypatch.setattr(sys, "argv", ["mutatest", "-s", "source.py", "-t", command])
+
+    with pytest.raises(SystemExit) as stop:
+        cli.cli_main()
+
+    message = str(stop.value)
+    assert "tests fail without any mutation (exit code 7)" in message
+    assert message.endswith("-c 'exit(7)'")
