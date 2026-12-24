@@ -505,3 +505,64 @@ def test_parallel_run_stops_if_the_tests_need_the_default_cache(parallel, change
             assert [result.status for result in trials().results] == ["SURVIVED"]
 
     assert not run.PARALLEL_PYCACHE_DIR.exists()
+
+
+@pytest.fixture(params=["links", "copies"])
+def links_or_copies(request, monkeypatch):
+    """Some file systems have no hard links."""
+
+    def no_links(source, destination):
+        raise OSError("not supported")
+
+    if request.param == "copies":
+        monkeypatch.setattr(os, "link", no_links)
+
+
+def test_parallel_trial_starts_with_the_warm_cache(links_or_copies, change_to_tmp):
+    """The trial sees the cached files and the mutant, and changes nothing in the warm cache."""
+    source = Path("source.py").resolve()
+    source.write_text("a = 1 + 2\n")
+    warm_cache = Path("warm").resolve()
+    folder = warm_cache.joinpath(*source.parent.parts[1:])
+    folder.mkdir(parents=True)
+    cached_source = folder / f"source.{sys.implementation.cache_tag}.pyc"
+    cached_source.write_bytes(b"the original")
+    (folder / "other.pyc").write_bytes(b"other")
+    genome = Genome(source)
+    [target] = genome.targets
+
+    code = """
+import os, pathlib, sys, source
+[other] = pathlib.Path(os.environ["PYTHONPYCACHEPREFIX"]).rglob("other.pyc")
+sys.exit(10 + source.a if other.read_bytes() == b"other" else 1)
+"""
+    trial = run.create_mutation_run_parallelcache_trial(
+        genome, target, ast.Mult, [sys.executable, "-c", code], 60, warm_cache=warm_cache
+    )
+
+    assert trial.return_code == 12
+    assert cached_source.read_bytes() == b"the original"
+    assert not run.PARALLEL_PYCACHE_DIR.exists() or not list(run.PARALLEL_PYCACHE_DIR.iterdir())
+
+
+def test_parallel_trials_do_not_compile_unchanged_code_again(change_to_tmp):
+    """Each trial reports the cache files that it starts with. The mutant's own is always there."""
+    Path("source.py").write_text("a = 1 + 2\n")
+    Path("other.py").write_text("b = 1\n")
+    Path("command.py").write_text(
+        """
+import os, pathlib
+files = pathlib.Path(os.environ.get("PYTHONPYCACHEPREFIX", "none")).rglob("other.*.pyc")
+print(len(list(files)), file=open(f"{os.getpid()}.txt", "w"))
+import other, source
+"""
+    )
+    config = Config(n_locations=1, multi_processing=True)
+
+    summary = run.run_mutation_trials(Path("source.py"), [sys.executable, "command.py"], config)
+
+    assert len(summary.results) == 6
+    found = sorted(file.read_text().strip() for file in Path.cwd().glob("*.txt"))
+    # The first run without a mutant fills the cache.
+    assert found == ["0"] + ["1"] * 6
+    assert not run.PARALLEL_PYCACHE_DIR.exists()

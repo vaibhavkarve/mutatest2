@@ -5,6 +5,7 @@ for other customized running requirements. The ``Config`` data-class defines the
 parameters for the full trial suite. Sampling functions are defined here as well.
 """
 
+import functools
 import importlib
 import itertools
 import logging
@@ -172,7 +173,8 @@ def parallel_clean_trial(cache_folder: Path, test_cmds: list[str]) -> None:
     mutant looks detected.
 
     Args:
-        cache_folder: the folder to use for the cache, which is created if needed
+        cache_folder: the folder to use for the cache, which is created if needed. Afterwards it
+            holds the cache files of all code that the tests import.
         test_cmds: test running commands for subprocess.run()
 
     Returns:
@@ -435,13 +437,34 @@ def create_mutation_run_trial(
     )
 
 
+def link_or_copy(source: str, destination: str) -> None:
+    """Make a file appear in a second place, without copying its content if possible.
+
+    Args:
+        source: the path of the file
+        destination: the new path
+
+    Returns:
+        None
+    """
+    try:
+        os.link(source, destination)
+    except OSError:  # Not every file system has hard links.
+        shutil.copy2(source, destination)
+
+
 def create_mutation_run_parallelcache_trial(
-    genome: Genome, target_idx: LocIndex, mutation_op: Any, test_cmds: list[str], max_runtime: float
+    genome: Genome,
+    target_idx: LocIndex,
+    mutation_op: Any,
+    test_cmds: list[str],
+    max_runtime: float,
+    warm_cache: Path | None = None,
 ) -> MutantTrialResult:
     """Similar to run.create_mutation_run_trial() but using the parallel cache directory settings.
 
-    Importantly, it has the identical signature to run.create_mutation_run_trial() and is
-    substituted in the run.mutation_sample_dispatch().
+    Importantly, it can be called like run.create_mutation_run_trial() and is substituted in the
+    run.mutation_sample_dispatch().
 
     Args:
         genome: the genome to mutate
@@ -449,6 +472,8 @@ def create_mutation_run_parallelcache_trial(
         mutation_op: the mutation operation
         test_cmds: the test commands to execute with the mutated code
         max_runtime: timeout for the subprocess trial
+        warm_cache: a folder with cache files of unchanged code, so that Python doesn't have to
+            compile it again for this trial. Nothing in the folder is changed.
 
     Returns:
         MutantTrialResult
@@ -468,6 +493,11 @@ def create_mutation_run_parallelcache_trial(
     bytecode = importlib._bootstrap_external._code_to_timestamp_pyc(  # type: ignore
         mutant.mutant_code, mutant.source_stats["mtime"], mutant.source_stats["size"]
     )
+
+    if warm_cache:
+        # Links are safe because Python, pytest and the function below never write into a cache
+        # file. They write a new file and rename it, so the file in the warm cache stays as it was.
+        shutil.copytree(warm_cache, parallel_cache, copy_function=link_or_copy)
 
     LOGGER.debug("Writing parallel mutant cache file: %s", parallel_cfile)
     cache.create_cache_dirs(parallel_cfile)
@@ -578,6 +608,44 @@ def remove_parallel_cache_folder() -> None:
             LOGGER.info("%s is not empty and cannot be removed.", str(PARALLEL_PYCACHE_DIR))
 
 
+def run_parallel_trials(
+    ggrp: GenomeGroup,
+    mutation_sample: list[GenomeGroupTarget],
+    test_cmds: list[str],
+    config: Config,
+    warm_cache: Path,
+) -> list[MutantTrialResult]:
+    """Run the trials of several locations at the same time.
+
+    Args:
+        ggrp: the GenomeGroup
+        mutation_sample: the locations to mutate
+        test_cmds: the test commands to execute
+        config: the running config object
+        warm_cache: a folder with cache files of unchanged code
+
+    Returns:
+        The results of all trials
+    """
+    LOGGER.info("Running parallel (multi-processor) dispatch mode. CPUs: %s", os.cpu_count())
+    trial_runner = functools.partial(create_mutation_run_parallelcache_trial, warm_cache=warm_cache)
+
+    with multiprocessing.Pool() as pool:
+        mp_results = pool.starmap_async(
+            mutation_sample_dispatch,
+            itertools.product(
+                mutation_sample,  # map each mutation_sample item as a tuple with other args
+                [ggrp],
+                [test_cmds],
+                [config],
+                [trial_runner],
+            ),
+        )
+        # mp_results.get() will be list of single item lists e.g., [[1], [2], [3]]
+        # this unpacks to to be a flat list [1, 2, 3]
+        return [i for j in mp_results.get() for i in j]
+
+
 def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> ResultsSummary:
     """This is the main function for running the mutation trials.
 
@@ -617,27 +685,12 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
     if config.multi_processing:
         clean_cache = PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
         try:
+            # This also fills the cache that every trial starts with.
             parallel_clean_trial(clean_cache, test_cmds)
+            results = run_parallel_trials(ggrp, mutation_sample, test_cmds, config, clean_cache)
         finally:
             shutil.rmtree(clean_cache, ignore_errors=True)
             remove_parallel_cache_folder()
-
-        LOGGER.info("Running parallel (multi-processor) dispatch mode. CPUs: %s", os.cpu_count())
-
-        with multiprocessing.Pool() as pool:
-            mp_results = pool.starmap_async(
-                mutation_sample_dispatch,
-                itertools.product(
-                    mutation_sample,  # map each mutation_sample item as a tuple with other args
-                    [ggrp],
-                    [test_cmds],
-                    [config],
-                    [create_mutation_run_parallelcache_trial],
-                ),
-            )
-            # mp_results.get() will be list of single item lists e.g., [[1], [2], [3]]
-            # this unpacks to to be a flat list [1, 2, 3]
-            results = [i for j in mp_results.get() for i in j]
 
     else:
         LOGGER.info("Running serial (single processor) dispatch mode.")
