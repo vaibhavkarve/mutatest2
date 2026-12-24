@@ -30,6 +30,10 @@ LOGGER: logging.Logger = logging.getLogger(__name__)
 # Additional seconds to add to max_timeout in the multi-processing subprocess
 MULTI_PROC_TIMEOUT_BUFFER: Final[int] = 10  # seconds
 
+# Return code of a trial that ran out of time. No command can exit with this number: exit codes are
+# not negative, and a command stopped by a signal gives minus the number of the signal.
+TIMEOUT_RETURN_CODE: Final[int] = -1000
+
 # location to hold parallel pycache runs
 PARALLEL_PYCACHE_DIR: Final[Path] = Path(".mutatest_cache")
 
@@ -69,7 +73,12 @@ class MutantTrialResult(NamedTuple):
     @property
     def status(self) -> str:
         """The status that the return code stands for, based on pytest return codes."""
-        trial_status = {0: "SURVIVED", 1: "DETECTED", 2: "ERROR", 3: "TIMEOUT"}
+        trial_status = {
+            0: "SURVIVED",
+            1: "DETECTED",
+            2: "ERROR",
+            TIMEOUT_RETURN_CODE: "TIMEOUT",
+        }
         return trial_status.get(self.return_code, "UNKNOWN")
 
 
@@ -393,7 +402,7 @@ def create_mutation_run_trial(
         return_code = mutant_trial.returncode
 
     except subprocess.TimeoutExpired:
-        return_code = 3
+        return_code = TIMEOUT_RETURN_CODE
 
     cache.remove_existing_cache_files(mutant.src_file)
 
@@ -460,7 +469,7 @@ def create_mutation_run_parallelcache_trial(
         return_code = mutant_trial.returncode
 
     except subprocess.TimeoutExpired:
-        return_code = 3
+        return_code = TIMEOUT_RETURN_CODE
 
     LOGGER.debug("Removing parallel cache file: %s", parallel_cache.parts[-1])
     shutil.rmtree(parallel_cache)
