@@ -421,13 +421,22 @@ def test_command_that_starts_after_the_signal_is_stopped(stopping):
     assert left == [True]
 
 
+# Without a mutant this ends at once. With a mutant it reports that it runs, and waits.
+WAITS_WITH_A_MUTANT = """
+import os, pathlib, time, source
+if (source.a, source.b) != (3, 3):
+    pathlib.Path(f"{os.getpid()}.started").touch()
+    time.sleep(60)
+"""
+
+
 @pytest.mark.usefixtures("change_to_tmp")
 def test_parallel_trials_clean_up_after_an_interruption(stopping):
     """Without the handlers of the command line tool, Ctrl+C is an exception in the main thread."""
     Path("source.py").write_text("a = 1 + 2\nb = 1 + 2\n")
 
     def interrupt_when_running():
-        while not list(run.PARALLEL_PYCACHE_DIR.rglob("*.pyc")):
+        while not list(Path().glob("*.started")):
             time.sleep(0.01)
         signal.raise_signal(signal.SIGINT)
 
@@ -436,7 +445,9 @@ def test_parallel_trials_clean_up_after_an_interruption(stopping):
     start = time.monotonic()
     with pytest.raises(KeyboardInterrupt):
         run.run_mutation_trials(
-            Path("source.py"), SLEEP, Config(n_locations=2, multi_processing=True, max_runtime=50)
+            Path("source.py"),
+            [sys.executable, "-c", WAITS_WITH_A_MUTANT],
+            Config(n_locations=2, multi_processing=True, max_runtime=50),
         )
 
     assert time.monotonic() - start < 20
@@ -455,15 +466,6 @@ def test_no_more_trials_after_a_request_to_stop(stopping, binop_file, mock_LocId
     runner = mock.Mock()
     assert run.mutation_sample_dispatch(target, ggrp, ["pytest"], Config(), runner) == []
     runner.assert_not_called()
-
-
-# Without a mutant this ends at once. With a mutant it reports that it runs, and waits.
-WAITS_WITH_A_MUTANT = """
-import os, pathlib, time, source
-if (source.a, source.b) != (3, 3):
-    pathlib.Path(f"{os.getpid()}.started").touch()
-    time.sleep(60)
-"""
 
 
 @pytest.mark.slow
@@ -668,6 +670,28 @@ def test_run_mutation_trials_timeout(bot, exp_timeout_trials, sleep_timeout, cha
     # Assumed to be an IO thing or shared fixture problem in multiple environments
     # Generally, these are expected to be equal
     assert len(timeout_results) >= exp_timeout_trials
+
+
+@pytest.mark.parametrize("parallel", [False, True])
+def test_parallel_run_stops_if_the_tests_need_the_default_cache(parallel, change_to_tmp):
+    """Such tests fail in every parallel trial, so without this all mutants would look detected."""
+    Path("source.py").write_text("a = 1 + 2\n")
+    code = "import sys; sys.exit(5 if sys.pycache_prefix else 0)"
+    config = Config(n_locations=1, break_on_survival=True, multi_processing=parallel)
+
+    def trials():
+        return run.run_mutation_trials(Path("source.py"), [sys.executable, "-c", code], config)
+
+    # mutatest may be running itself in parallel, and then the variable is already set.
+    with mock.patch.dict(os.environ):
+        os.environ.pop("PYTHONPYCACHEPREFIX", None)
+        if parallel:
+            with pytest.raises(BaselineTestException, match=r"--parallel \(exit code 5\)"):
+                trials()
+        else:
+            assert [result.status for result in trials().results] == ["SURVIVED"]
+
+    assert not run.PARALLEL_PYCACHE_DIR.exists()
 
 
 def has_ended(pid):
