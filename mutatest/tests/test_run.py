@@ -2,11 +2,13 @@
 
 import ast
 import importlib.util
+import os
 import subprocess
 import sys
 from datetime import timedelta
 from pathlib import Path
 from subprocess import CompletedProcess
+from unittest import mock
 
 import hypothesis.strategies as st
 import pytest
@@ -481,3 +483,25 @@ def test_run_mutation_trials_timeout(bot, exp_timeout_trials, sleep_timeout, cha
     # Assumed to be an IO thing or shared fixture problem in multiple environments
     # Generally, these are expected to be equal
     assert len(timeout_results) >= exp_timeout_trials
+
+
+@pytest.mark.parametrize("parallel", [False, True])
+def test_parallel_run_stops_if_the_tests_need_the_default_cache(parallel, change_to_tmp):
+    """Such tests fail in every parallel trial, so without this all mutants would look detected."""
+    Path("source.py").write_text("a = 1 + 2\n")
+    code = "import sys; sys.exit(5 if sys.pycache_prefix else 0)"
+    config = Config(n_locations=1, break_on_survival=True, multi_processing=parallel)
+
+    def trials():
+        return run.run_mutation_trials(Path("source.py"), [sys.executable, "-c", code], config)
+
+    # mutatest may be running itself in parallel, and then the variable is already set.
+    with mock.patch.dict(os.environ):
+        os.environ.pop("PYTHONPYCACHEPREFIX", None)
+        if parallel:
+            with pytest.raises(BaselineTestException, match=r"--parallel \(exit code 5\)"):
+                trials()
+        else:
+            assert [result.status for result in trials().results] == ["SURVIVED"]
+
+    assert not run.PARALLEL_PYCACHE_DIR.exists()

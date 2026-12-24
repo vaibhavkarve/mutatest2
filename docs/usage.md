@@ -276,8 +276,9 @@ jobs:
   or run `mutatest` again, which cleans up when it starts.
 - **`SOURCE_DATE_EPOCH set`.** Unset this environment variable. With it, Python checks cached files in
   a way that mutatest2 doesn't support.
-- **Every mutant is detected, or almost.** With `--parallel`, first check that your tests pass without
-  a mutant when the cache is somewhere else. If they don't, they fail for every mutant too:
+- **The tests pass, but not under the conditions of `--parallel`.** Each parallel trial keeps its cache
+  files in a folder of its own. A test that expects them next to the source fails there, with or
+  without a mutant. mutatest2 checks this first and stops. To find the test, run:
 
     ```shell
     PYTHONPYCACHEPREFIX=$(mktemp -d) pytest
