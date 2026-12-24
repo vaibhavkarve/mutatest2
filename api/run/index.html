@@ -703,6 +703,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#mutatest.run.order_of_mutations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        order_of_mutations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#mutatest.run.run_mutation_trials" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1098,6 +1109,17 @@
     <span class="md-ellipsis">
       
         mutation_sample_dispatch
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mutatest.run.order_of_mutations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        order_of_mutations
       
     </span>
   </a>
@@ -3138,29 +3160,7 @@ using the starmap_async.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>mutatest/run.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-491">491</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-492">492</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-493">493</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-494">494</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-495">495</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-496">496</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-497">497</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-498">498</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-499">499</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-500">500</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-501">501</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-502">502</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-503">503</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-504">504</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-505">505</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-506">506</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-507">507</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-508">508</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-509">509</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-510">510</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-511">511</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-512">512</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-513">513</a></span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-513">513</a></span>
 <span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-514">514</a></span>
 <span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-515">515</a></span>
 <span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-516">516</a></span>
@@ -3194,63 +3194,234 @@ using the starmap_async.</p>
 <span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-544">544</a></span>
 <span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-545">545</a></span>
 <span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-546">546</a></span>
-<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-547">547</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-491" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-491"></a><span class="k">def</span><span class="w"> </span><span class="nf">mutation_sample_dispatch</span><span class="p">(</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-492" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-492"></a>    <span class="n">ggrp_target</span><span class="p">:</span> <span class="n">GenomeGroupTarget</span><span class="p">,</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-493" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-493"></a>    <span class="n">ggrp</span><span class="p">:</span> <span class="n">GenomeGroup</span><span class="p">,</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-494" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-494"></a>    <span class="n">test_cmds</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-495" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-495"></a>    <span class="n">config</span><span class="p">:</span> <span class="n">Config</span><span class="p">,</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-496" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-496"></a>    <span class="n">trial_runner</span><span class="p">:</span> <span class="n">TRIAL_RUNNER_TYPE</span><span class="p">,</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-497" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-497"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">MutantTrialResult</span><span class="p">]:</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-498" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-498"></a><span class="w">    </span><span class="sd">"""Dispatch for the mutant trial.</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-499" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-499"></a>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-500" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-500"></a><span class="sd">    This is fed either from a loop across GenomeGroupTargets, or through a multi-processing pool</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-501" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-501"></a><span class="sd">    using the starmap_async.</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-502" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-502"></a>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-503" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-503"></a><span class="sd">    Args:</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-504" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-504"></a><span class="sd">        ggrp_target: The target index and source object</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-505" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-505"></a><span class="sd">        ggrp: the GenomeGroup</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-506" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-506"></a><span class="sd">        test_cmds: test commands to execute</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-507" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-507"></a><span class="sd">        config: running config object</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-508" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-508"></a><span class="sd">        trial_runner: function callable either for single or multi-processing execution</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-509" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-509"></a>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-510" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-510"></a><span class="sd">    Returns:</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-511" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-511"></a><span class="sd">        MutantTrialResult</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-512" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-512"></a><span class="sd">    """</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-513" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-513"></a>    <span class="c1"># Select the valid mutations for the ggrp_target.loc_idx (sample)</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-514" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-514"></a>    <span class="c1"># Then apply the selected mutations in a random order running the test commands</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-515" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-515"></a>    <span class="c1"># until all mutations are tested or the appropriate break-on action occurs</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-516" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-516"></a>    <span class="n">results</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">MutantTrialResult</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-517" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-517"></a>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-518" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-518"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-519" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-519"></a>        <span class="s2">"Current target location: </span><span class="si">%s</span><span class="s2">, </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">ggrp_target</span><span class="o">.</span><span class="n">source_path</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">ggrp_target</span><span class="o">.</span><span class="n">loc_idx</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-520" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-520"></a>    <span class="p">)</span>
+<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-547">547</a></span>
+<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-548">548</a></span>
+<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-549">549</a></span>
+<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-550">550</a></span>
+<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-551">551</a></span>
+<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-552">552</a></span>
+<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-553">553</a></span>
+<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-554">554</a></span>
+<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-555">555</a></span>
+<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-556">556</a></span>
+<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-557">557</a></span>
+<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-558">558</a></span>
+<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-559">559</a></span>
+<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-560">560</a></span>
+<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-561">561</a></span>
+<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-562">562</a></span>
+<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-563">563</a></span>
+<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-564">564</a></span>
+<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-565">565</a></span>
+<span class="normal"><a href="#mutatest.run.mutation_sample_dispatch--source--__codelineno-0-566">566</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-513" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-513"></a><span class="k">def</span><span class="w"> </span><span class="nf">mutation_sample_dispatch</span><span class="p">(</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-514" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-514"></a>    <span class="n">ggrp_target</span><span class="p">:</span> <span class="n">GenomeGroupTarget</span><span class="p">,</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-515" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-515"></a>    <span class="n">ggrp</span><span class="p">:</span> <span class="n">GenomeGroup</span><span class="p">,</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-516" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-516"></a>    <span class="n">test_cmds</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-517" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-517"></a>    <span class="n">config</span><span class="p">:</span> <span class="n">Config</span><span class="p">,</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-518" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-518"></a>    <span class="n">trial_runner</span><span class="p">:</span> <span class="n">TRIAL_RUNNER_TYPE</span><span class="p">,</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-519" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-519"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">MutantTrialResult</span><span class="p">]:</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-520" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-520"></a><span class="w">    </span><span class="sd">"""Dispatch for the mutant trial.</span>
 <a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-521" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-521"></a>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-522" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-522"></a>    <span class="n">mutant_operations</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">get_mutations_for_target</span><span class="p">(</span><span class="n">ggrp_target</span><span class="o">.</span><span class="n">loc_idx</span><span class="p">)</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-523" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-523"></a>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-524" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-524"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"MUTATION OPS: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">mutant_operations</span><span class="p">)</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-525" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-525"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"MUTATION: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">ggrp_target</span><span class="o">.</span><span class="n">loc_idx</span><span class="p">)</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-526" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-526"></a>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-527" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-527"></a>    <span class="k">while</span> <span class="n">mutant_operations</span><span class="p">:</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-528" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-528"></a>        <span class="n">current_mutation</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">sample</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">mutant_operations</span><span class="p">),</span> <span class="n">k</span><span class="o">=</span><span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-529" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-529"></a>        <span class="n">mutant_operations</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">current_mutation</span><span class="p">)</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-530" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-530"></a>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-531" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-531"></a>        <span class="n">trial_results</span> <span class="o">=</span> <span class="n">trial_runner</span><span class="p">(</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-532" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-532"></a>            <span class="n">ggrp</span><span class="p">[</span><span class="n">ggrp_target</span><span class="o">.</span><span class="n">source_path</span><span class="p">],</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-533" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-533"></a>            <span class="n">ggrp_target</span><span class="o">.</span><span class="n">loc_idx</span><span class="p">,</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-534" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-534"></a>            <span class="n">current_mutation</span><span class="p">,</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-535" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-535"></a>            <span class="n">test_cmds</span><span class="p">,</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-536" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-536"></a>            <span class="n">config</span><span class="o">.</span><span class="n">max_runtime</span><span class="p">,</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-537" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-537"></a>        <span class="p">)</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-538" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-538"></a>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-539" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-539"></a>        <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">trial_results</span><span class="p">)</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-540" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-540"></a>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-541" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-541"></a>        <span class="c1"># will log output results to console, and flag to break while loop of operations</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-542" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-542"></a>        <span class="k">if</span> <span class="n">trial_output_check_break</span><span class="p">(</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-543" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-543"></a>            <span class="n">trial_results</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">ggrp_target</span><span class="o">.</span><span class="n">source_path</span><span class="p">,</span> <span class="n">ggrp_target</span><span class="o">.</span><span class="n">loc_idx</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-544" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-544"></a>        <span class="p">):</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-545" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-545"></a>            <span class="k">break</span>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-546" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-546"></a>
-<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-547" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-547"></a>    <span class="k">return</span> <span class="n">results</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-522" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-522"></a><span class="sd">    This is fed either from a loop across GenomeGroupTargets, or through a multi-processing pool</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-523" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-523"></a><span class="sd">    using the starmap_async.</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-524" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-524"></a>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-525" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-525"></a><span class="sd">    Args:</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-526" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-526"></a><span class="sd">        ggrp_target: The target index and source object</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-527" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-527"></a><span class="sd">        ggrp: the GenomeGroup</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-528" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-528"></a><span class="sd">        test_cmds: test commands to execute</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-529" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-529"></a><span class="sd">        config: running config object</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-530" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-530"></a><span class="sd">        trial_runner: function callable either for single or multi-processing execution</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-531" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-531"></a>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-532" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-532"></a><span class="sd">    Returns:</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-533" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-533"></a><span class="sd">        MutantTrialResult</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-534" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-534"></a><span class="sd">    """</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-535" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-535"></a>    <span class="c1"># Select the valid mutations for the ggrp_target.loc_idx (sample)</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-536" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-536"></a>    <span class="c1"># Then apply the selected mutations in a random order running the test commands</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-537" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-537"></a>    <span class="c1"># until all mutations are tested or the appropriate break-on action occurs</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-538" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-538"></a>    <span class="n">results</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">MutantTrialResult</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-539" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-539"></a>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-540" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-540"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-541" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-541"></a>        <span class="s2">"Current target location: </span><span class="si">%s</span><span class="s2">, </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">ggrp_target</span><span class="o">.</span><span class="n">source_path</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">ggrp_target</span><span class="o">.</span><span class="n">loc_idx</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-542" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-542"></a>    <span class="p">)</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-543" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-543"></a>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-544" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-544"></a>    <span class="n">mutant_operations</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">get_mutations_for_target</span><span class="p">(</span><span class="n">ggrp_target</span><span class="o">.</span><span class="n">loc_idx</span><span class="p">)</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-545" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-545"></a>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-546" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-546"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"MUTATION OPS: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">mutant_operations</span><span class="p">)</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-547" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-547"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"MUTATION: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">ggrp_target</span><span class="o">.</span><span class="n">loc_idx</span><span class="p">)</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-548" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-548"></a>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-549" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-549"></a>    <span class="k">for</span> <span class="n">current_mutation</span> <span class="ow">in</span> <span class="n">order_of_mutations</span><span class="p">(</span><span class="n">mutant_operations</span><span class="p">,</span> <span class="n">ggrp_target</span><span class="p">,</span> <span class="n">config</span><span class="o">.</span><span class="n">random_seed</span><span class="p">):</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-550" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-550"></a>        <span class="n">trial_results</span> <span class="o">=</span> <span class="n">trial_runner</span><span class="p">(</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-551" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-551"></a>            <span class="n">ggrp</span><span class="p">[</span><span class="n">ggrp_target</span><span class="o">.</span><span class="n">source_path</span><span class="p">],</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-552" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-552"></a>            <span class="n">ggrp_target</span><span class="o">.</span><span class="n">loc_idx</span><span class="p">,</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-553" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-553"></a>            <span class="n">current_mutation</span><span class="p">,</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-554" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-554"></a>            <span class="n">test_cmds</span><span class="p">,</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-555" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-555"></a>            <span class="n">config</span><span class="o">.</span><span class="n">max_runtime</span><span class="p">,</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-556" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-556"></a>        <span class="p">)</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-557" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-557"></a>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-558" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-558"></a>        <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">trial_results</span><span class="p">)</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-559" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-559"></a>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-560" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-560"></a>        <span class="c1"># will log output results to console, and flag to break while loop of operations</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-561" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-561"></a>        <span class="k">if</span> <span class="n">trial_output_check_break</span><span class="p">(</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-562" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-562"></a>            <span class="n">trial_results</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">ggrp_target</span><span class="o">.</span><span class="n">source_path</span><span class="p">,</span> <span class="n">ggrp_target</span><span class="o">.</span><span class="n">loc_idx</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-563" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-563"></a>        <span class="p">):</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-564" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-564"></a>            <span class="k">break</span>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-565" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-565"></a>
+<a id="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-566" name="mutatest.run.mutation_sample_dispatch--source--__codelineno-0-566"></a>    <span class="k">return</span> <span class="n">results</span>
+</code></pre></div></td></tr></table></div>
+            </details>
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="mutatest.run.order_of_mutations" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">order_of_mutations</span>
+
+
+<a href="#mutatest.run.order_of_mutations" class="headerlink" title="Permanent link">&para;</a></h2>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">order_of_mutations</span><span class="p">(</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">mutations</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="n">Any</span><span class="p">],</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">ggrp_target</span><span class="p">:</span> <span class="n">GenomeGroupTarget</span><span class="p">,</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">random_seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Put the mutations of a location in a random order that depends only on the seed.</p>
+<p>The order must not depend on the other locations, because parallel workers share them out
+differently in each run.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>mutations</code>
+            </td>
+            <td>
+                  <code><span title="collections.abc.Collection">Collection</span>[<span title="typing.Any">Any</span>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the mutations to try at the location</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>ggrp_target</code>
+            </td>
+            <td>
+                  <code><a class="autorefs autorefs-internal" title="GenomeGroupTarget (mutatest.api.GenomeGroupTarget)" href="../api/#mutatest.api.GenomeGroupTarget">GenomeGroupTarget</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the location</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>random_seed</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the seed of the run, or None for an order that differs between runs</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="list">list</span>[<span title="typing.Any">Any</span>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The mutations in the order to try them</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+            <details class="mkdocstrings-source">
+              <summary>Source code in <code>mutatest/run.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest.run.order_of_mutations--source--__codelineno-0-491">491</a></span>
+<span class="normal"><a href="#mutatest.run.order_of_mutations--source--__codelineno-0-492">492</a></span>
+<span class="normal"><a href="#mutatest.run.order_of_mutations--source--__codelineno-0-493">493</a></span>
+<span class="normal"><a href="#mutatest.run.order_of_mutations--source--__codelineno-0-494">494</a></span>
+<span class="normal"><a href="#mutatest.run.order_of_mutations--source--__codelineno-0-495">495</a></span>
+<span class="normal"><a href="#mutatest.run.order_of_mutations--source--__codelineno-0-496">496</a></span>
+<span class="normal"><a href="#mutatest.run.order_of_mutations--source--__codelineno-0-497">497</a></span>
+<span class="normal"><a href="#mutatest.run.order_of_mutations--source--__codelineno-0-498">498</a></span>
+<span class="normal"><a href="#mutatest.run.order_of_mutations--source--__codelineno-0-499">499</a></span>
+<span class="normal"><a href="#mutatest.run.order_of_mutations--source--__codelineno-0-500">500</a></span>
+<span class="normal"><a href="#mutatest.run.order_of_mutations--source--__codelineno-0-501">501</a></span>
+<span class="normal"><a href="#mutatest.run.order_of_mutations--source--__codelineno-0-502">502</a></span>
+<span class="normal"><a href="#mutatest.run.order_of_mutations--source--__codelineno-0-503">503</a></span>
+<span class="normal"><a href="#mutatest.run.order_of_mutations--source--__codelineno-0-504">504</a></span>
+<span class="normal"><a href="#mutatest.run.order_of_mutations--source--__codelineno-0-505">505</a></span>
+<span class="normal"><a href="#mutatest.run.order_of_mutations--source--__codelineno-0-506">506</a></span>
+<span class="normal"><a href="#mutatest.run.order_of_mutations--source--__codelineno-0-507">507</a></span>
+<span class="normal"><a href="#mutatest.run.order_of_mutations--source--__codelineno-0-508">508</a></span>
+<span class="normal"><a href="#mutatest.run.order_of_mutations--source--__codelineno-0-509">509</a></span>
+<span class="normal"><a href="#mutatest.run.order_of_mutations--source--__codelineno-0-510">510</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest.run.order_of_mutations--source--__codelineno-0-491" name="mutatest.run.order_of_mutations--source--__codelineno-0-491"></a><span class="k">def</span><span class="w"> </span><span class="nf">order_of_mutations</span><span class="p">(</span>
+<a id="mutatest.run.order_of_mutations--source--__codelineno-0-492" name="mutatest.run.order_of_mutations--source--__codelineno-0-492"></a>    <span class="n">mutations</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="n">Any</span><span class="p">],</span> <span class="n">ggrp_target</span><span class="p">:</span> <span class="n">GenomeGroupTarget</span><span class="p">,</span> <span class="n">random_seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
+<a id="mutatest.run.order_of_mutations--source--__codelineno-0-493" name="mutatest.run.order_of_mutations--source--__codelineno-0-493"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]:</span>
+<a id="mutatest.run.order_of_mutations--source--__codelineno-0-494" name="mutatest.run.order_of_mutations--source--__codelineno-0-494"></a><span class="w">    </span><span class="sd">"""Put the mutations of a location in a random order that depends only on the seed.</span>
+<a id="mutatest.run.order_of_mutations--source--__codelineno-0-495" name="mutatest.run.order_of_mutations--source--__codelineno-0-495"></a>
+<a id="mutatest.run.order_of_mutations--source--__codelineno-0-496" name="mutatest.run.order_of_mutations--source--__codelineno-0-496"></a><span class="sd">    The order must not depend on the other locations, because parallel workers share them out</span>
+<a id="mutatest.run.order_of_mutations--source--__codelineno-0-497" name="mutatest.run.order_of_mutations--source--__codelineno-0-497"></a><span class="sd">    differently in each run.</span>
+<a id="mutatest.run.order_of_mutations--source--__codelineno-0-498" name="mutatest.run.order_of_mutations--source--__codelineno-0-498"></a>
+<a id="mutatest.run.order_of_mutations--source--__codelineno-0-499" name="mutatest.run.order_of_mutations--source--__codelineno-0-499"></a><span class="sd">    Args:</span>
+<a id="mutatest.run.order_of_mutations--source--__codelineno-0-500" name="mutatest.run.order_of_mutations--source--__codelineno-0-500"></a><span class="sd">        mutations: the mutations to try at the location</span>
+<a id="mutatest.run.order_of_mutations--source--__codelineno-0-501" name="mutatest.run.order_of_mutations--source--__codelineno-0-501"></a><span class="sd">        ggrp_target: the location</span>
+<a id="mutatest.run.order_of_mutations--source--__codelineno-0-502" name="mutatest.run.order_of_mutations--source--__codelineno-0-502"></a><span class="sd">        random_seed: the seed of the run, or None for an order that differs between runs</span>
+<a id="mutatest.run.order_of_mutations--source--__codelineno-0-503" name="mutatest.run.order_of_mutations--source--__codelineno-0-503"></a>
+<a id="mutatest.run.order_of_mutations--source--__codelineno-0-504" name="mutatest.run.order_of_mutations--source--__codelineno-0-504"></a><span class="sd">    Returns:</span>
+<a id="mutatest.run.order_of_mutations--source--__codelineno-0-505" name="mutatest.run.order_of_mutations--source--__codelineno-0-505"></a><span class="sd">        The mutations in the order to try them</span>
+<a id="mutatest.run.order_of_mutations--source--__codelineno-0-506" name="mutatest.run.order_of_mutations--source--__codelineno-0-506"></a><span class="sd">    """</span>
+<a id="mutatest.run.order_of_mutations--source--__codelineno-0-507" name="mutatest.run.order_of_mutations--source--__codelineno-0-507"></a>    <span class="c1"># The order of a set of types depends on their addresses in memory.</span>
+<a id="mutatest.run.order_of_mutations--source--__codelineno-0-508" name="mutatest.run.order_of_mutations--source--__codelineno-0-508"></a>    <span class="n">in_fixed_order</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">mutations</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="nb">str</span><span class="p">)</span>
+<a id="mutatest.run.order_of_mutations--source--__codelineno-0-509" name="mutatest.run.order_of_mutations--source--__codelineno-0-509"></a>    <span class="n">seed</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">random_seed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">random_seed</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">ggrp_target</span><span class="si">}</span><span class="s2">"</span>
+<a id="mutatest.run.order_of_mutations--source--__codelineno-0-510" name="mutatest.run.order_of_mutations--source--__codelineno-0-510"></a>    <span class="k">return</span> <span class="n">random</span><span class="o">.</span><span class="n">Random</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span><span class="o">.</span><span class="n">sample</span><span class="p">(</span><span class="n">in_fixed_order</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">in_fixed_order</span><span class="p">))</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -3372,26 +3543,7 @@ mutation trials.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>mutatest/run.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-550">550</a></span>
-<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-551">551</a></span>
-<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-552">552</a></span>
-<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-553">553</a></span>
-<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-554">554</a></span>
-<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-555">555</a></span>
-<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-556">556</a></span>
-<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-557">557</a></span>
-<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-558">558</a></span>
-<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-559">559</a></span>
-<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-560">560</a></span>
-<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-561">561</a></span>
-<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-562">562</a></span>
-<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-563">563</a></span>
-<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-564">564</a></span>
-<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-565">565</a></span>
-<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-566">566</a></span>
-<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-567">567</a></span>
-<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-568">568</a></span>
-<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-569">569</a></span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-569">569</a></span>
 <span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-570">570</a></span>
 <span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-571">571</a></span>
 <span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-572">572</a></span>
@@ -3451,86 +3603,105 @@ mutation trials.</p>
 <span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-626">626</a></span>
 <span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-627">627</a></span>
 <span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-628">628</a></span>
-<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-629">629</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest.run.run_mutation_trials--source--__codelineno-0-550" name="mutatest.run.run_mutation_trials--source--__codelineno-0-550"></a><span class="k">def</span><span class="w"> </span><span class="nf">run_mutation_trials</span><span class="p">(</span><span class="n">src_loc</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">test_cmds</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">config</span><span class="p">:</span> <span class="n">Config</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ResultsSummary</span><span class="p">:</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-551" name="mutatest.run.run_mutation_trials--source--__codelineno-0-551"></a><span class="w">    </span><span class="sd">"""This is the main function for running the mutation trials.</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-552" name="mutatest.run.run_mutation_trials--source--__codelineno-0-552"></a>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-553" name="mutatest.run.run_mutation_trials--source--__codelineno-0-553"></a><span class="sd">    It will cycle through creation of the GenomeGroups from the source location, selecting the</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-554" name="mutatest.run.run_mutation_trials--source--__codelineno-0-554"></a><span class="sd">    mutation sample based on the config settings, and executing the mutation trials using the</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-555" name="mutatest.run.run_mutation_trials--source--__codelineno-0-555"></a><span class="sd">    test commands. This function does not include a clean-trial, it only runs the</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-556" name="mutatest.run.run_mutation_trials--source--__codelineno-0-556"></a><span class="sd">    mutation trials.</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-557" name="mutatest.run.run_mutation_trials--source--__codelineno-0-557"></a>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-558" name="mutatest.run.run_mutation_trials--source--__codelineno-0-558"></a><span class="sd">    Args:</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-559" name="mutatest.run.run_mutation_trials--source--__codelineno-0-559"></a><span class="sd">        src_loc: the source location path for mutation</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-560" name="mutatest.run.run_mutation_trials--source--__codelineno-0-560"></a><span class="sd">        test_cmds: the test commands to execute</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-561" name="mutatest.run.run_mutation_trials--source--__codelineno-0-561"></a><span class="sd">        config: the running config object</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-562" name="mutatest.run.run_mutation_trials--source--__codelineno-0-562"></a>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-563" name="mutatest.run.run_mutation_trials--source--__codelineno-0-563"></a><span class="sd">    Returns:</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-564" name="mutatest.run.run_mutation_trials--source--__codelineno-0-564"></a><span class="sd">        ``ResultsSummary`` object of the mutation trials.</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-565" name="mutatest.run.run_mutation_trials--source--__codelineno-0-565"></a><span class="sd">    """</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-566" name="mutatest.run.run_mutation_trials--source--__codelineno-0-566"></a>    <span class="n">start</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">tz</span><span class="o">=</span><span class="n">UTC</span><span class="p">)</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-567" name="mutatest.run.run_mutation_trials--source--__codelineno-0-567"></a>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-568" name="mutatest.run.run_mutation_trials--source--__codelineno-0-568"></a>    <span class="c1"># Create a GenomeGroup from the source-location with config flags</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-569" name="mutatest.run.run_mutation_trials--source--__codelineno-0-569"></a>    <span class="n">ggrp</span> <span class="o">=</span> <span class="n">get_genome_group</span><span class="p">(</span><span class="n">src_loc</span><span class="p">,</span> <span class="n">config</span><span class="p">)</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-570" name="mutatest.run.run_mutation_trials--source--__codelineno-0-570"></a>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-571" name="mutatest.run.run_mutation_trials--source--__codelineno-0-571"></a>    <span class="c1"># Sample setup</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-572" name="mutatest.run.run_mutation_trials--source--__codelineno-0-572"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Setting random.seed to: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">config</span><span class="o">.</span><span class="n">random_seed</span><span class="p">)</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-573" name="mutatest.run.run_mutation_trials--source--__codelineno-0-573"></a>    <span class="n">random</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="n">a</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">random_seed</span><span class="p">)</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-574" name="mutatest.run.run_mutation_trials--source--__codelineno-0-574"></a>    <span class="n">sample_space</span> <span class="o">=</span> <span class="n">get_sample</span><span class="p">(</span><span class="n">ggrp</span><span class="p">,</span> <span class="n">config</span><span class="o">.</span><span class="n">ignore_coverage</span><span class="p">)</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-575" name="mutatest.run.run_mutation_trials--source--__codelineno-0-575"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Total sample space size: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">sample_space</span><span class="p">))</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-576" name="mutatest.run.run_mutation_trials--source--__codelineno-0-576"></a>    <span class="n">mutation_sample</span> <span class="o">=</span> <span class="n">get_mutation_sample_locations</span><span class="p">(</span><span class="n">sample_space</span><span class="p">,</span> <span class="n">config</span><span class="o">.</span><span class="n">n_locations</span><span class="p">)</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-577" name="mutatest.run.run_mutation_trials--source--__codelineno-0-577"></a>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-578" name="mutatest.run.run_mutation_trials--source--__codelineno-0-578"></a>    <span class="c1"># Run trials through mutations</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-579" name="mutatest.run.run_mutation_trials--source--__codelineno-0-579"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Starting individual mutation trials!"</span><span class="p">)</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-580" name="mutatest.run.run_mutation_trials--source--__codelineno-0-580"></a>    <span class="n">results</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">MutantTrialResult</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-629">629</a></span>
+<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-630">630</a></span>
+<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-631">631</a></span>
+<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-632">632</a></span>
+<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-633">633</a></span>
+<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-634">634</a></span>
+<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-635">635</a></span>
+<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-636">636</a></span>
+<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-637">637</a></span>
+<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-638">638</a></span>
+<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-639">639</a></span>
+<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-640">640</a></span>
+<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-641">641</a></span>
+<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-642">642</a></span>
+<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-643">643</a></span>
+<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-644">644</a></span>
+<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-645">645</a></span>
+<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-646">646</a></span>
+<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-647">647</a></span>
+<span class="normal"><a href="#mutatest.run.run_mutation_trials--source--__codelineno-0-648">648</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest.run.run_mutation_trials--source--__codelineno-0-569" name="mutatest.run.run_mutation_trials--source--__codelineno-0-569"></a><span class="k">def</span><span class="w"> </span><span class="nf">run_mutation_trials</span><span class="p">(</span><span class="n">src_loc</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">test_cmds</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">config</span><span class="p">:</span> <span class="n">Config</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ResultsSummary</span><span class="p">:</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-570" name="mutatest.run.run_mutation_trials--source--__codelineno-0-570"></a><span class="w">    </span><span class="sd">"""This is the main function for running the mutation trials.</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-571" name="mutatest.run.run_mutation_trials--source--__codelineno-0-571"></a>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-572" name="mutatest.run.run_mutation_trials--source--__codelineno-0-572"></a><span class="sd">    It will cycle through creation of the GenomeGroups from the source location, selecting the</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-573" name="mutatest.run.run_mutation_trials--source--__codelineno-0-573"></a><span class="sd">    mutation sample based on the config settings, and executing the mutation trials using the</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-574" name="mutatest.run.run_mutation_trials--source--__codelineno-0-574"></a><span class="sd">    test commands. This function does not include a clean-trial, it only runs the</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-575" name="mutatest.run.run_mutation_trials--source--__codelineno-0-575"></a><span class="sd">    mutation trials.</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-576" name="mutatest.run.run_mutation_trials--source--__codelineno-0-576"></a>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-577" name="mutatest.run.run_mutation_trials--source--__codelineno-0-577"></a><span class="sd">    Args:</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-578" name="mutatest.run.run_mutation_trials--source--__codelineno-0-578"></a><span class="sd">        src_loc: the source location path for mutation</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-579" name="mutatest.run.run_mutation_trials--source--__codelineno-0-579"></a><span class="sd">        test_cmds: the test commands to execute</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-580" name="mutatest.run.run_mutation_trials--source--__codelineno-0-580"></a><span class="sd">        config: the running config object</span>
 <a id="mutatest.run.run_mutation_trials--source--__codelineno-0-581" name="mutatest.run.run_mutation_trials--source--__codelineno-0-581"></a>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-582" name="mutatest.run.run_mutation_trials--source--__codelineno-0-582"></a>    <span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">multi_processing</span><span class="p">:</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-583" name="mutatest.run.run_mutation_trials--source--__codelineno-0-583"></a>        <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Running parallel (multi-processor) dispatch mode. CPUs: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">cpu_count</span><span class="p">())</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-584" name="mutatest.run.run_mutation_trials--source--__codelineno-0-584"></a>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-585" name="mutatest.run.run_mutation_trials--source--__codelineno-0-585"></a>        <span class="k">with</span> <span class="n">multiprocessing</span><span class="o">.</span><span class="n">Pool</span><span class="p">()</span> <span class="k">as</span> <span class="n">pool</span><span class="p">:</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-586" name="mutatest.run.run_mutation_trials--source--__codelineno-0-586"></a>            <span class="n">mp_results</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">starmap_async</span><span class="p">(</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-587" name="mutatest.run.run_mutation_trials--source--__codelineno-0-587"></a>                <span class="n">mutation_sample_dispatch</span><span class="p">,</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-588" name="mutatest.run.run_mutation_trials--source--__codelineno-0-588"></a>                <span class="n">itertools</span><span class="o">.</span><span class="n">product</span><span class="p">(</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-589" name="mutatest.run.run_mutation_trials--source--__codelineno-0-589"></a>                    <span class="n">mutation_sample</span><span class="p">,</span>  <span class="c1"># map each mutation_sample item as a tuple with other args</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-590" name="mutatest.run.run_mutation_trials--source--__codelineno-0-590"></a>                    <span class="p">[</span><span class="n">ggrp</span><span class="p">],</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-591" name="mutatest.run.run_mutation_trials--source--__codelineno-0-591"></a>                    <span class="p">[</span><span class="n">test_cmds</span><span class="p">],</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-592" name="mutatest.run.run_mutation_trials--source--__codelineno-0-592"></a>                    <span class="p">[</span><span class="n">config</span><span class="p">],</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-593" name="mutatest.run.run_mutation_trials--source--__codelineno-0-593"></a>                    <span class="p">[</span><span class="n">create_mutation_run_parallelcache_trial</span><span class="p">],</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-594" name="mutatest.run.run_mutation_trials--source--__codelineno-0-594"></a>                <span class="p">),</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-595" name="mutatest.run.run_mutation_trials--source--__codelineno-0-595"></a>            <span class="p">)</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-596" name="mutatest.run.run_mutation_trials--source--__codelineno-0-596"></a>            <span class="c1"># mp_results.get() will be list of single item lists e.g., [[1], [2], [3]]</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-597" name="mutatest.run.run_mutation_trials--source--__codelineno-0-597"></a>            <span class="c1"># this unpacks to to be a flat list [1, 2, 3]</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-598" name="mutatest.run.run_mutation_trials--source--__codelineno-0-598"></a>            <span class="n">results</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="n">mp_results</span><span class="o">.</span><span class="n">get</span><span class="p">()</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">j</span><span class="p">]</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-599" name="mutatest.run.run_mutation_trials--source--__codelineno-0-599"></a>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-600" name="mutatest.run.run_mutation_trials--source--__codelineno-0-600"></a>    <span class="k">else</span><span class="p">:</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-601" name="mutatest.run.run_mutation_trials--source--__codelineno-0-601"></a>        <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Running serial (single processor) dispatch mode."</span><span class="p">)</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-602" name="mutatest.run.run_mutation_trials--source--__codelineno-0-602"></a>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-603" name="mutatest.run.run_mutation_trials--source--__codelineno-0-603"></a>        <span class="k">for</span> <span class="n">ggrp_target</span> <span class="ow">in</span> <span class="n">mutation_sample</span><span class="p">:</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-604" name="mutatest.run.run_mutation_trials--source--__codelineno-0-604"></a>            <span class="n">results</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-605" name="mutatest.run.run_mutation_trials--source--__codelineno-0-605"></a>                <span class="n">mutation_sample_dispatch</span><span class="p">(</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-606" name="mutatest.run.run_mutation_trials--source--__codelineno-0-606"></a>                    <span class="n">ggrp_target</span><span class="o">=</span><span class="n">ggrp_target</span><span class="p">,</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-607" name="mutatest.run.run_mutation_trials--source--__codelineno-0-607"></a>                    <span class="n">ggrp</span><span class="o">=</span><span class="n">ggrp</span><span class="p">,</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-608" name="mutatest.run.run_mutation_trials--source--__codelineno-0-608"></a>                    <span class="n">test_cmds</span><span class="o">=</span><span class="n">test_cmds</span><span class="p">,</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-609" name="mutatest.run.run_mutation_trials--source--__codelineno-0-609"></a>                    <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-610" name="mutatest.run.run_mutation_trials--source--__codelineno-0-610"></a>                    <span class="n">trial_runner</span><span class="o">=</span><span class="n">create_mutation_run_trial</span><span class="p">,</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-611" name="mutatest.run.run_mutation_trials--source--__codelineno-0-611"></a>                <span class="p">)</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-612" name="mutatest.run.run_mutation_trials--source--__codelineno-0-612"></a>            <span class="p">)</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-613" name="mutatest.run.run_mutation_trials--source--__codelineno-0-613"></a>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-614" name="mutatest.run.run_mutation_trials--source--__codelineno-0-614"></a>    <span class="n">end</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">tz</span><span class="o">=</span><span class="n">UTC</span><span class="p">)</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-615" name="mutatest.run.run_mutation_trials--source--__codelineno-0-615"></a>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-616" name="mutatest.run.run_mutation_trials--source--__codelineno-0-616"></a>    <span class="k">if</span> <span class="n">PARALLEL_PYCACHE_DIR</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-617" name="mutatest.run.run_mutation_trials--source--__codelineno-0-617"></a>        <span class="c1"># The subfolders should be deleted as trials proceed making this directory empty</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-618" name="mutatest.run.run_mutation_trials--source--__codelineno-0-618"></a>        <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Cleaning up parallel cache dir </span><span class="si">%s</span><span class="s2">."</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">PARALLEL_PYCACHE_DIR</span><span class="p">))</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-619" name="mutatest.run.run_mutation_trials--source--__codelineno-0-619"></a>        <span class="k">try</span><span class="p">:</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-620" name="mutatest.run.run_mutation_trials--source--__codelineno-0-620"></a>            <span class="n">PARALLEL_PYCACHE_DIR</span><span class="o">.</span><span class="n">rmdir</span><span class="p">()</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-621" name="mutatest.run.run_mutation_trials--source--__codelineno-0-621"></a>        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-622" name="mutatest.run.run_mutation_trials--source--__codelineno-0-622"></a>            <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"</span><span class="si">%s</span><span class="s2"> is not empty and cannot be removed."</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">PARALLEL_PYCACHE_DIR</span><span class="p">))</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-623" name="mutatest.run.run_mutation_trials--source--__codelineno-0-623"></a>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-624" name="mutatest.run.run_mutation_trials--source--__codelineno-0-624"></a>    <span class="k">return</span> <span class="n">ResultsSummary</span><span class="p">(</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-625" name="mutatest.run.run_mutation_trials--source--__codelineno-0-625"></a>        <span class="n">results</span><span class="o">=</span><span class="n">results</span><span class="p">,</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-626" name="mutatest.run.run_mutation_trials--source--__codelineno-0-626"></a>        <span class="n">n_locs_mutated</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">mutation_sample</span><span class="p">),</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-627" name="mutatest.run.run_mutation_trials--source--__codelineno-0-627"></a>        <span class="n">n_locs_identified</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">sample_space</span><span class="p">),</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-628" name="mutatest.run.run_mutation_trials--source--__codelineno-0-628"></a>        <span class="n">total_runtime</span><span class="o">=</span><span class="n">end</span> <span class="o">-</span> <span class="n">start</span><span class="p">,</span>
-<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-629" name="mutatest.run.run_mutation_trials--source--__codelineno-0-629"></a>    <span class="p">)</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-582" name="mutatest.run.run_mutation_trials--source--__codelineno-0-582"></a><span class="sd">    Returns:</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-583" name="mutatest.run.run_mutation_trials--source--__codelineno-0-583"></a><span class="sd">        ``ResultsSummary`` object of the mutation trials.</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-584" name="mutatest.run.run_mutation_trials--source--__codelineno-0-584"></a><span class="sd">    """</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-585" name="mutatest.run.run_mutation_trials--source--__codelineno-0-585"></a>    <span class="n">start</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">tz</span><span class="o">=</span><span class="n">UTC</span><span class="p">)</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-586" name="mutatest.run.run_mutation_trials--source--__codelineno-0-586"></a>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-587" name="mutatest.run.run_mutation_trials--source--__codelineno-0-587"></a>    <span class="c1"># Create a GenomeGroup from the source-location with config flags</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-588" name="mutatest.run.run_mutation_trials--source--__codelineno-0-588"></a>    <span class="n">ggrp</span> <span class="o">=</span> <span class="n">get_genome_group</span><span class="p">(</span><span class="n">src_loc</span><span class="p">,</span> <span class="n">config</span><span class="p">)</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-589" name="mutatest.run.run_mutation_trials--source--__codelineno-0-589"></a>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-590" name="mutatest.run.run_mutation_trials--source--__codelineno-0-590"></a>    <span class="c1"># Sample setup</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-591" name="mutatest.run.run_mutation_trials--source--__codelineno-0-591"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Setting random.seed to: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">config</span><span class="o">.</span><span class="n">random_seed</span><span class="p">)</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-592" name="mutatest.run.run_mutation_trials--source--__codelineno-0-592"></a>    <span class="n">random</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="n">a</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">random_seed</span><span class="p">)</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-593" name="mutatest.run.run_mutation_trials--source--__codelineno-0-593"></a>    <span class="n">sample_space</span> <span class="o">=</span> <span class="n">get_sample</span><span class="p">(</span><span class="n">ggrp</span><span class="p">,</span> <span class="n">config</span><span class="o">.</span><span class="n">ignore_coverage</span><span class="p">)</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-594" name="mutatest.run.run_mutation_trials--source--__codelineno-0-594"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Total sample space size: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">sample_space</span><span class="p">))</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-595" name="mutatest.run.run_mutation_trials--source--__codelineno-0-595"></a>    <span class="n">mutation_sample</span> <span class="o">=</span> <span class="n">get_mutation_sample_locations</span><span class="p">(</span><span class="n">sample_space</span><span class="p">,</span> <span class="n">config</span><span class="o">.</span><span class="n">n_locations</span><span class="p">)</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-596" name="mutatest.run.run_mutation_trials--source--__codelineno-0-596"></a>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-597" name="mutatest.run.run_mutation_trials--source--__codelineno-0-597"></a>    <span class="c1"># Run trials through mutations</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-598" name="mutatest.run.run_mutation_trials--source--__codelineno-0-598"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Starting individual mutation trials!"</span><span class="p">)</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-599" name="mutatest.run.run_mutation_trials--source--__codelineno-0-599"></a>    <span class="n">results</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">MutantTrialResult</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-600" name="mutatest.run.run_mutation_trials--source--__codelineno-0-600"></a>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-601" name="mutatest.run.run_mutation_trials--source--__codelineno-0-601"></a>    <span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">multi_processing</span><span class="p">:</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-602" name="mutatest.run.run_mutation_trials--source--__codelineno-0-602"></a>        <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Running parallel (multi-processor) dispatch mode. CPUs: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">cpu_count</span><span class="p">())</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-603" name="mutatest.run.run_mutation_trials--source--__codelineno-0-603"></a>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-604" name="mutatest.run.run_mutation_trials--source--__codelineno-0-604"></a>        <span class="k">with</span> <span class="n">multiprocessing</span><span class="o">.</span><span class="n">Pool</span><span class="p">()</span> <span class="k">as</span> <span class="n">pool</span><span class="p">:</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-605" name="mutatest.run.run_mutation_trials--source--__codelineno-0-605"></a>            <span class="n">mp_results</span> <span class="o">=</span> <span class="n">pool</span><span class="o">.</span><span class="n">starmap_async</span><span class="p">(</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-606" name="mutatest.run.run_mutation_trials--source--__codelineno-0-606"></a>                <span class="n">mutation_sample_dispatch</span><span class="p">,</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-607" name="mutatest.run.run_mutation_trials--source--__codelineno-0-607"></a>                <span class="n">itertools</span><span class="o">.</span><span class="n">product</span><span class="p">(</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-608" name="mutatest.run.run_mutation_trials--source--__codelineno-0-608"></a>                    <span class="n">mutation_sample</span><span class="p">,</span>  <span class="c1"># map each mutation_sample item as a tuple with other args</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-609" name="mutatest.run.run_mutation_trials--source--__codelineno-0-609"></a>                    <span class="p">[</span><span class="n">ggrp</span><span class="p">],</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-610" name="mutatest.run.run_mutation_trials--source--__codelineno-0-610"></a>                    <span class="p">[</span><span class="n">test_cmds</span><span class="p">],</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-611" name="mutatest.run.run_mutation_trials--source--__codelineno-0-611"></a>                    <span class="p">[</span><span class="n">config</span><span class="p">],</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-612" name="mutatest.run.run_mutation_trials--source--__codelineno-0-612"></a>                    <span class="p">[</span><span class="n">create_mutation_run_parallelcache_trial</span><span class="p">],</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-613" name="mutatest.run.run_mutation_trials--source--__codelineno-0-613"></a>                <span class="p">),</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-614" name="mutatest.run.run_mutation_trials--source--__codelineno-0-614"></a>            <span class="p">)</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-615" name="mutatest.run.run_mutation_trials--source--__codelineno-0-615"></a>            <span class="c1"># mp_results.get() will be list of single item lists e.g., [[1], [2], [3]]</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-616" name="mutatest.run.run_mutation_trials--source--__codelineno-0-616"></a>            <span class="c1"># this unpacks to to be a flat list [1, 2, 3]</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-617" name="mutatest.run.run_mutation_trials--source--__codelineno-0-617"></a>            <span class="n">results</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="n">mp_results</span><span class="o">.</span><span class="n">get</span><span class="p">()</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">j</span><span class="p">]</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-618" name="mutatest.run.run_mutation_trials--source--__codelineno-0-618"></a>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-619" name="mutatest.run.run_mutation_trials--source--__codelineno-0-619"></a>    <span class="k">else</span><span class="p">:</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-620" name="mutatest.run.run_mutation_trials--source--__codelineno-0-620"></a>        <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Running serial (single processor) dispatch mode."</span><span class="p">)</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-621" name="mutatest.run.run_mutation_trials--source--__codelineno-0-621"></a>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-622" name="mutatest.run.run_mutation_trials--source--__codelineno-0-622"></a>        <span class="k">for</span> <span class="n">ggrp_target</span> <span class="ow">in</span> <span class="n">mutation_sample</span><span class="p">:</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-623" name="mutatest.run.run_mutation_trials--source--__codelineno-0-623"></a>            <span class="n">results</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-624" name="mutatest.run.run_mutation_trials--source--__codelineno-0-624"></a>                <span class="n">mutation_sample_dispatch</span><span class="p">(</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-625" name="mutatest.run.run_mutation_trials--source--__codelineno-0-625"></a>                    <span class="n">ggrp_target</span><span class="o">=</span><span class="n">ggrp_target</span><span class="p">,</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-626" name="mutatest.run.run_mutation_trials--source--__codelineno-0-626"></a>                    <span class="n">ggrp</span><span class="o">=</span><span class="n">ggrp</span><span class="p">,</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-627" name="mutatest.run.run_mutation_trials--source--__codelineno-0-627"></a>                    <span class="n">test_cmds</span><span class="o">=</span><span class="n">test_cmds</span><span class="p">,</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-628" name="mutatest.run.run_mutation_trials--source--__codelineno-0-628"></a>                    <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-629" name="mutatest.run.run_mutation_trials--source--__codelineno-0-629"></a>                    <span class="n">trial_runner</span><span class="o">=</span><span class="n">create_mutation_run_trial</span><span class="p">,</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-630" name="mutatest.run.run_mutation_trials--source--__codelineno-0-630"></a>                <span class="p">)</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-631" name="mutatest.run.run_mutation_trials--source--__codelineno-0-631"></a>            <span class="p">)</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-632" name="mutatest.run.run_mutation_trials--source--__codelineno-0-632"></a>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-633" name="mutatest.run.run_mutation_trials--source--__codelineno-0-633"></a>    <span class="n">end</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">tz</span><span class="o">=</span><span class="n">UTC</span><span class="p">)</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-634" name="mutatest.run.run_mutation_trials--source--__codelineno-0-634"></a>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-635" name="mutatest.run.run_mutation_trials--source--__codelineno-0-635"></a>    <span class="k">if</span> <span class="n">PARALLEL_PYCACHE_DIR</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-636" name="mutatest.run.run_mutation_trials--source--__codelineno-0-636"></a>        <span class="c1"># The subfolders should be deleted as trials proceed making this directory empty</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-637" name="mutatest.run.run_mutation_trials--source--__codelineno-0-637"></a>        <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Cleaning up parallel cache dir </span><span class="si">%s</span><span class="s2">."</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">PARALLEL_PYCACHE_DIR</span><span class="p">))</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-638" name="mutatest.run.run_mutation_trials--source--__codelineno-0-638"></a>        <span class="k">try</span><span class="p">:</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-639" name="mutatest.run.run_mutation_trials--source--__codelineno-0-639"></a>            <span class="n">PARALLEL_PYCACHE_DIR</span><span class="o">.</span><span class="n">rmdir</span><span class="p">()</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-640" name="mutatest.run.run_mutation_trials--source--__codelineno-0-640"></a>        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-641" name="mutatest.run.run_mutation_trials--source--__codelineno-0-641"></a>            <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"</span><span class="si">%s</span><span class="s2"> is not empty and cannot be removed."</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">PARALLEL_PYCACHE_DIR</span><span class="p">))</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-642" name="mutatest.run.run_mutation_trials--source--__codelineno-0-642"></a>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-643" name="mutatest.run.run_mutation_trials--source--__codelineno-0-643"></a>    <span class="k">return</span> <span class="n">ResultsSummary</span><span class="p">(</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-644" name="mutatest.run.run_mutation_trials--source--__codelineno-0-644"></a>        <span class="n">results</span><span class="o">=</span><span class="n">results</span><span class="p">,</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-645" name="mutatest.run.run_mutation_trials--source--__codelineno-0-645"></a>        <span class="n">n_locs_mutated</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">mutation_sample</span><span class="p">),</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-646" name="mutatest.run.run_mutation_trials--source--__codelineno-0-646"></a>        <span class="n">n_locs_identified</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">sample_space</span><span class="p">),</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-647" name="mutatest.run.run_mutation_trials--source--__codelineno-0-647"></a>        <span class="n">total_runtime</span><span class="o">=</span><span class="n">end</span> <span class="o">-</span> <span class="n">start</span><span class="p">,</span>
+<a id="mutatest.run.run_mutation_trials--source--__codelineno-0-648" name="mutatest.run.run_mutation_trials--source--__codelineno-0-648"></a>    <span class="p">)</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>

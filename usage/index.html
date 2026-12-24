@@ -1263,8 +1263,8 @@ to move on to the next location:</p>
 </tbody>
 </table>
 <p>All modes also move on after an error, a timeout or an unknown result.</p>
-<p><code>--rseed</code> fixes the locations. The order of the mutations at each location can still differ between
-runs, so use <code>--mode f</code> if you need the same trials each time.</p>
+<p><code>--rseed</code> fixes the locations and the order of the mutations at each location, so two runs with the same
+seed do the same trials. This also holds with <code>--parallel</code>.</p>
 <p>A trial stops as a <code>TIMEOUT</code> when it takes 5 times as long as your tests normally do. Change this
 with <code>--timeout_factor</code>. With <code>--parallel</code>, each trial gets 10 more seconds.</p>
 <p><code>--parallel</code> gives each trial an empty cache folder, so Python must compile everything that your tests
