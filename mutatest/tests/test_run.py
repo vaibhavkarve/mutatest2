@@ -1,10 +1,15 @@
 """Tests for run."""
 
 import ast
+import contextlib
 import importlib.util
+import logging
 import os
+import signal
 import subprocess
 import sys
+import threading
+import time
 from datetime import timedelta
 from pathlib import Path
 from subprocess import CompletedProcess
@@ -23,8 +28,9 @@ RETURN_CODE_MAPPINGS = [
     (0, "SURVIVED"),
     (1, "DETECTED"),
     (2, "ERROR"),
-    (3, "TIMEOUT"),
+    (3, "UNKNOWN"),
     (4, "UNKNOWN"),
+    (run.TIMEOUT_RETURN_CODE, "TIMEOUT"),
 ]
 
 
@@ -81,14 +87,12 @@ def test_parallel_trial_uses_its_own_cache(
     """The mutant is only in a cache folder that belongs to the trial, and is removed after it."""
     calls = []
 
-    def mock_subprocess_run(cmds, *, env, timeout, **kwargs):
+    def mock_run_with_timeout(cmds, timeout, env):
         cache_folder = Path(env["PYTHONPYCACHEPREFIX"])
         calls.append((cmds, timeout, cache_folder, list(cache_folder.rglob("*.pyc"))))
-        if returncode == 3:
-            raise subprocess.TimeoutExpired(cmds, timeout)
-        return CompletedProcess(args=cmds, returncode=returncode)
+        return None if returncode == run.TIMEOUT_RETURN_CODE else returncode
 
-    monkeypatch.setattr(subprocess, "run", mock_subprocess_run)
+    monkeypatch.setattr(run, "run_with_timeout", mock_run_with_timeout)
 
     trial = run.create_mutation_run_parallelcache_trial(
         genome=Genome(source_file=binop_file),
@@ -109,9 +113,7 @@ def test_parallel_trial_uses_its_own_cache(
 @pytest.mark.parametrize("condition, mutation", [("True", "If_False"), ("0", "If_True")])
 def test_constant_condition_is_only_swapped(condition, mutation, monkeypatch, tmp_path):
     """``if True`` can only become ``if False``. There is no original condition to go back to."""
-    monkeypatch.setattr(
-        subprocess, "run", lambda *args, **kwargs: CompletedProcess(args="pytest", returncode=0)
-    )
+    monkeypatch.setattr(run, "run_with_timeout", lambda *args, **kwargs: 0)
     monkeypatch.chdir(tmp_path)
     source = tmp_path / "constant.py"
     source.write_text(f"if {condition}:\n    a = 1\n")
@@ -126,9 +128,7 @@ def test_constant_condition_is_only_swapped(condition, mutation, monkeypatch, tm
 @pytest.mark.parametrize("stop, trials", [(True, 1), (False, 6)])
 def test_location_is_left_after_a_survivor_if_asked(stop, trials, monkeypatch, tmp_path):
     """An addition has 6 mutations. The first survivor ends them only if the config says so."""
-    monkeypatch.setattr(
-        subprocess, "run", lambda *args, **kwargs: CompletedProcess(args="pytest", returncode=0)
-    )
+    monkeypatch.setattr(run, "run_with_timeout", lambda *args, **kwargs: 0)
     monkeypatch.chdir(tmp_path)
     source = tmp_path / "source.py"
     source.write_text("a = 1 + 2\n")
@@ -141,9 +141,7 @@ def test_location_is_left_after_a_survivor_if_asked(stop, trials, monkeypatch, t
 
 def test_parallel_cache_folder_with_other_files_is_kept(binop_file, monkeypatch, change_to_tmp):
     """Only an empty cache folder is removed after the trials."""
-    monkeypatch.setattr(
-        subprocess, "run", lambda *args, **kwargs: CompletedProcess(args="pytest", returncode=0)
-    )
+    monkeypatch.setattr(run, "run_with_timeout", lambda *args, **kwargs: 0)
     other = run.PARALLEL_PYCACHE_DIR / "other.txt"
     other.parent.mkdir()
     other.touch()
@@ -151,6 +149,40 @@ def test_parallel_cache_folder_with_other_files_is_kept(binop_file, monkeypatch,
     run.run_mutation_trials(binop_file, ["pytest"], Config(n_locations=1))
 
     assert other.exists()
+
+
+def order_of_trials(source, seed, parallel=False):
+    """The mutations that a run tries at each location, in order."""
+    config = Config(n_locations=9, random_seed=seed, multi_processing=parallel)
+    summary = run.run_mutation_trials(source, [sys.executable, "-c", ""], config)
+    return [(trial.mutant.src_idx.lineno, str(trial.mutant.mutation)) for trial in summary.results]
+
+
+def test_same_seed_gives_the_same_order_of_mutations(change_to_tmp):
+    """Also in parallel, where each worker has a random state of its own."""
+    source = Path("source.py")
+    source.write_text("a = 1 + 2\nb = 1 + 2\nc = a < b\n")
+
+    first = order_of_trials(source, seed=1)
+    assert order_of_trials(source, seed=1) == first
+    assert sorted(order_of_trials(source, seed=1, parallel=True)) == sorted(first)
+    assert order_of_trials(source, seed=1, parallel=True) == first
+    assert order_of_trials(source, seed=2) != first
+
+
+def test_order_of_mutations_does_not_depend_on_the_order_of_the_set(mock_LocIdx):
+    """The order of a set of types differs between processes. A dict keeps the order it is given."""
+    target = GenomeGroupTarget(Path("source.py"), mock_LocIdx)
+    one = dict.fromkeys([ast.Sub, ast.Mult, ast.Div])
+    other = dict.fromkeys([ast.Div, ast.Sub, ast.Mult])
+
+    assert run.order_of_mutations(one, target, 3) == run.order_of_mutations(other, target, 3)
+
+
+def test_order_of_mutations_varies_without_a_seed(mock_LocIdx):
+    target = GenomeGroupTarget(Path("source.py"), mock_LocIdx)
+    orders = {tuple(run.order_of_mutations(set(range(9)), target, None)) for _ in range(20)}
+    assert len(orders) > 1
 
 
 @pytest.mark.parametrize("returncode, expected_status", RETURN_CODE_MAPPINGS)
@@ -164,10 +196,7 @@ def test_create_mutation_and_run_trial(
 
     expected_cfile = Path(importlib.util.cache_from_source(str(binop_file)))
 
-    def mock_subprocess_run(*args, **kwargs):
-        return CompletedProcess(args="pytest", returncode=returncode)
-
-    monkeypatch.setattr(subprocess, "run", mock_subprocess_run)
+    monkeypatch.setattr(run, "run_with_timeout", lambda *args, **kwargs: returncode)
 
     trial = run.create_mutation_run_trial(
         genome=genome,
@@ -191,7 +220,7 @@ def test_clean_trial_exception(binop_file, monkeypatch, returncode):
 
     monkeypatch.setattr(subprocess, "run", mock_subprocess_run)
 
-    with pytest.raises(BaselineTestException):
+    with pytest.raises(BaselineTestException, match=rf"exit code {returncode}\b"):
         run.clean_trial(binop_file.parent, ["pytest"])
 
 
@@ -289,7 +318,7 @@ def test_get_genome_group_folder_and_file(tmp_path):
         (0, Config(break_on_survival=True)),
         (1, Config(break_on_detected=True)),
         (2, Config(break_on_error=True)),
-        (3, Config(break_on_timeout=True)),
+        (run.TIMEOUT_RETURN_CODE, Config(break_on_timeout=True)),
         (4, Config(break_on_unknown=True)),
     ],
     ids=["survival", "detected", "err", "timeout", "unknown"],  # err, not error, for pytest output
@@ -306,16 +335,174 @@ def test_break_on_check(return_code, config, mock_Mutant, mock_LocIdx):
     assert not result
 
 
-@pytest.mark.parametrize("return_code", range(5))
+@pytest.mark.parametrize("return_code", [0, 1, 2, run.TIMEOUT_RETURN_CODE, 4])
 def test_break_only_on_the_status_of_the_trial(return_code, mock_Mutant, mock_LocIdx):
     """The settings for the other statuses make no difference."""
     settings = ["survival", "detected", "error", "timeout", "unknown"]
+    codes = [0, 1, 2, run.TIMEOUT_RETURN_CODE, 4]
     config = Config()
     for i, name in enumerate(settings):
-        setattr(config, f"break_on_{name}", i != return_code)
+        setattr(config, f"break_on_{name}", codes[i] != return_code)
 
     trial = MutantTrialResult(mock_Mutant, return_code)
     assert not run.trial_output_check_break(trial, config, Path("a.py"), mock_LocIdx)
+
+
+@pytest.mark.usefixtures("default_pycache")
+@pytest.mark.parametrize(
+    "trial_runner", [run.create_mutation_run_trial, run.create_mutation_run_parallelcache_trial]
+)
+def test_interrupted_trial_leaves_no_mutant(trial_runner, monkeypatch, change_to_tmp):
+    """Python would run a mutant that is left in the cache as if it were the real code."""
+    mutants = []
+
+    def interrupted(*args, **kwargs):
+        mutants.extend(Path.cwd().rglob("*.pyc"))
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(run, "run_with_timeout", interrupted)
+    Path("source.py").write_text("a = 1 + 2\n")
+    genome = Genome("source.py")
+    [target] = genome.targets
+
+    with pytest.raises(KeyboardInterrupt):
+        trial_runner(genome, target, ast.Mult, ["pytest"], 10)
+
+    assert len(mutants) == 1
+    assert not list(Path.cwd().rglob("*.pyc"))
+
+
+@pytest.fixture
+def stopping(monkeypatch):
+    """A new state for the test, and the signal handlers that were there before it."""
+    monkeypatch.setattr(run, "STOPPING", run.Stopping())
+    previous = {number: signal.getsignal(number) for number in [signal.SIGINT, signal.SIGTERM]}
+    if hasattr(signal, "SIGHUP"):
+        previous[signal.SIGHUP] = signal.getsignal(signal.SIGHUP)
+    yield run.STOPPING
+    for number, handler in previous.items():
+        signal.signal(number, handler)
+
+
+SLEEP = [sys.executable, "-c", "import time; time.sleep(60)"]
+
+
+@pytest.mark.parametrize("name", ["SIGINT", "SIGTERM"])
+def test_signal_outside_of_a_trial_ends_the_process(name, stopping):
+    number = getattr(signal, name)
+    run.exit_on_signals()
+    with pytest.raises(SystemExit) as stop:
+        signal.raise_signal(number)
+    assert stop.value.code == 128 + number
+
+
+def test_signal_in_a_trial_waits_for_the_cleaning_up(stopping):
+    """The test command ends at once, and nothing interrupts what comes after it."""
+    run.exit_on_signals()
+    threading.Timer(0.5, signal.raise_signal, [signal.SIGTERM]).start()
+    cleaned_up = False
+
+    with pytest.raises(SystemExit) as stop, stopping.after_trial():
+        assert run.run_with_timeout(SLEEP, timeout=50) not in {0, None}
+        signal.raise_signal(signal.SIGINT)
+        cleaned_up = True
+
+    assert cleaned_up
+    assert stop.value.code == 128 + signal.SIGTERM
+
+
+def test_command_that_starts_after_the_signal_is_stopped(stopping):
+    """The signal can come when the trial has begun, but its command is not running yet."""
+    left = []
+    with stopping.after_trial():
+        stopping.request(lambda: left.append(True))
+        assert run.run_with_timeout(SLEEP, timeout=50) not in {0, None}
+        assert not left
+    assert left == [True]
+
+
+# Without a mutant this ends at once. With a mutant it reports that it runs, and waits.
+WAITS_WITH_A_MUTANT = """
+import os, pathlib, time, source
+if (source.a, source.b) != (3, 3):
+    pathlib.Path(f"{os.getpid()}.started").touch()
+    time.sleep(60)
+"""
+
+
+@pytest.mark.usefixtures("change_to_tmp")
+def test_parallel_trials_clean_up_after_an_interruption(stopping):
+    """Without the handlers of the command line tool, Ctrl+C is an exception in the main thread."""
+    Path("source.py").write_text("a = 1 + 2\nb = 1 + 2\n")
+
+    def interrupt_when_running():
+        while not list(Path().glob("*.started")):
+            time.sleep(0.01)
+        signal.raise_signal(signal.SIGINT)
+
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    threading.Thread(target=interrupt_when_running).start()
+    start = time.monotonic()
+    with pytest.raises(KeyboardInterrupt):
+        run.run_mutation_trials(
+            Path("source.py"),
+            [sys.executable, "-c", WAITS_WITH_A_MUTANT],
+            Config(n_locations=2, multi_processing=True, max_runtime=50),
+        )
+
+    assert time.monotonic() - start < 20
+    assert not run.PARALLEL_PYCACHE_DIR.exists()
+
+    # The next run starts afresh.
+    config = Config(n_locations=1, break_on_survival=True)
+    summary = run.run_mutation_trials(Path("source.py"), [sys.executable, "-c", ""], config)
+    assert [trial.status for trial in summary.results] == ["SURVIVED"]
+
+
+def test_no_more_trials_after_a_request_to_stop(stopping, binop_file, mock_LocIdx):
+    stopping.request(lambda: None)
+    target = GenomeGroupTarget(binop_file, mock_LocIdx)
+    ggrp = GenomeGroup(binop_file)
+    runner = mock.Mock()
+    assert run.mutation_sample_dispatch(target, ggrp, ["pytest"], Config(), runner) == []
+    runner.assert_not_called()
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows can't send these signals.")
+@pytest.mark.parametrize("options", [[], ["--parallel"]], ids=["serial", "parallel"])
+@pytest.mark.parametrize(
+    "name, whole_group", [("SIGINT", True), ("SIGTERM", True), ("SIGTERM", False)]
+)
+def test_stopped_command_cleans_up(name, whole_group, options, change_to_tmp, monkeypatch):
+    """Ctrl+C goes to every process of the command, `kill` to the first, `timeout` to all."""
+    monkeypatch.delenv("PYTHONPYCACHEPREFIX", raising=False)
+    Path("source.py").write_text("a = 1 + 2\nb = 1 + 2\n")
+    Path("command.py").write_text(WAITS_WITH_A_MUTANT)
+    command = [sys.executable, "-c", "from mutatest.cli import cli_main; cli_main()"]
+    command += ["-s", "source.py", "-m", "f", "-t", f"'{sys.executable}' command.py", *options]
+    process = subprocess.Popen(command, start_new_session=True)
+    try:
+        deadline = time.monotonic() + 30
+        while not list(Path.cwd().glob("*.started")):
+            assert time.monotonic() < deadline
+            time.sleep(0.05)
+
+        number = getattr(signal, name)
+        if whole_group:
+            os.killpg(process.pid, number)
+        else:
+            process.send_signal(number)
+
+        assert process.wait(timeout=20) == 128 + number
+    finally:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
+
+    # The cache may still hold the real code, from the run without a mutant.
+    show = [sys.executable, "-c", "import source; print(source.a, source.b)"]
+    assert subprocess.run(show, capture_output=True, check=True).stdout.split() == [b"3", b"3"]
+    assert not run.PARALLEL_PYCACHE_DIR.exists()
 
 
 ####################################################################################################
@@ -469,7 +656,7 @@ def test_run_mutation_trials_timeout(bot, exp_timeout_trials, sleep_timeout, cha
 
     # in all trials the status should be survivors or timeouts
     for mutant_trial in results_summary.results:
-        assert mutant_trial.return_code in {0, 3}
+        assert mutant_trial.return_code in {0, run.TIMEOUT_RETURN_CODE}
         if mutant_trial.return_code == 0:
             assert mutant_trial.status == "SURVIVED"
         else:
@@ -505,6 +692,99 @@ def test_parallel_run_stops_if_the_tests_need_the_default_cache(parallel, change
             assert [result.status for result in trials().results] == ["SURVIVED"]
 
     assert not run.PARALLEL_PYCACHE_DIR.exists()
+
+
+def has_ended(pid):
+    """Whether a process ends within a few seconds. The system needs a moment to stop it."""
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        try:
+            # The state comes after the name, which is in brackets. Z is a process that has ended.
+            if Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[0] == "Z":
+                return True
+        except (FileNotFoundError, ProcessLookupError):
+            return True
+        time.sleep(0.01)
+    return False
+
+
+STARTS_ANOTHER_PROCESS = """
+import subprocess, sys, time
+child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+with open("pid.txt", "w") as file:
+    file.write(str(child.pid))
+time.sleep(60)
+"""
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Looks up processes in /proc.")
+def test_timeout_stops_everything_that_the_command_started(change_to_tmp):
+    """Such as a server that the tests use."""
+    assert run.run_with_timeout([sys.executable, "-c", STARTS_ANOTHER_PROCESS], timeout=2) is None
+    assert has_ended(int(Path("pid.txt").read_text()))
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Looks up processes in /proc.")
+def test_interrupt_stops_everything_that_the_command_started(change_to_tmp, monkeypatch):
+    """Ctrl+C in a terminal doesn't reach the command, because it has a process group of its own."""
+    wait = subprocess.Popen.wait
+
+    def interrupted_wait(self, timeout=None):
+        if timeout is not None:
+            while not (Path("pid.txt").exists() and Path("pid.txt").read_text()):
+                time.sleep(0.01)
+            raise KeyboardInterrupt
+        return wait(self)
+
+    monkeypatch.setattr(subprocess.Popen, "wait", interrupted_wait)
+    with pytest.raises(KeyboardInterrupt):
+        run.run_with_timeout([sys.executable, "-c", STARTS_ANOTHER_PROCESS], timeout=60)
+    assert has_ended(int(Path("pid.txt").read_text()))
+
+
+def test_command_gets_the_environment_and_its_return_code_is_kept(monkeypatch):
+    code = "import os, sys; sys.exit(int(os.environ['CODE']))"
+    assert run.run_with_timeout([sys.executable, "-c", code], 60, os.environ | {"CODE": "7"}) == 7
+
+
+@pytest.mark.parametrize("level, shown", [(logging.INFO, ""), (logging.DEBUG, "output")])
+def test_output_of_the_command_is_only_shown_for_debugging(level, shown, capfd, monkeypatch):
+    monkeypatch.setattr(run.LOGGER, "level", level)
+    run.run_with_timeout([sys.executable, "-c", "print('output')"], timeout=60)
+    assert capfd.readouterr().out.strip() == shown
+
+
+def test_windows_stops_the_tree_of_processes(monkeypatch):
+    """Windows has a command for this, because it has no process groups that can be stopped."""
+    commands = []
+    process = mock.Mock(pid=123)
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(subprocess, "run", lambda cmds, **kwargs: commands.append(cmds))
+
+    run.stop_process_group(process)
+
+    assert commands == [["taskkill", "/F", "/T", "/PID", "123"]]
+
+
+@pytest.mark.parametrize(
+    "trial_runner", [run.create_mutation_run_trial, run.create_mutation_run_parallelcache_trial]
+)
+@pytest.mark.parametrize(
+    "code, status", [("import sys; sys.exit(3)", "UNKNOWN"), ("while True: pass", "TIMEOUT")]
+)
+def test_exit_code_3_is_not_a_timeout(
+    trial_runner, code, status, binop_file, binop_Add_LocIdx, change_to_tmp, monkeypatch
+):
+    """pytest exits with 3 after an internal error, which says nothing about the time it took."""
+    monkeypatch.setattr(run, "MULTI_PROC_TIMEOUT_BUFFER", 0)
+    trial = trial_runner(
+        genome=Genome(source_file=binop_file),
+        target_idx=binop_Add_LocIdx,
+        mutation_op=ast.Mult,
+        test_cmds=[sys.executable, "-c", code],
+        max_runtime=5 if status == "UNKNOWN" else 0.2,
+    )
+    assert trial.status == status
 
 
 @pytest.fixture(params=["links", "copies"])

@@ -13,7 +13,7 @@ from mutatest.report import (
     get_status_summary,
     write_report,
 )
-from mutatest.run import MutantTrialResult, colorize_output
+from mutatest.run import TIMEOUT_RETURN_CODE, MutantTrialResult, colorize_output
 
 
 @pytest.mark.parametrize("status", ["SURVIVED", "DETECTED", "ERROR", "TIMEOUT", "UNKNOWN"])
@@ -106,7 +106,7 @@ def test_write_report(tmp_path):
 
 def test_display_colors_match_the_status(mock_Mutant):
     """Each status has its own colored section, and a status without mutants has none."""
-    codes = {"SURVIVED": 0, "DETECTED": 1, "ERROR": 2, "TIMEOUT": 3, "UNKNOWN": 4}
+    codes = {"SURVIVED": 0, "DETECTED": 1, "ERROR": 2, "TIMEOUT": TIMEOUT_RETURN_CODE, "UNKNOWN": 4}
     fields = {"SURVIVED": "survived", "DETECTED": "detected", "TIMEOUT": "timedout"}
     colors = {"SURVIVED": "red", "DETECTED": "green", "TIMEOUT": "yellow"}
 
