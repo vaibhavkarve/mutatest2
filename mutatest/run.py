@@ -59,6 +59,7 @@ class Config:
     ignore_coverage: bool = False
     max_runtime: float = 10
     multi_processing: bool = False
+    show_output: bool = True
 
 
 class MutantReport(NamedTuple):
@@ -360,7 +361,9 @@ def clean_trial(src_loc: Path, test_cmds: list[str], show_output: bool = True) -
     return end - start
 
 
-def parallel_clean_trial(cache_folder: Path, test_cmds: list[str]) -> None:
+def parallel_clean_trial(
+    cache_folder: Path, test_cmds: list[str], show_output: bool = True
+) -> None:
     """Run the test suite without a mutant, but with its cache elsewhere as in a parallel trial.
 
     Some tests depend on where the cache is. They fail in every parallel trial, and then every
@@ -369,6 +372,7 @@ def parallel_clean_trial(cache_folder: Path, test_cmds: list[str]) -> None:
     Args:
         cache_folder: the folder to use for the cache, which is created if needed
         test_cmds: test running commands for subprocess.run()
+        show_output: whether to show what the tests print
 
     Returns:
         None
@@ -379,7 +383,9 @@ def parallel_clean_trial(cache_folder: Path, test_cmds: list[str]) -> None:
     LOGGER.info("Running clean trial with the cache in another folder, as in parallel trials")
 
     parallel_env = os.environ | {"PYTHONPYCACHEPREFIX": str(cache_folder.resolve())}
-    clean_run = subprocess.run(test_cmds, env=parallel_env, check=False)
+    clean_run = subprocess.run(
+        test_cmds, env=parallel_env, capture_output=not show_output, check=False
+    )
 
     if clean_run.returncode != 0:
         raise BaselineTestException(
@@ -827,7 +833,7 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
         if config.multi_processing:
             clean_cache = PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
             try:
-                parallel_clean_trial(clean_cache, test_cmds)
+                parallel_clean_trial(clean_cache, test_cmds, config.show_output)
             finally:
                 shutil.rmtree(clean_cache, ignore_errors=True)
 
