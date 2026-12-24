@@ -270,7 +270,10 @@ class CategoryCodeFilter(Filter):
         if not self.codes:
             return loc_idxs
 
-        if invert:
-            return {loc for loc in loc_idxs if loc.op_type not in self.valid_mutations}
+        # The property builds a new set each time, so read it once and not for every location.
+        valid_mutations = self.valid_mutations
 
-        return {loc for loc in loc_idxs if loc.op_type in self.valid_mutations}
+        if invert:
+            return {loc for loc in loc_idxs if loc.op_type not in valid_mutations}
+
+        return {loc for loc in loc_idxs if loc.op_type in valid_mutations}

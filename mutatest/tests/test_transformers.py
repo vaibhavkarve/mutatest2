@@ -4,6 +4,7 @@ These tests rely heavily on fixtures defined in conftest.py.
 """
 
 import ast
+import logging
 from copy import deepcopy
 
 import pytest
@@ -333,3 +334,26 @@ def test_true_as_an_index_is_a_constant():
     mast = MutateAST(readonly=True)
     mast.visit(ast.parse("a[True]"))
     assert {loc.ast_class for loc in mast.locs} == {"Constant"}
+
+
+def test_log_messages_are_only_built_when_printed(caplog):
+    """The name of the source file is in every message, and formatting it takes time."""
+
+    class SourceName(str):
+        formatted = 0
+
+        def __str__(self):
+            self.formatted += 1
+            return "source.py"
+
+    tree = ast.parse("a += 1\nb = a + 1\nif a == 1 or a is None:\n    b = c[1:]\n")
+
+    caplog.set_level(logging.INFO, logger="mutatest.transformers")
+    quiet = SourceName()
+    MutateAST(readonly=True, src_file=quiet).visit(tree)
+    assert quiet.formatted == 0
+    assert not caplog.messages
+
+    caplog.set_level(logging.DEBUG, logger="mutatest.transformers")
+    MutateAST(readonly=True, src_file=SourceName()).visit(tree)
+    assert "visit_BinOp: source.py: (2, 4): no mutations applied." in caplog.messages
