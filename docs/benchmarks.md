@@ -64,7 +64,7 @@ right after the other. Other rows may come from other machines, so only compare 
 | [#24](https://github.com/vaibhavkarve/mutatest2/pull/24) | Filter known locations by category, 4,995 lines | 44.8 | 0.336 | 133 |
 | [#25](https://github.com/vaibhavkarve/mutatest2/pull/25) | Mutate one location and compile the file, 4,995 lines | 223 | 90.9 | 2.5 |
 | [#26](https://github.com/vaibhavkarve/mutatest2/pull/26) | Find the covered locations in 50 files with 99 lines each | 124 | 98.0 | 1.3 |
-| [#37](https://github.com/vaibhavkarve/mutatest2/pull/37) | 8 trials with `--parallel` | 2,660 | 1,280 | 2.1 |
+| [#36](https://github.com/vaibhavkarve/mutatest2/pull/36) and [#37](https://github.com/vaibhavkarve/mutatest2/pull/37) | 8 trials with `--parallel` | 1,920 | 1,370 | 1.4 |
 | [#38](https://github.com/vaibhavkarve/mutatest2/pull/38) | 8 trials of a command that does nothing, with `--parallel` | 49.8 | 34.8 | 1.4 |
 | [#39](https://github.com/vaibhavkarve/mutatest2/pull/39) | 17 trials with our own tests, with the new option `--select` | 33,800 | 15,700 | 2.2 |
 
