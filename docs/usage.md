@@ -140,10 +140,9 @@ The two-letter codes are:
     - The index category `ix` finds no targets on the Python versions that this fork supports. Python
       3.9 changed how it represents an index, and the code doesn't handle the new form yet.
     - In a chain such as `a < b < c`, only the first operator is mutated.
-    - Type hints are mutated too, because they are part of the syntax tree. `int | None` can become
-      `int & None`, which breaks the import, and `-> None` can become `-> True`, which changes
-      nothing. Neither tells you anything about your tests. If your code has many type hints, use
-      `--skip bc ct`, which also leaves out the real bitwise operations and constants.
+    - Type hints are not mutated. A changed hint either breaks the import or changes nothing, and
+      neither tells you anything about your tests. Types outside of hints, such as
+      `Number = int | float`, look like any other code and are mutated.
 
 ## Choose how much to run
 
