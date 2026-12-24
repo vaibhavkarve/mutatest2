@@ -173,6 +173,41 @@ class MutateBase(ast.NodeTransformer):
         """Source file name, used for logging purposes."""
         return self._src_file
 
+    def visit_arg(self, node: ast.arg) -> ast.AST:
+        """Skip the parameters of functions. All that they hold is a type hint."""
+        return node
+
+    def visit_AnnAssign(self, node: ast.AnnAssign) -> ast.AST:
+        """Visit both sides of an assignment such as ``x: int = 1``, but not the type hint."""
+        node.target = self.visit(node.target)
+        if node.value is not None:
+            node.value = self.visit(node.value)
+        return node
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> ast.AST:
+        """Visit all of a function except the type hint of what it returns."""
+        return self._visit_function(node)
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> ast.AST:
+        """Visit all of an async function except the type hint of what it returns."""
+        return self._visit_function(node)
+
+    def _visit_function(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> ast.AST:
+        """Hide the return type while the rest of the function is visited."""
+        returns: ast.expr | None
+        returns, node.returns = node.returns, None
+        self.generic_visit(node)
+        node.returns = returns
+        return node
+
+    def visit_TypeAlias(self, node: ast.AST) -> ast.AST:
+        """Skip ``type X = int | None``, which is new in Python 3.12."""
+        return node
+
+    def visit_TypeVar(self, node: ast.AST) -> ast.AST:
+        """Skip type parameters such as ``T: int | str``, which are new in Python 3.12."""
+        return node
+
     def visit_AugAssign(self, node: ast.AugAssign) -> ast.AST:
         """AugAssign is ``-=, +=, /=, *=`` for augmented assignment."""
         self.generic_visit(node)
@@ -473,7 +508,7 @@ class MutateBase(ast.NodeTransformer):
         return node
 
     def visit_Subscript(self, node: ast.Subscript) -> ast.AST:
-        """Subscript slice operations e.g., ``x[1:]`` or ``y[::2]``."""
+        """Subscript operations: slices e.g., ``x[1:]`` or ``y[::2]``, and indices, ``x[0]``."""
         self.generic_visit(node)
         idx: LocIndex | None = None
 
@@ -481,13 +516,7 @@ class MutateBase(ast.NodeTransformer):
         # Index is also a valid Subscript slice property
         slice: ast.expr = node.slice
         if not isinstance(slice, ast.Slice):
-            LOGGER.debug(
-                "visit_Subscript: %s: (%s, %s): not a slice node.",
-                self.src_file,
-                node.lineno,
-                node.col_offset,
-            )
-            return node
+            return self._visit_index(node)
 
         # Built "on the fly" based on the various conditions for operation types
         # The RangeChange options are added in the later if/else cases
@@ -540,6 +569,66 @@ class MutateBase(ast.NodeTransformer):
                 ast.copy_location(
                     ast.Subscript(value=node.value, slice=mutation, ctx=node.ctx), node
                 )
+            )
+
+        LOGGER.debug(
+            "visit_Subscript: %s: (%s, %s): no mutations applied.",
+            self.src_file,
+            node.lineno,
+            node.col_offset,
+        )
+        return node
+
+    def _visit_index(self, node: ast.Subscript) -> ast.AST:
+        """Subscripts with one whole number e.g., ``x[0]``, ``x[2]`` or ``x[-1]``."""
+        value: int
+        op_type: str | None
+        match node.slice:
+            # True and False are whole numbers in Python too. They belong to the Constant category.
+            case ast.Constant(value=int(value)) if not isinstance(value, bool):
+                op_type = "Index_NumPos" if value else "Index_NumZero"
+            # -0 is left out, because it is the same as 0.
+            case ast.UnaryOp(op=ast.USub(), operand=ast.Constant(value=int(value))) if value:
+                op_type = "Index_NumNeg"
+            case _:
+                op_type = None
+
+        if op_type is None:
+            LOGGER.debug(
+                "visit_Subscript: %s: (%s, %s): not a slice or a number.",
+                self.src_file,
+                node.lineno,
+                node.col_offset,
+            )
+            return node
+
+        index_mutations: dict[str, ast.expr] = {
+            "Index_NumZero": ast.Constant(value=0),
+            "Index_NumPos": ast.Constant(value=1),
+            "Index_NumNeg": ast.UnaryOp(op=ast.USub(), operand=ast.Constant(value=1)),
+        }
+
+        node_span: NodeSpan = NodeSpan(node.slice)
+        idx: LocIndex = LocIndex(
+            ast_class="Index",
+            lineno=node_span.lineno,
+            col_offset=node_span.col_offset,
+            op_type=op_type,
+            end_lineno=node_span.end_lineno,
+            end_col_offset=node_span.end_col_offset,
+        )
+        self.locs.add(idx)
+
+        if idx == self.target_idx and self.mutation and not self.readonly:
+            LOGGER.debug(
+                "visit_Subscript: %s: mutating idx: %s with %s",
+                self.src_file,
+                self.target_idx,
+                self.mutation,
+            )
+            index: ast.expr = ast.copy_location(index_mutations[self.mutation], node.slice)
+            return ast.fix_missing_locations(
+                ast.copy_location(ast.Subscript(value=node.value, slice=index, ctx=node.ctx), node)
             )
 
         LOGGER.debug(

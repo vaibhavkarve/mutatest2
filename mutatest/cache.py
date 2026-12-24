@@ -5,11 +5,13 @@ Note that the parallel pycache controls are in the ``run.create_mutation_run_par
 function for multiprocessing.
 """
 
-import importlib
+import importlib.util
 import logging
+import marshal
 import os
 from pathlib import Path
 from py_compile import PycInvalidationMode
+from types import CodeType
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
 
@@ -56,7 +58,7 @@ def get_cache_file_loc(src_file: str | Path) -> Path:
     if not src_file:
         raise ValueError("src_file cannot be an empty string.")
 
-    cache_file: str = importlib.util.cache_from_source(str(src_file))  # type: ignore
+    cache_file: str = importlib.util.cache_from_source(str(src_file))
 
     if os.path.islink(cache_file):
         msg: str = (
@@ -87,6 +89,38 @@ def create_cache_dirs(cache_file: Path) -> None:
     if not cache_file.parent.exists():
         # exists_ok shouldn't be needed with exists() check, suppressing FileExistsErrors
         Path.mkdir(cache_file.parent, parents=True, exist_ok=True)
+
+
+def write_cache_file(cache_file: Path, code: CodeType, mtime: float, size: int, mode: int) -> None:
+    """Write compiled code to a cache file that Python uses in place of the source.
+
+    The format is a header of 16 bytes and then the code. The header holds the magic number of this
+    Python version, flags that are zero if the cache is checked by timestamp, and the time and size
+    of the source file. Reference: https://peps.python.org/pep-0552/
+
+    Args:
+        cache_file: the cache file to write, whose folder must exist
+        code: the compiled code
+        mtime: the time when the source file was last changed
+        size: the size of the source file in bytes
+        mode: the permissions of the cache file
+
+    Returns:
+        None, creates the cache file on disk.
+    """
+    numbers: tuple[int, int, int] = (0, int(mtime), size)
+    header: bytes = importlib.util.MAGIC_NUMBER + b"".join(
+        (number & 0xFFFFFFFF).to_bytes(4, "little") for number in numbers
+    )
+
+    # Write to another file and rename it, so that the cache file is never there half written.
+    temporary: Path = cache_file.with_name(f"{cache_file.name}.{os.getpid()}")
+    try:
+        temporary.write_bytes(header + marshal.dumps(code))
+        temporary.chmod(mode & 0o666)
+        temporary.replace(cache_file)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def remove_existing_cache_files(src_loc: Path) -> None:

@@ -5,6 +5,40 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 4.1.4 (2026-12-24)
+
+- Remove mutants from the cache when a run is stopped.
+
+### 4.1.3 (2026-12-24)
+
+- Stop everything that a timed-out trial started.
+
+### 4.1.2 (2026-12-24)
+
+- Write cache files without private importlib functions.
+
+### 4.1.1 (2026-12-24)
+
+- Make runs with the same seed try the same mutations.
+
+### 4.1.0 (2026-12-24)
+
+- Skip type hints when looking for mutations. Defaults, decorators and assigned values next to a hint
+  are still mutated. There are fewer locations than before, so the same `--rseed` picks other ones and
+  scores can change.
+
+### 4.0.9 (2026-12-24)
+
+- Explain a failing first test run instead of showing a traceback.
+
+### 4.0.8 (2026-12-24)
+
+- Don't report an internal pytest error as a timeout.
+
+### 4.0.7 (2026-12-24)
+
+- Make the index category find targets again.
+
 ### 4.0.6 (2026-12-24)
 
 - Build log messages only when they are printed.

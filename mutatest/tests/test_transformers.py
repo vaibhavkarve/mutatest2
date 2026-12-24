@@ -5,6 +5,7 @@ These tests rely heavily on fixtures defined in conftest.py.
 
 import ast
 import logging
+import sys
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, Final
@@ -14,7 +15,18 @@ import pytest
 from mutatest.api import Genome
 from mutatest.transformers import LocIndex, MutateAST, get_mutations_for_target
 
-TEST_BINOPS: set[type] = {ast.Add, ast.Sub, ast.Div, ast.Mult, ast.Pow, ast.Mod, ast.FloorDiv}
+NEEDS_312: pytest.MarkDecorator = pytest.mark.skipif(
+    sys.version_info < (3, 12), reason="New syntax in Python 3.12."
+)
+TEST_BINOPS: Final[set[type]] = {
+    ast.Add,
+    ast.Sub,
+    ast.Div,
+    ast.Mult,
+    ast.Pow,
+    ast.Mod,
+    ast.FloorDiv,
+}
 
 
 @pytest.mark.parametrize("test_op", TEST_BINOPS)
@@ -301,14 +313,56 @@ def test_MutateAST_visit_subscript(slice_file: Path, slice_expected_locs: list[L
         ("x[1:2]", set()),
         ("x[:]", set()),
         ("x[::2]", set()),
-        ("x[2]", set()),
+        ("x[2]", {"Index_NumPos"}),
     ],
 )
 def test_only_slices_with_one_bound_are_targets(source: str, expected: set[str]) -> None:
-    """There is nothing to swap if both bounds are set, or neither is."""
+    """There is nothing to swap if both bounds are set, or neither is. An index is not a slice."""
     mast: MutateAST = MutateAST(readonly=True)
     mast.visit(ast.parse(source))
     assert {loc.op_type for loc in mast.locs} == expected
+
+
+@pytest.mark.parametrize(
+    "index, op_type, mutants",
+    [
+        ("0", "Index_NumZero", {"1", "-1"}),
+        ("1", "Index_NumPos", {"0", "-1"}),
+        ("7", "Index_NumPos", {"0", "-1"}),
+        ("-1", "Index_NumNeg", {"0", "1"}),
+        ("-7", "Index_NumNeg", {"0", "1"}),
+    ],
+)
+def test_index_is_mutated(index: str, op_type: str, mutants: set[str]) -> None:
+    """Only the index changes, wherever the subscript is."""
+    source: str = "a[i][{}] = b"
+    mast: MutateAST = MutateAST(readonly=True)
+    mast.visit(ast.parse(source.format(index)))
+    target: LocIndex
+    [target] = mast.locs
+    assert target == LocIndex("Index", 1, 5, op_type, 1, 5 + len(index))
+
+    results: set[str] = {
+        ast.unparse(
+            MutateAST(target_idx=target, mutation=mutation).visit(ast.parse(source.format(index)))
+        )
+        for mutation in get_mutations_for_target(target)
+    }
+    assert results == {source.format(mutant) for mutant in mutants}
+
+
+@pytest.mark.parametrize("index", ["i", "'a'", "1.5", "-i", "-1.5", "-0", "+1", "~1", "1, 2"])
+def test_other_subscripts_are_not_index_targets(index: str) -> None:
+    mast: MutateAST = MutateAST(readonly=True)
+    mast.visit(ast.parse(f"a[{index}]"))
+    assert mast.locs == set()
+
+
+def test_true_as_an_index_is_a_constant() -> None:
+    """``True`` is a whole number in Python, but it has a category of its own."""
+    mast: MutateAST = MutateAST(readonly=True)
+    mast.visit(ast.parse("a[True]"))
+    assert {loc.ast_class for loc in mast.locs} == {"Constant"}
 
 
 def test_log_messages_are_only_built_when_printed(caplog: pytest.LogCaptureFixture) -> None:
@@ -332,3 +386,48 @@ def test_log_messages_are_only_built_when_printed(caplog: pytest.LogCaptureFixtu
     caplog.set_level(logging.DEBUG, logger="mutatest.transformers")
     MutateAST(readonly=True, src_file=SourceName()).visit(tree)
     assert "visit_BinOp: source.py: (2, 4): no mutations applied." in caplog.messages
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "def f(a: int | None, *args: int | None, b: x[1:] = 0, **kwargs: int | None): pass",
+        "def f() -> int | None: pass",
+        "async def f(a: int | None) -> None: pass",
+        "x: int | None",
+        "class A:\n    x: int | None = 1",
+        pytest.param("type A = int | None", marks=NEEDS_312),
+        pytest.param("def f[T: int | None](): pass", marks=NEEDS_312),
+    ],
+)
+def test_type_hints_are_not_mutated(source: str) -> None:
+    mast: MutateAST = MutateAST(readonly=True)
+    mast.visit(ast.parse(source))
+    assert mast.locs == set()
+
+
+@pytest.mark.parametrize("prefix", ["", "async "])
+def test_code_next_to_type_hints_is_mutated(prefix: str) -> None:
+    """Defaults, decorators, bodies and assigned values are ordinary code."""
+    source: str = f"""
+@decorator(1 + 1)
+{prefix}def f(a: int | None = 1 + 1) -> int | None:
+    b: int | None = 1 + 1
+    c[1 + 1]: int | None = 1
+"""
+    tree: ast.Module = ast.parse(source)
+    mast: MutateAST = MutateAST(readonly=True)
+    mast.visit(tree)
+    assert sorted((loc.lineno, loc.op_type) for loc in mast.locs) == [
+        (line, ast.Add) for line in [2, 3, 4, 5]
+    ]
+    assert ast.dump(tree) == ast.dump(ast.parse(source))
+
+
+@pytest.mark.parametrize("name", ["TypeAlias", "TypeVar"])
+def test_nodes_of_newer_syntax_are_returned_unchanged(name: str) -> None:
+    """These nodes only exist from Python 3.12, so older versions can't parse an example."""
+    node: ast.Module = ast.parse("int | None")
+    mast: MutateAST = MutateAST(readonly=True)
+    assert getattr(mast, f"visit_{name}")(node) is node
+    assert mast.locs == set()

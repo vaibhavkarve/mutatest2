@@ -24,7 +24,7 @@ of multiple source files.
 """
 
 import ast
-import importlib
+import importlib.machinery
 import itertools
 import logging
 from collections.abc import (
@@ -84,16 +84,18 @@ class Mutant(NamedTuple):
         """
         cache.check_cache_invalidation_mode()
 
-        bytecode: bytes = importlib._bootstrap_external._code_to_timestamp_pyc(  # type: ignore
-            self.mutant_code, self.source_stats["mtime"], self.source_stats["size"]
-        )
-
         cache.remove_existing_cache_files(self.src_file)
 
         cache.create_cache_dirs(self.cfile)
 
         LOGGER.debug("Writing mutant cache file: %s", self.cfile)
-        importlib._bootstrap_external._write_atomic(self.cfile, bytecode, self.mode)  # type: ignore
+        cache.write_cache_file(
+            self.cfile,
+            self.mutant_code,
+            mtime=self.source_stats["mtime"],
+            size=self.source_stats["size"],
+            mode=self.mode,
+        )
 
 
 class Genome:
@@ -352,9 +354,7 @@ class Genome:
         )
 
         # generate cache file pyc machinery for writing the __pycache__ file
-        loader: Any = importlib.machinery.SourceFileLoader(  # type: ignore
-            "<py_compile>", self.source_file
-        )
+        loader: Any = importlib.machinery.SourceFileLoader("<py_compile>", str(self.source_file))
 
         # create the cache files with the mutated AST
         mutant: Mutant = Mutant(
@@ -362,8 +362,9 @@ class Genome:
             src_file=Path(self.source_file),
             cfile=Path(cache.get_cache_file_loc(self.source_file)),
             loader=loader,
-            source_stats=loader.path_stats(self.source_file),
-            mode=importlib._bootstrap_external._calc_mode(self.source_file),  # type: ignore
+            source_stats=loader.path_stats(str(self.source_file)),
+            # The same permissions as the source, as Python does, but always writable for the owner.
+            mode=self.source_file.stat().st_mode | 0o200,
             src_idx=target_idx,
             mutation=mutation_op,
         )

@@ -17,7 +17,7 @@ from typing import Any, NamedTuple, TextIO
 import coverage
 import pytest
 
-from mutatest.run import MutantReport, MutantTrialResult, ResultsSummary
+from mutatest.run import TIMEOUT_RETURN_CODE, MutantReport, MutantTrialResult, ResultsSummary
 from mutatest.transformers import LocIndex
 
 
@@ -85,7 +85,7 @@ def mock_trial_results(mock_Mutant: MutantReport) -> list[MutantTrialResult]:
         MutantTrialResult(mock_Mutant, return_code=0),  # SURVIVED
         MutantTrialResult(mock_Mutant, return_code=1),  # DETECTED
         MutantTrialResult(mock_Mutant, return_code=2),  # ERROR
-        MutantTrialResult(mock_Mutant, return_code=3),  # TIMEOUT
+        MutantTrialResult(mock_Mutant, return_code=TIMEOUT_RETURN_CODE),  # TIMEOUT
         MutantTrialResult(mock_Mutant, return_code=4),  # UNKNOWN
     ]
 

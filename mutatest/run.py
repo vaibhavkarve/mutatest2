@@ -5,21 +5,25 @@ for other customized running requirements. The ``Config`` data-class defines the
 parameters for the full trial suite. Sampling functions are defined here as well.
 """
 
-import importlib
+import contextlib
 import itertools
 import logging
-import multiprocessing
 import os
 import random
+import shlex
 import shutil
+import signal
 import subprocess
+import sys
+import threading
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Generator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from multiprocessing.pool import ApplyResult, Pool
+from multiprocessing.pool import ApplyResult, ThreadPool
 from operator import attrgetter
 from pathlib import Path
+from types import FrameType
 from typing import Any, Final, NamedTuple, TypeAlias
 
 from mutatest import cache
@@ -30,6 +34,10 @@ LOGGER: logging.Logger = logging.getLogger(__name__)
 
 # Additional seconds to add to max_timeout in the multi-processing subprocess
 MULTI_PROC_TIMEOUT_BUFFER: Final[int] = 10  # seconds
+
+# Return code of a trial that ran out of time. No command can exit with this number: exit codes are
+# not negative, and a command stopped by a signal gives minus the number of the signal.
+TIMEOUT_RETURN_CODE: Final[int] = -1000
 
 # location to hold parallel pycache runs
 PARALLEL_PYCACHE_DIR: Final[Path] = Path(".mutatest_cache")
@@ -70,7 +78,12 @@ class MutantTrialResult(NamedTuple):
     @property
     def status(self) -> str:
         """The status that the return code stands for, based on pytest return codes."""
-        trial_status: dict[int, str] = {0: "SURVIVED", 1: "DETECTED", 2: "ERROR", 3: "TIMEOUT"}
+        trial_status: dict[int, str] = {
+            0: "SURVIVED",
+            1: "DETECTED",
+            2: "ERROR",
+            TIMEOUT_RETURN_CODE: "TIMEOUT",
+        }
         return trial_status.get(self.return_code, "UNKNOWN")
 
 
@@ -137,6 +150,185 @@ def capture_output(log_level: int) -> bool:
 ####################################################################################################
 
 
+def run_with_timeout(
+    cmds: list[str], timeout: float, env: Mapping[str, str] | None = None
+) -> int | None:
+    """Run a command, and if it takes too long stop it and everything that it started.
+
+    The command gets a process group of its own, to tell its processes from ours. That is also why
+    Ctrl+C in the terminal doesn't reach it, so the group is stopped here for that as well.
+
+    Args:
+        cmds: the command
+        timeout: seconds to wait for the command
+        env: environment variables for the command, or None for those of this process
+
+    Returns:
+        The return code, or None if the command took too long.
+    """
+    output: int | None = subprocess.DEVNULL if capture_output(LOGGER.getEffectiveLevel()) else None
+    process: subprocess.Popen[bytes] = subprocess.Popen(
+        cmds, env=env, stdout=output, stderr=output, start_new_session=True
+    )
+    try:
+        STOPPING.add_command(process)
+        return process.wait(timeout)
+    except subprocess.TimeoutExpired:
+        return None
+    finally:
+        if process.returncode is None:
+            stop_process_group(process)
+            process.wait()
+        STOPPING.remove_command(process)
+
+
+def stop_process_group(process: subprocess.Popen[bytes]) -> None:
+    """Stop a process that leads a process group, and everything that it started.
+
+    Args:
+        process: the process, started with ``start_new_session=True``
+
+    Returns:
+        None, without waiting for the process to end.
+    """
+    if sys.platform == "win32":
+        # Windows has no process groups in this sense. This command finds the child processes.
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True)
+    else:
+        # The group may end by itself just before this. macOS then gives a permission error.
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(process.pid, signal.SIGKILL)
+
+
+class Stopping:
+    """Decides what happens when this process is told to stop, so that no mutant is left behind.
+
+    An exception at an arbitrary moment could interrupt the cleaning up itself. So a request to stop
+    ends the test commands that are running, and their trials then end as usual, with their cleaning
+    up. If the main thread is running a trial itself, it only stops after that.
+    """
+
+    def __init__(self) -> None:
+        """Start without a request and without trials."""
+        # A signal handler can interrupt the thread that holds the lock, so it must be reentrant.
+        self._lock: contextlib.AbstractContextManager[bool] = threading.RLock()
+        self._commands: set[subprocess.Popen[bytes]] = set()
+        self._main_in_trial: bool = False
+        self._leave: Callable[[], None] | None = None
+
+    @property
+    def requested(self) -> bool:
+        """Whether this process has been told to stop, so that no more trials should start."""
+        return self._leave is not None
+
+    def reset(self) -> None:
+        """Forget an earlier request, before new trials.
+
+        Returns:
+            None
+        """
+        self._leave = None
+
+    @contextlib.contextmanager
+    def after_trial(self) -> Generator[None, None, None]:
+        """Put off stopping until the end of this block, which holds one trial.
+
+        Signals only interrupt the main thread. In other threads this does nothing.
+
+        Yields:
+            None
+        """
+        in_main_thread: bool = threading.current_thread() is threading.main_thread()
+        if in_main_thread:
+            self._main_in_trial = True
+        try:
+            yield
+        finally:
+            if in_main_thread:
+                self._main_in_trial = False
+                if self._leave:
+                    self._leave()
+
+    def add_command(self, command: subprocess.Popen[bytes]) -> None:
+        """Add a test command that is running. Stop it if the request came while it was starting.
+
+        Args:
+            command: the test command
+
+        Returns:
+            None
+        """
+        with self._lock:
+            self._commands.add(command)
+            if self._leave:
+                stop_process_group(command)
+
+    def remove_command(self, command: subprocess.Popen[bytes]) -> None:
+        """Remove a test command that has ended.
+
+        Args:
+            command: the test command
+
+        Returns:
+            None
+        """
+        with self._lock:
+            self._commands.discard(command)
+
+    def request(self, leave: Callable[[], None]) -> None:
+        """Stop all test commands, and end this process when it is safe. Only the first call counts.
+
+        Args:
+            leave: called in the main thread to end this process, now or at the end of its trial
+
+        Returns:
+            None
+        """
+        with self._lock:
+            if self._leave:
+                return
+            self._leave = leave
+            command: subprocess.Popen[bytes]
+            for command in self._commands:
+                stop_process_group(command)
+
+        if not self._main_in_trial:
+            leave()
+
+
+# There is one for the whole process, because signals are for a process as a whole.
+STOPPING: Stopping = Stopping()
+
+
+def set_signal_handlers(handler: Callable[[int, FrameType | None], None]) -> dict[int, Any]:
+    """Call a function when this process gets a signal to stop.
+
+    Args:
+        handler: the function to call, with the number of the signal and the current frame
+
+    Returns:
+        The handlers that were there before, by the number of the signal
+    """
+    # Windows has no SIGHUP, which is sent when a terminal is closed.
+    names: list[str] = [name for name in ["SIGINT", "SIGTERM", "SIGHUP"] if hasattr(signal, name)]
+    numbers: list[int] = [getattr(signal, name) for name in names]
+    return {number: signal.signal(number, handler) for number in numbers}
+
+
+def exit_on_signals() -> dict[int, Any]:
+    """Exit in an orderly way when the command line tool is told to stop.
+
+    Returns:
+        The handlers that were there before, by the number of the signal
+    """
+
+    def stop(signal_number: int, _: FrameType | None) -> None:
+        # 128 plus the number of the signal is what a shell reports for a stopped command.
+        STOPPING.request(lambda: sys.exit(128 + signal_number))
+
+    return set_signal_handlers(stop)
+
+
 def clean_trial(src_loc: Path, test_cmds: list[str]) -> timedelta:
     """Remove all existing cache files and run the test suite.
 
@@ -145,7 +337,7 @@ def clean_trial(src_loc: Path, test_cmds: list[str]) -> timedelta:
         test_cmds: test running commands for subprocess.run()
 
     Returns:
-        None
+        The time that the tests took
 
     Raises:
         BaselineTestException: if the clean trial does not pass from the test run.
@@ -157,14 +349,14 @@ def clean_trial(src_loc: Path, test_cmds: list[str]) -> timedelta:
     # clean trial will show output all the time for diagnostic purposes
     start: datetime = datetime.now(tz=UTC)
     clean_run: subprocess.CompletedProcess[bytes] = subprocess.run(
-        test_cmds, capture_output=False, check=True
+        test_cmds, capture_output=False, check=False
     )
     end: datetime = datetime.now(tz=UTC)
 
     if clean_run.returncode != 0:
         raise BaselineTestException(
-            f"Clean trial does not pass, mutant tests will be meaningless.\n"
-            f"Output: {clean_run.stdout!s}"
+            f"The tests fail without any mutation (exit code {clean_run.returncode}), so trials "
+            f"with mutants would be meaningless.\nThe command was: {shlex.join(test_cmds)}"
         )
 
     return end - start
@@ -389,21 +581,18 @@ def create_mutation_run_trial(
     """
     LOGGER.debug("Running trial for %s", mutation_op)
 
-    mutant: Mutant = genome.mutate(target_idx, mutation_op, write_cache=True)
+    mutant: Mutant = genome.mutate(target_idx, mutation_op, write_cache=False)
 
-    try:
-        mutant_trial: subprocess.CompletedProcess[bytes] = subprocess.run(
-            test_cmds,
-            capture_output=capture_output(LOGGER.getEffectiveLevel()),
-            timeout=max_runtime,
-            check=False,
-        )
-        return_code: int = mutant_trial.returncode
+    with STOPPING.after_trial():
+        try:
+            mutant.write_cache()
+            return_code: int | None = run_with_timeout(test_cmds, timeout=max_runtime)
+        finally:
+            # Always, because Python would run a mutant that is left here as the real code.
+            cache.remove_existing_cache_files(mutant.src_file)
 
-    except subprocess.TimeoutExpired:
-        return_code = 3
-
-    cache.remove_existing_cache_files(mutant.src_file)
+    if return_code is None:
+        return_code = TIMEOUT_RETURN_CODE
 
     return MutantTrialResult(
         mutant=MutantReport(
@@ -443,35 +632,29 @@ def create_mutation_run_parallelcache_trial(
     resolved_source_parts: tuple[str, ...] = genome.source_file.resolve().parent.parts[1:]  # type: ignore
     parallel_cfile: Path = parallel_cache.joinpath(*resolved_source_parts) / mutant.cfile.name
 
-    bytecode: bytes = importlib._bootstrap_external._code_to_timestamp_pyc(  # type: ignore
-        mutant.mutant_code, mutant.source_stats["mtime"], mutant.source_stats["size"]
-    )
-
-    LOGGER.debug("Writing parallel mutant cache file: %s", parallel_cfile)
-    cache.create_cache_dirs(parallel_cfile)
-    importlib._bootstrap_external._write_atomic(  # type: ignore
-        parallel_cfile,
-        bytecode,
-        mutant.mode,
-    )
-
     copy_env: dict[str, str] = os.environ.copy()
     copy_env["PYTHONPYCACHEPREFIX"] = str(parallel_cache)
-    try:
-        mutant_trial: subprocess.CompletedProcess[bytes] = subprocess.run(
-            test_cmds,
-            env=copy_env,
-            capture_output=capture_output(LOGGER.getEffectiveLevel()),
-            timeout=max_runtime + MULTI_PROC_TIMEOUT_BUFFER,
-            check=False,
-        )
-        return_code: int = mutant_trial.returncode
 
-    except subprocess.TimeoutExpired:
-        return_code = 3
+    with STOPPING.after_trial():
+        try:
+            LOGGER.debug("Writing parallel mutant cache file: %s", parallel_cfile)
+            cache.create_cache_dirs(parallel_cfile)
+            cache.write_cache_file(
+                parallel_cfile,
+                mutant.mutant_code,
+                mtime=mutant.source_stats["mtime"],
+                size=mutant.source_stats["size"],
+                mode=mutant.mode,
+            )
+            return_code: int | None = run_with_timeout(
+                test_cmds, timeout=max_runtime + MULTI_PROC_TIMEOUT_BUFFER, env=copy_env
+            )
+        finally:
+            LOGGER.debug("Removing parallel cache file: %s", parallel_cache.parts[-1])
+            shutil.rmtree(parallel_cache, ignore_errors=True)
 
-    LOGGER.debug("Removing parallel cache file: %s", parallel_cache.parts[-1])
-    shutil.rmtree(parallel_cache)
+    if return_code is None:
+        return_code = TIMEOUT_RETURN_CODE
 
     return MutantTrialResult(
         mutant=MutantReport(
@@ -484,6 +667,28 @@ def create_mutation_run_parallelcache_trial(
 ####################################################################################################
 # DISPATCH AND TRIAL CONTROLS
 ####################################################################################################
+
+
+def order_of_mutations(
+    mutations: Collection[Any], ggrp_target: GenomeGroupTarget, random_seed: int | None
+) -> list[Any]:
+    """Put the mutations of a location in a random order that depends only on the seed.
+
+    The order must not depend on the other locations, because parallel workers share them out
+    differently in each run.
+
+    Args:
+        mutations: the mutations to try at the location
+        ggrp_target: the location
+        random_seed: the seed of the run, or None for an order that differs between runs
+
+    Returns:
+        The mutations in the order to try them
+    """
+    # The order of a set of types depends on their addresses in memory.
+    in_fixed_order: list[Any] = sorted(mutations, key=str)
+    seed: str | None = None if random_seed is None else f"{random_seed} {ggrp_target}"
+    return random.Random(seed).sample(in_fixed_order, k=len(in_fixed_order))
 
 
 def mutation_sample_dispatch(
@@ -522,9 +727,10 @@ def mutation_sample_dispatch(
     LOGGER.debug("MUTATION OPS: %s", mutant_operations)
     LOGGER.debug("MUTATION: %s", ggrp_target.loc_idx)
 
-    while mutant_operations:
-        current_mutation: Any = random.sample(list(mutant_operations), k=1)[0]
-        mutant_operations.remove(current_mutation)
+    current_mutation: Any
+    for current_mutation in order_of_mutations(mutant_operations, ggrp_target, config.random_seed):
+        if STOPPING.requested:
+            break
 
         trial_results: MutantTrialResult = trial_runner(
             ggrp[ggrp_target.source_path],
@@ -545,6 +751,17 @@ def mutation_sample_dispatch(
     return results
 
 
+def remove_parallel_cache_folder() -> None:
+    """Remove the folder that holds the caches of parallel trials, if it is there and empty."""
+    if PARALLEL_PYCACHE_DIR.exists():
+        # The subfolders should be deleted as trials proceed making this directory empty
+        LOGGER.info("Cleaning up parallel cache dir %s.", str(PARALLEL_PYCACHE_DIR))
+        try:
+            PARALLEL_PYCACHE_DIR.rmdir()
+        except OSError:
+            LOGGER.info("%s is not empty and cannot be removed.", str(PARALLEL_PYCACHE_DIR))
+
+
 def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> ResultsSummary:
     """This is the main function for running the mutation trials.
 
@@ -562,6 +779,7 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
         ``ResultsSummary`` object of the mutation trials.
     """
     start: datetime = datetime.now(tz=UTC)
+    STOPPING.reset()
 
     # Create a GenomeGroup from the source-location with config flags
     ggrp: GenomeGroup = get_genome_group(src_loc, config)
@@ -579,49 +797,59 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
     LOGGER.info("Starting individual mutation trials!")
     results: list[MutantTrialResult] = []
 
-    if config.multi_processing:
-        LOGGER.info("Running parallel (multi-processor) dispatch mode. CPUs: %s", os.cpu_count())
-
-        pool: Pool
-        with multiprocessing.Pool() as pool:
-            mp_results: ApplyResult[list[list[MutantTrialResult]]] = pool.starmap_async(
-                mutation_sample_dispatch,
-                itertools.product(
-                    mutation_sample,  # map each mutation_sample item as a tuple with other args
-                    [ggrp],
-                    [test_cmds],
-                    [config],
-                    [create_mutation_run_parallelcache_trial],
-                ),
+    try:
+        if config.multi_processing:
+            LOGGER.info(
+                "Running parallel (multi-processor) dispatch mode. CPUs: %s", os.cpu_count()
             )
-            # mp_results.get() will be list of single item lists e.g., [[1], [2], [3]]
-            # this unpacks to to be a flat list [1, 2, 3]
-            results = [i for j in mp_results.get() for i in j]
 
-    else:
-        LOGGER.info("Running serial (single processor) dispatch mode.")
-
-        ggrp_target: GenomeGroupTarget
-        for ggrp_target in mutation_sample:
-            results.extend(
-                mutation_sample_dispatch(
-                    ggrp_target=ggrp_target,
-                    ggrp=ggrp,
-                    test_cmds=test_cmds,
-                    config=config,
-                    trial_runner=create_mutation_run_trial,
+            # Threads are enough, because the tests run in processes of their own. Worker processes
+            # would get signals too, and one that ends at the wrong moment makes the whole run hang.
+            pool: ThreadPool = ThreadPool()
+            try:
+                mp_results: ApplyResult[list[list[MutantTrialResult]]] = pool.starmap_async(
+                    mutation_sample_dispatch,
+                    itertools.product(
+                        mutation_sample,  # map each mutation_sample item as a tuple with other args
+                        [ggrp],
+                        [test_cmds],
+                        [config],
+                        [create_mutation_run_parallelcache_trial],
+                    ),
                 )
-            )
+                # Without a time limit, a signal just before the wait can go unnoticed.
+                while not mp_results.ready():
+                    mp_results.wait(timeout=1)
+                # mp_results.get() will be list of single item lists e.g., [[1], [2], [3]]
+                # this unpacks to to be a flat list [1, 2, 3]
+                results = [i for j in mp_results.get() for i in j]
+            except BaseException:
+                STOPPING.request(lambda: None)
+                raise
+            finally:
+                # Wait for trials that are still cleaning up. After a request, no new ones start.
+                pool.close()
+                pool.join()
+
+        else:
+            LOGGER.info("Running serial (single processor) dispatch mode.")
+
+            ggrp_target: GenomeGroupTarget
+            for ggrp_target in mutation_sample:
+                results.extend(
+                    mutation_sample_dispatch(
+                        ggrp_target=ggrp_target,
+                        ggrp=ggrp,
+                        test_cmds=test_cmds,
+                        config=config,
+                        trial_runner=create_mutation_run_trial,
+                    )
+                )
+
+    finally:
+        remove_parallel_cache_folder()
 
     end: datetime = datetime.now(tz=UTC)
-
-    if PARALLEL_PYCACHE_DIR.exists():
-        # The subfolders should be deleted as trials proceed making this directory empty
-        LOGGER.info("Cleaning up parallel cache dir %s.", str(PARALLEL_PYCACHE_DIR))
-        try:
-            PARALLEL_PYCACHE_DIR.rmdir()
-        except OSError:
-            LOGGER.info("%s is not empty and cannot be removed.", str(PARALLEL_PYCACHE_DIR))
 
     return ResultsSummary(
         results=results,
