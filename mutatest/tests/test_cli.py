@@ -1,6 +1,8 @@
 """Tests for the cli module."""
 
 import argparse
+import contextlib
+import importlib.metadata
 from datetime import timedelta
 from pathlib import Path
 from textwrap import dedent
@@ -14,6 +16,8 @@ from hypothesis import given
 import mutatest.cli
 from mutatest import cli
 from mutatest.cli import RunMode, SurvivingMutantException, TrialTimes
+from mutatest.run import MutantTrialResult
+from mutatest.transformers import CATEGORIES
 
 
 @pytest.fixture(scope="module")
@@ -236,7 +240,7 @@ def test_main(monkeypatch, mock_args, mock_results_summary):
 
     cli.cli_main()
 
-    with open(mock_args.output, "r") as f:
+    with open(mock_args.output) as f:
         results = f.read()
         assert results == expected_final_report
 
@@ -364,7 +368,7 @@ def test_read_setup_cfg_missing_mutatest_ini(tmp_path, section, monkeypatch):
     print(result.__dict__)
 
     assert len(result.only) == 3
-    for r, e in zip(result.only, expected):
+    for r, e in zip(result.only, expected, strict=True):
         assert r == e
 
 
@@ -378,7 +382,7 @@ def test_search_file_order_bad_key_mutatest_ini(tmp_path, section, monkeypatch):
 
     write_order = ["mutatest.ini", "setup.cfg"]
 
-    for fp, contents in zip(write_order, [f1, f2]):
+    for fp, contents in zip(write_order, [f1, f2], strict=True):
         with open(tmp_path / fp, "w") as fstream:
             fstream.write(contents)
 
@@ -470,3 +474,149 @@ def test_syserror_negative_n_and_rseed(n, i):
     """
     with pytest.raises(SystemExit):
         _ = cli.cli_args([n, f"{i}"])
+
+
+def test_find_packages(tmp_path):
+    """Packages are sorted by name, and folders of tests come last."""
+    for name in ["zebra", "tests", "apple", "not-a-package"]:
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "__init__.py").touch()
+    (tmp_path / "docs").mkdir()
+
+    assert cli.find_packages(tmp_path) == ["apple", "zebra", "tests"]
+
+
+def test_help_names_version_license_and_authors():
+    """The help text credits the original author and the maintainer."""
+    text = cli.cli_parser().format_help()
+
+    assert f"Version: {importlib.metadata.version('mutatest2')}" in text
+    assert "License: MIT" in text
+    assert "Evan Kepner" in text
+    assert "Vaibhav Karve" in text
+
+
+@pytest.mark.parametrize(
+    "arguments, message",
+    [
+        (["--nlocations", "0"], "must be a non-zero positive integer"),
+        (["--timeout_factor", "0.5"], "must be no smaller than 1"),
+        (["--only", "zz"], "must only hold valid categories"),
+        (["--skip", "bn", "zz"], "must only hold valid categories"),
+    ],
+)
+def test_invalid_arguments_stop_with_a_message(arguments, message, capsys):
+    """Invalid values are reported by the parser."""
+    with pytest.raises(SystemExit):
+        cli.cli_args(arguments, search_config_files=False)
+    assert message in capsys.readouterr().err
+
+
+def test_constrained_float_action_maximum(capsys):
+    """The maximum is checked, and a value in range is stored."""
+    parser = argparse.ArgumentParser()
+    action = cli.get_constrained_float_action(max_val=2)
+    parser.add_argument("--number", type=float, action=action)
+
+    assert parser.parse_args(["--number", "2"]).number == 2
+    with pytest.raises(SystemExit):
+        parser.parse_args(["--number", "2.5"])
+    assert "must be no greater than 2" in capsys.readouterr().err
+
+
+def test_ini_flags_are_added_when_true(tmp_path, monkeypatch):
+    """A flag in the config file is on only if it is set to true."""
+    (tmp_path / "mutatest.ini").write_text("[mutatest]\nparallel = yes\ndebug = no\n")
+    monkeypatch.chdir(tmp_path)
+
+    args = cli.cli_args([])
+
+    assert args.parallel
+    assert not args.debug
+
+
+def test_main_passes_categories_and_checks_survivors(monkeypatch, mock_args, mock_results_summary):
+    """The categories reach the trials, no report is written, and survivors raise."""
+    configs = []
+
+    def mock_run_mutation_trials(src_loc, test_cmds, config):
+        configs.append(config)
+        return mock_results_summary
+
+    monkeypatch.setattr(mutatest.cli.run, "clean_trial", lambda **kwargs: timedelta(seconds=3))
+    monkeypatch.setattr(mutatest.cli.run, "run_mutation_trials", mock_run_mutation_trials)
+    args = mock_args._replace(only=["bn", "cp"], skip=["cp"], output=None, exception=1)
+
+    with pytest.raises(SurvivingMutantException):
+        cli.main(args)
+
+    [config] = configs
+    assert config.filter_codes == ["bn"]
+    assert config.max_runtime == mock_args.timeout_factor * 3
+
+
+def test_valid_arguments_are_stored():
+    """Values that pass the checks are kept. Naming no category is the same as the default."""
+    args = cli.cli_args(["--nlocations", "7", "--only", "--skip", "bn"], search_config_files=False)
+
+    assert args.nlocations == 7
+    assert args.only == []
+    assert args.skip == ["bn"]
+
+
+@pytest.mark.parametrize(
+    "only, skip, expected",
+    [([], [], []), (["bn"], [], ["bn"]), ([], sorted(set(CATEGORIES.values()) - {"cp"}), ["cp"])],
+    ids=["neither", "only", "skip"],
+)
+def test_main_filters_categories_only_if_asked(
+    monkeypatch, mock_args, mock_results_summary, only, skip, expected
+):
+    """Without a choice of categories there is no filter."""
+    configs = []
+
+    def mock_run_mutation_trials(src_loc, test_cmds, config):
+        configs.append(config)
+        return mock_results_summary
+
+    monkeypatch.setattr(mutatest.cli.run, "clean_trial", lambda **kwargs: timedelta(seconds=3))
+    monkeypatch.setattr(mutatest.cli.run, "run_mutation_trials", mock_run_mutation_trials)
+
+    cli.main(mock_args._replace(only=only, skip=skip, output=None))
+
+    assert configs[0].filter_codes == expected
+
+
+@pytest.mark.parametrize("survivors, tolerance, stops", [(1, 2, False), (2, 2, True), (3, 2, True)])
+def test_survivor_tolerance(survivors, tolerance, stops, mock_Mutant):
+    """The run fails from the given number of survivors on."""
+    results = [MutantTrialResult(mock_Mutant, return_code=0)] * survivors
+
+    with pytest.raises(SurvivingMutantException) if stops else contextlib.nullcontext():
+        cli.exception_processing(tolerance, results)
+
+
+def test_summary_shows_a_partial_sample(mock_args, mock_TrialTimes):
+    """The share of locations is a percentage with two decimals."""
+    text = cli.cli_summary_report(Path("src"), mock_args, 1, 3, mock_TrialTimes)
+    assert "Location sample coverage: 33.33 %" in text
+
+
+def test_timeout_factor_limits():
+    """The limits themselves are allowed."""
+    assert cli.cli_args(["--timeout_factor", "1"], search_config_files=False).timeout_factor == 1
+
+    parser = argparse.ArgumentParser()
+    action = cli.get_constrained_float_action(min_val=1, max_val=3)
+    parser.add_argument("--number", type=float, action=action)
+    for value in ["1", "2", "3"]:
+        assert parser.parse_args(["--number", value]).number == float(value)
+
+
+def test_config_files_can_be_ignored(tmp_path, monkeypatch):
+    """The config file is not read if it is turned off."""
+    (tmp_path / "mutatest.ini").write_text("[mutatest]\nparallel = yes\n")
+    monkeypatch.chdir(tmp_path)
+
+    assert cli.cli_args([]).parallel
+    assert not cli.cli_args([], search_config_files=False).parallel

@@ -1,0 +1,151 @@
+name: Release
+
+# Every push to main (every merged pull request) publishes a new release:
+#   1. If the version in pyproject.toml is already tagged, raise the patch version, add the
+#      version's section to CHANGELOG.md and push a "Release X.Y.Z" commit to main. If it isn't tagged, release it as is. That happens when a
+#      pull request raised the major or minor version with `just bump`, or when an earlier release
+#      failed after step 1.
+#   2. Test and build that commit.
+#   3. Publish to PyPI with trusted publishing, so no token is stored.
+#   4. Tag the commit with the bare version, such as 4.0.2.
+#   5. Deploy the docs to GitHub Pages.
+#
+# The commit from step 1 is pushed with GITHUB_TOKEN, which doesn't start workflows, so this can't
+# loop. The `if:` below guards against it as well.
+#
+# Setup needed once: on PyPI, add a trusted publisher for this repository with workflow
+# `release.yml` and environment `pypi`. In the repository settings, under Pages, deploy from the
+# gh-pages branch.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release at a time. Each run starts from the latest main, so a queued run includes the
+# previous run's commit.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    name: Choose the version
+    if: github.ref == 'refs/heads/main' && github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # Push the version commit to main.
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      sha: ${{ steps.version.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0  # git-cliff reads the commits since the last tag.
+      - uses: astral-sh/setup-uv@v7
+      - name: Raise the patch version if the current one is released
+        id: version
+        run: |
+          version="$(uv version --short)"
+          if git ls-remote --exit-code --tags origin "refs/tags/$version" >/dev/null; then
+            uv version --bump patch --no-sync
+            version="$(uv version --short)"
+            # Add the new version's section to CHANGELOG.md, at the top of the fork's releases.
+            uvx git-cliff --unreleased --tag "$version" --output "$RUNNER_TEMP/cliff.md"
+            sed -i '/./,$!d' "$RUNNER_TEMP/cliff.md"  # Drop leading blank lines.
+            if [ -s "$RUNNER_TEMP/cliff.md" ]; then
+              { echo; cat "$RUNNER_TEMP/cliff.md"; } > "$RUNNER_TEMP/section.md"
+              sed -i "/^## Fork releases$/r $RUNNER_TEMP/section.md" CHANGELOG.md
+            fi
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add pyproject.toml uv.lock CHANGELOG.md
+            git commit -m "Release $version"
+            git push origin HEAD:main
+          else
+            echo "Version $version is not released yet, so it is released as is."
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Test and build
+    needs: bump
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.bump.outputs.sha }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - name: Run tests
+        run: uv run --locked --no-group docs pytest -n auto
+      - name: Build sdist and wheel
+        run: uv build
+      - name: Run the installed command
+        working-directory: ${{ runner.temp }}
+        run: uvx --isolated --from "$GITHUB_WORKSPACE"/dist/*.whl mutatest --help
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  pypi:
+    name: Publish to PyPI
+    needs: [bump, build]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/mutatest2/${{ needs.bump.outputs.version }}/
+    permissions:
+      id-token: write  # Required for PyPI Trusted Publishing.
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  tag:
+    name: Tag the release
+    needs: [bump, pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # Push the version tag.
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.bump.outputs.sha }}
+      - name: Push the tag
+        env:
+          VERSION: ${{ needs.bump.outputs.version }}
+        run: |
+          git tag "$VERSION"
+          git push origin "$VERSION"
+
+  docs:
+    name: Deploy docs to GitHub Pages
+    needs: [bump, pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # mkdocs gh-deploy pushes to the gh-pages branch.
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.bump.outputs.sha }}
+          fetch-depth: 0  # git-revision-date plugin needs full history.
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Build and deploy
+        run: uv run --locked mkdocs gh-deploy --force --strict

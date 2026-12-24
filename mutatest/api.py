@@ -1,8 +1,6 @@
-"""
-API
----
+"""High level objects for interacting with ``mutatest``.
 
-These are high level objects for interacting with ``mutatest``. The primary objects include:
+The primary objects include:
 
 1. The ``Genome``
 2. The ``GenomeGroup``
@@ -354,7 +352,7 @@ class GenomeGroupTarget(NamedTuple):
     loc_idx: LocIndex
 
 
-class GenomeGroup(MutableMapping):
+class GenomeGroup(MutableMapping[Path, Genome]):
     """The GenomeGroup: a MutableMapping of Genomes for operations on the group."""
 
     def __init__(self, source_location: str | Path | None = None) -> None:
@@ -369,7 +367,6 @@ class GenomeGroup(MutableMapping):
                 of no file exclusions except 'test' files. For more flexibility, initialize
                 the class and then use the ``.add_folder()`` method directly.
         """
-
         # internal mapping for Genomes, not designed for direct modification, use class properties
         self._store: dict[Path, Genome] = {}
 
@@ -457,6 +454,7 @@ class GenomeGroup(MutableMapping):
         coverage_file: str | Path | None = Path(".coverage"),
     ) -> None:
         """Add a ``.py`` source file to the group as a new Genome.
+
         The Genome is created automatically.
 
         Args:
@@ -527,8 +525,9 @@ class GenomeGroup(MutableMapping):
 
     @property
     def targets(self) -> set[GenomeGroupTarget]:
-        """All mutation targets in the group, returned as tuples of ``source_file`` and location
-        indices in a single set.
+        """All mutation targets in the group.
+
+        They are tuples of ``source_file`` and location indices in a single set.
 
         Returns:
             Set of tuples of ``source_file`` and location index for all targets in the group.
@@ -541,8 +540,9 @@ class GenomeGroup(MutableMapping):
 
     @property
     def covered_targets(self) -> set[GenomeGroupTarget]:
-        """All mutation targets in the group that are covered,
-        returned as tuples of ``source_file`` and location indices in a single set.
+        """All mutation targets in the group that are covered.
+
+        They are tuples of ``source_file`` and location indices in a single set.
 
         Returns:
             Set of tuples of ``source_file`` and location index for all covered targets in the

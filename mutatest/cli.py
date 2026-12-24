@@ -1,27 +1,22 @@
-"""
-CLI
----
+"""The command line interface.
 
-The command line interface controls. This module defines the entry point for running ``mutatest``
-from the command line and the full main trial routine - clean trials, mutations trials, reporting
-results.
+This module defines the entry point for running ``mutatest`` from the command line and the full
+main trial routine - clean trials, mutations trials, reporting results.
 """
 
 import argparse
 import configparser
+import importlib.metadata
 import itertools
 import logging
 import re
 import shlex
 import sys
-import tomllib
 from collections.abc import Sequence
 from datetime import timedelta
 from pathlib import Path
 from textwrap import dedent
 from typing import Any, NamedTuple
-
-from setuptools import find_packages
 
 import mutatest
 from mutatest import cache, report, run, transformers
@@ -30,8 +25,7 @@ from mutatest.run import Config, MutantTrialResult
 LOGGER = logging.getLogger(__name__)
 FORMAT = "%(asctime)s: %(message)s"
 DEBUG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-PYPROJECT_FILE = Path(__file__).parent.parent / "pyproject.toml"
-PYPROJECT_CONTENTS = tomllib.loads(PYPROJECT_FILE.read_text())
+HOMEPAGE = "https://vaibhavkarve.github.io/mutatest2/"
 
 
 class SettingsFile(NamedTuple):
@@ -55,24 +49,29 @@ class RunMode(NamedTuple):
 
     @property
     def break_on_detection(self) -> bool:
+        """Whether to leave a location after a detected mutation."""
         return self.mode in ["d", "sd"]
 
     @property
     def break_on_survival(self) -> bool:
+        """Whether to leave a location after a surviving mutation."""
         return self.mode in ["s", "sd"]
 
     @property
     def break_on_error(self) -> bool:
+        """Whether to leave a location after an error."""
         # Set to TRUE for the cli as a default, may add CLI control options later
         return True
 
     @property
     def break_on_unknown(self) -> bool:
+        """Whether to leave a location after an unknown result."""
         # Set to TRUE for the cli as a default, may add CLI control options later
         return True
 
     @property
     def break_on_timeout(self) -> bool:
+        """Whether to leave a location after a timeout."""
         # Set to TRUE for the cli as a default, may add CLI control options later
         return True
 
@@ -88,7 +87,14 @@ class TrialTimes(NamedTuple):
 class PositiveIntegerAction(argparse.Action):
     """Custom action for ensuring positive integers in number of trials."""
 
-    def __call__(self, parser, namespace, values, option_string=None):
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: Any,
+        option_string: str | None = None,
+    ) -> None:
+        """Store the value, or stop with an error if it is not positive."""
         if values <= 0:
             parser.error(f"{option_string} must be a non-zero positive integer.")
 
@@ -98,10 +104,27 @@ class PositiveIntegerAction(argparse.Action):
 def get_constrained_float_action(
     min_val: float | None = None, max_val: float | None = None
 ) -> type[argparse.Action]:
+    """Create an argparse action that only accepts floats in a range.
+
+    Args:
+        min_val: the smallest value to accept, defaults to no limit
+        max_val: the largest value to accept, defaults to no limit
+
+    Returns:
+        The action class
+    """
+
     class ConstrainedFloatAction(argparse.Action):
         """Custom action for ensuring floats arguments meet these."""
 
-        def __call__(self, parser, namespace, values, option_string=None):
+        def __call__(
+            self,
+            parser: argparse.ArgumentParser,
+            namespace: argparse.Namespace,
+            values: Any,
+            option_string: str | None = None,
+        ) -> None:
+            """Store the value, or stop with an error if it is out of range."""
             if min_val is not None and values < min_val:
                 parser.error(f"{option_string} must be no smaller than {min_val}.")
             if max_val is not None and values > max_val:
@@ -115,7 +138,14 @@ def get_constrained_float_action(
 class ValidCategoryAction(argparse.Action):
     """Custom action to ensure only valid categories are used for only/skip listing."""
 
-    def __call__(self, parser, namespace, values, option_string=None):
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: Any,
+        option_string: str | None = None,
+    ) -> None:
+        """Store the categories, or stop with an error if one is not valid."""
         if len(values) > 0:
             valid_categories = {m.category for m in transformers.get_compatible_operation_sets()}
             values_set = set(values)
@@ -150,7 +180,6 @@ def cli_parser() -> argparse.ArgumentParser:
     Returns:
         The ArgumentParser
     """
-
     parser = argparse.ArgumentParser(
         prog="Mutatest",
         description=("Python mutation testing. Mutatest will manipulate local __pycache__ files."),
@@ -254,9 +283,7 @@ def cli_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--nocov", action="store_true", help="Ignore coverage files for optimization."
     )
-    parser.add_argument(
-        "--parallel", action="store_true", help="Run with multiprocessing (Py3.8 only)."
-    )
+    parser.add_argument("--parallel", action="store_true", help="Run with multiprocessing.")
     parser.add_argument(
         "--timeout_factor",
         help="If a mutation trial running time is beyond this factor multiplied by the "
@@ -273,7 +300,6 @@ def cli_parser() -> argparse.ArgumentParser:
 
 def cli_epilog() -> str:
     """Epilog for the help output."""
-
     main_epilog = dedent(
         """
     Additional command argument information:
@@ -303,7 +329,7 @@ def cli_epilog() -> str:
           at a location move to the next one.
      - sd: break on the first SURVIVOR or DETECTION (fastest, and least thorough).
 
-     The API for mutatest.controller.run_mutation_trials offers finer control over the
+     The API for mutatest.run.run_mutation_trials offers finer control over the
      run method beyond the CLI.
 
     Output:
@@ -316,8 +342,8 @@ def cli_epilog() -> str:
      - This can be a file or a directory. If it is a directory it is recursively searched for .py
        files. Note that the __pycache__ file associated with the file (or sub-files in a directory)
        will be manipulated during mutation testing. If this argument is unspecified, mutatest will
-       attempt to find Python packages (using setuptools.find_packages) and use the first
-       entry from that auto-detection attempt.
+       look for Python packages in the current folder, and use the first one in alphabetical
+       order.
 
     Testcmds:
     ---------
@@ -329,7 +355,7 @@ def cli_epilog() -> str:
 
     Exception:
     ----------
-     - A count of survivors for raising an exception after the trails. This is useful if you want
+     - A count of survivors for raising an exception after the trials. This is useful if you want
        to raise a system-exit error in automatic running of the trials. For example, you could
        have a continuous integration pipeline stage that runs mutatest over an important section
        of tests (optionally specifying a random seed or categories) and cause a system exit if
@@ -343,7 +369,6 @@ def cli_epilog() -> str:
        trials in subprocess execution. Parallel pycache is managed by setting the environment
        variable PYTHONPYCACHEPREFIX to a subdirectory in '.mutatest_cache/' for each trial.
        These cache files, and the '.mutatest_cache/' directory, are removed after running.
-       This command only has an effect if you are running Python 3.8.
     """
     )
 
@@ -354,13 +379,15 @@ def cli_epilog() -> str:
     )
     mutation_epilog = [header, "=" * len(header), description, "\n"]
     for mutop in transformers.get_compatible_operation_sets():
-        mutation_epilog.extend([
-            mutop.name,
-            "-" * len(mutop.name),
-            f" - Description: {mutop.desc}",
-            f" - Members: {mutop.operations!s}",
-            f" - Category Code: {mutop.category!s}\n",
-        ])
+        mutation_epilog.extend(
+            [
+                mutop.name,
+                "-" * len(mutop.name),
+                f" - Description: {mutop.desc}",
+                f" - Members: {mutop.operations!s}",
+                f" - Category Code: {mutop.category!s}\n",
+            ]
+        )
 
     meta_info = dedent(
         """
@@ -371,12 +398,14 @@ def cli_epilog() -> str:
      - URL: {url}
      - {copyright}
     """
-    ).format_map({
-        "version": PYPROJECT_CONTENTS["project"]["version"],
-        "license": mutatest.__license__,
-        "url": PYPROJECT_CONTENTS["project"]["urls"]["Homepage"],
-        "copyright": mutatest.__copyright__,
-    })
+    ).format_map(
+        {
+            "version": importlib.metadata.version("mutatest2"),
+            "license": mutatest.__license__,
+            "url": HOMEPAGE,
+            "copyright": mutatest.__copyright__,
+        }
+    )
 
     return "\n".join([main_epilog] + mutation_epilog + [meta_info])
 
@@ -387,8 +416,9 @@ def cli_epilog() -> str:
 
 
 def get_parser_actions(parser: argparse.ArgumentParser) -> ParserActionMap:
-    """Create a parser action map used when creating the command list mixed from the
-    CLI and the ini config file.
+    """Create a parser action map.
+
+    It is used to mix the command list from the CLI and the ini config file.
 
     ParserActionMap has both actions and types e.g.,
 
@@ -448,7 +478,7 @@ def get_parser_actions(parser: argparse.ArgumentParser) -> ParserActionMap:
 def read_ini_config(
     config_path: Path, sections: list[str] | None = None
 ) -> configparser.SectionProxy:
-    """Read a config_path using ConfigParser
+    """Read a config_path using ConfigParser.
 
     Args:
         config_path: path to the INI config file
@@ -458,9 +488,8 @@ def read_ini_config(
         config section proxy
 
     Raises:
-        KeyError if ``section`` not in ``config_path``.
+        KeyError: if none of the ``sections`` is in ``config_path``.
     """
-
     sections = sections or ["mutatest"]
     config = configparser.ConfigParser()
     # ensures [  mutatest  ] is valid like [mutatest] in a section key
@@ -491,14 +520,11 @@ def parse_ini_config_with_cli(
     Returns:
         Updated args mixing INI and CLI, with CLI used as the override
     """
-
     action_maps = get_parser_actions(parser)
     final_args_list = [action_maps.actions.get(i, i) for i in cli_args]
 
     def ws_proc(value: str) -> list[str]:
-        """Convenience function for stripping newlines from configparser section values
-        and splitting whitespace to a list.
-        """
+        """Split a configparser section value on spaces and newlines."""
         return value.replace("\n", " ").split()
 
     for k in ini_config:
@@ -515,9 +541,9 @@ def parse_ini_config_with_cli(
 
             elif k in action_maps.action_types[argparse._AppendAction]:
                 values = ws_proc(ini_config[k])
-                final_args_list.extend([
-                    i for j in list(itertools.product([arg_key], values)) for i in j
-                ])
+                final_args_list.extend(
+                    [i for j in list(itertools.product([arg_key], values)) for i in j]
+                )
 
             else:
                 final_args_list.extend([arg_key, ini_config[k]])
@@ -549,7 +575,6 @@ def cli_summary_report(
     Returns:
         str
     """
-
     cli_summary_template = dedent(
         """\
     Mutatest diagnostic summary
@@ -604,8 +629,21 @@ def cli_summary_report(
 ####################################################################################################
 
 
+def find_packages(folder: Path = Path(".")) -> list[str]:
+    """List the names of the top-level packages in a folder.
+
+    Args:
+        folder: the folder to look in, defaults to the current one
+
+    Returns:
+        Sorted names of the subfolders that hold an ``__init__.py``. Folders of tests come last.
+    """
+    names = [p.parent.name for p in folder.glob("*/__init__.py") if p.parent.name.isidentifier()]
+    return sorted(names, key=lambda name: (name in {"test", "tests"}, name))
+
+
 def get_src_location(src_loc: Path | None = None) -> Path:
-    """Find packages is used if the ``src_loc`` is not set
+    """Check that the source location exists, or find a package if it is not set.
 
     Args:
         src_loc: current source location, defaults to None
@@ -614,7 +652,7 @@ def get_src_location(src_loc: Path | None = None) -> Path:
         Path to the source location
 
     Raises:
-        FileNoeFoundError: if the source location doesn't exist.
+        FileNotFoundError: if the source location doesn't exist.
     """
     if not src_loc:
         find_pkgs = find_packages()

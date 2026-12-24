@@ -1,8 +1,6 @@
-"""
-Transformers
-------------
+"""The mutations that can be applied.
 
-Transformers defines the mutations that can be applied. The ``CATEGORIES`` dictionary lists all
+The ``CATEGORIES`` dictionary lists all
 valid category codes that are valid filters. The primary classes are:
 
 1. ``LocIndex``
@@ -49,8 +47,8 @@ CATEGORIES = {
 class LocIndex(NamedTuple):
     """Location index within AST to mark mutation targets.
 
-    The ``end_lineno`` and ``end_col_offset`` properties are set to ``None`` by default as they
-    are only used distinctly in Python 3.8.
+    The ``end_lineno`` and ``end_col_offset`` properties are set to ``None`` by default, because
+    the AST does not promise them for every node.
     """
 
     ast_class: str
@@ -58,8 +56,6 @@ class LocIndex(NamedTuple):
     col_offset: int
     op_type: Any  # varies based on the visit_Node definition in MutateAST
 
-    # New in Python 3.8 AST: https://docs.python.org/3/whatsnew/3.8.html#improved-modules
-    # These values are always set to None if running Python 3.7.
     # The NodeSpan class is used to manage setting the values
     end_lineno: int | None = None
     end_col_offset: int | None = None
@@ -82,8 +78,9 @@ class LocIndexNode(Protocol):
 
 
 class NodeSpan(NamedTuple):
-    """Node span to support Py3.7 and 3.8 compatibility for locations.
-    This is used to generate the set the values in the LocIndex as a general class.
+    """The span of a node in the source file.
+
+    This is used to set the values in the LocIndex.
     """
 
     node: LocIndexNode
@@ -100,20 +97,19 @@ class NodeSpan(NamedTuple):
 
     @property
     def end_lineno(self) -> int | None:
-        """End line no: Python 3.8 will have this defined, in Python 3.7 it will be None."""
-        eline: int | None = getattr(self.node, "end_lineno", None)
-        return eline
+        """End line number for the node, or None if the node does not have one."""
+        end: object = getattr(self.node, "end_lineno", None)
+        return end if isinstance(end, int) else None
 
     @property
     def end_col_offset(self) -> int | None:
-        """End col offset: Python 3.8 will have this defined, in Python 3.7 it will be None."""
-        ecol: int | None = getattr(self.node, "end_col_offset", None)
-        return ecol
+        """End col offset for the node, or None if the node does not have one."""
+        end: object = getattr(self.node, "end_col_offset", None)
+        return end if isinstance(end, int) else None
 
 
 ####################################################################################################
 # MUTATE AST Definitions
-# Includes MutateBase and Mixins for 3.7 and 3.8 AST support
 ####################################################################################################
 
 
@@ -140,10 +136,8 @@ class MutateBase(ast.NodeTransformer):
 
         All ``visit_`` methods take the ``node`` as an argument and rely on the class properties.
 
-        This MutateBase class is designed to be implemented with the appropriate Mixin Class
-        for supporting either Python 3.7 or Python 3.8 ASTs. If the base class is used
-        directly certain operations - like ``visit_If`` and ``visit_Constant`` will not
-        work as intended..
+        This class is designed to be used with ``ConstantMixin``, as ``MutateAST`` does. If the
+        base class is used directly, constants are not visited.
 
         Args:
             target_idx: Location index for the mutatest in the AST
@@ -161,22 +155,22 @@ class MutateBase(ast.NodeTransformer):
 
     @property
     def target_idx(self) -> LocIndex | None:
-        """Location index for the mutation in the AST"""
+        """Location index for the mutation in the AST."""
         return self._target_idx
 
     @property
     def mutation(self) -> Any | None:
-        """The mutation to apply, may be a type or a value"""
+        """The mutation to apply, may be a type or a value."""
         return self._mutation
 
     @property
     def readonly(self) -> bool:
-        """A flag for read-only operations, used to visit nodes instead of transform"""
+        """A flag for read-only operations, used to visit nodes instead of transform."""
         return self._readonly
 
     @property
     def src_file(self) -> Path | str | None:
-        """Source file name, used for logging purposes"""
+        """Source file name, used for logging purposes."""
         return self._src_file
 
     def visit_AugAssign(self, node: ast.AugAssign) -> ast.AST:
@@ -371,8 +365,8 @@ class MutateBase(ast.NodeTransformer):
             "If_True": ast.Constant(value=True),
             "If_False": ast.Constant(value=False),
         }
-        if type(node.test) == ast.Constant:
-            if_type: str = f"If_{bool(node.test.value)}"  # type: ignore
+        if isinstance(node.test, ast.Constant):
+            if_type: str = f"If_{bool(node.test.value)}"
 
         node_span = NodeSpan(node)
         idx = LocIndex(
@@ -486,13 +480,12 @@ class MutateBase(ast.NodeTransformer):
 
 
 class ConstantMixin:
-    """Mixin for Python 3.8 AST applied to MutateBase."""
+    """Mixin that visits constants, applied to MutateBase."""
 
     def visit_Constant(self, node: ast.Constant) -> ast.AST:
-        """Constants: https://bugs.python.org/issue32892
-        Constant: ``True, False, None``.
-        Num: isinstance(int, float)
-        Str: isinstance(str)
+        """Visit ``True, False, None`` and skip numbers and strings, which are constants too.
+
+        Reference: https://bugs.python.org/issue32892
         """
         if isinstance(node.value, bool) or node.value is None:
             return self.Constant(node)  # type: ignore
@@ -521,7 +514,6 @@ def get_compatible_operation_sets() -> list[MutationOpSet]:
     Returns:
         List of ``MutationOpSets`` that have substitutable operations
     """
-
     # AST operations that are sensible mutations for each other
     binop_types: set[type] = {ast.Add, ast.Sub, ast.Div, ast.Mult, ast.Pow, ast.Mod, ast.FloorDiv}
     binop_bit_cmp_types: set[type] = {ast.BitAnd, ast.BitOr, ast.BitXor}
@@ -593,7 +585,7 @@ def get_compatible_operation_sets() -> list[MutationOpSet]:
         ),
         MutationOpSet(
             name="Compare Is",
-            desc="Comapre identity e.g. is, is not",
+            desc="Compare identity e.g. is, is not",
             operations=cmpop_is_types,
             category=CATEGORIES["CompareIs"],
         ),

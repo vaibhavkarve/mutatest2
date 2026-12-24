@@ -1,0 +1,30 @@
+name: Bug report
+description: Something gives a wrong result, crashes, or doesn't match the docs.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and code to reproduce it
+      description: The mutatest command, and the smallest source file and test that show the problem.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or traceback
+      description: Run with `--debug` for more detail.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: Output of `python -c "import importlib.metadata as m, sys; print(m.version('mutatest2'), sys.version)"`, and your operating system.

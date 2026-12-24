@@ -1,8 +1,6 @@
-"""
-Run
----
+"""Functions that run mutation trials from the CLI.
 
-The run functions are used to run mutation trials from the CLI. These can be used directly
+These can be used directly
 for other customized running requirements. The ``Config`` data-class defines the running
 parameters for the full trial suite. Sampling functions are defined here as well.
 """
@@ -25,8 +23,7 @@ from typing import Any, Final, NamedTuple
 
 from mutatest import cache
 from mutatest.api import Genome, GenomeGroup, GenomeGroupTarget
-from mutatest.filters import CategoryCodeFilter
-from mutatest.transformers import CATEGORIES, LocIndex
+from mutatest.transformers import LocIndex, get_mutations_for_target
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
 
@@ -71,7 +68,7 @@ class MutantTrialResult(NamedTuple):
 
     @property
     def status(self) -> str:
-        """Based on pytest return codes"""
+        """The status that the return code stands for, based on pytest return codes."""
         trial_status = {0: "SURVIVED", 1: "DETECTED", 2: "ERROR", 3: "TIMEOUT"}
         return trial_status.get(self.return_code, "UNKNOWN")
 
@@ -367,8 +364,10 @@ def trial_output_check_break(
 def create_mutation_run_trial(
     genome: Genome, target_idx: LocIndex, mutation_op: Any, test_cmds: list[str], max_runtime: float
 ) -> MutantTrialResult:
-    """Run a single mutation trial by creating a new mutated cache file, running the
-    test commands, and then removing the mutated cache file.
+    """Run a single mutation trial.
+
+    This creates a new mutated cache file, runs the test commands, and then removes the mutated
+    cache file.
 
     Args:
         genome: the genome to mutate
@@ -411,9 +410,8 @@ def create_mutation_run_parallelcache_trial(
 ) -> MutantTrialResult:
     """Similar to run.create_mutation_run_trial() but using the parallel cache directory settings.
 
-    This function requires Python 3.8 and does not run with Python 3.7. Importantly, it has the
-    identical signature to run.create_mutation_run_trial() and is substituted in the
-    run.mutation_sample_dispatch().
+    Importantly, it has the identical signature to run.create_mutation_run_trial() and is
+    substituted in the run.mutation_sample_dispatch().
 
     Args:
         genome: the genome to mutate
@@ -424,11 +422,7 @@ def create_mutation_run_parallelcache_trial(
 
     Returns:
         MutantTrialResult
-
-    Raises:
-        EnvironmentError: if Python version is less than 3.8
     """
-
     # Note in coverage reports this shows as untested code due to the subprocess dispatching
     # the 'slow' tests in `test_run.py` cover this.
     cache.check_cache_invalidation_mode()
@@ -506,7 +500,6 @@ def mutation_sample_dispatch(
     Returns:
         MutantTrialResult
     """
-
     # Select the valid mutations for the ggrp_target.loc_idx (sample)
     # Then apply the selected mutations in a random order running the test commands
     # until all mutations are tested or the appropriate break-on action occurs
@@ -516,12 +509,10 @@ def mutation_sample_dispatch(
         "Current target location: %s, %s", ggrp_target.source_path.name, ggrp_target.loc_idx
     )
 
-    op_code = CATEGORIES[ggrp_target.loc_idx.ast_class]
-    mutant_operations: set[Any] = CategoryCodeFilter(codes=(op_code,)).valid_mutations
+    mutant_operations: set[Any] = get_mutations_for_target(ggrp_target.loc_idx)
 
     LOGGER.debug("MUTATION OPS: %s", mutant_operations)
     LOGGER.debug("MUTATION: %s", ggrp_target.loc_idx)
-    mutant_operations.remove(ggrp_target.loc_idx.op_type)
 
     while mutant_operations:
         current_mutation = random.sample(list(mutant_operations), k=1)[0]

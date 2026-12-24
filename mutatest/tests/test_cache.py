@@ -16,6 +16,8 @@ from mutatest.cache import (
     remove_existing_cache_files,
 )
 
+pytestmark = pytest.mark.usefixtures("default_pycache")
+
 ####################################################################################################
 # UNIT TESTS
 ####################################################################################################
@@ -142,6 +144,20 @@ def test_remove_existing_cache_files_from_folder(tmp_path):
 
     for tcf in test_cache_files:
         assert not tcf.exists()
+
+
+@pytest.mark.parametrize("name", ["notes.txt", "notes.a", "notes.zip"])
+def test_remove_existing_cache_files_ignores_other_files(tmp_path, name):
+    """Only Python source has a cache file to remove."""
+    other = tmp_path / name
+    other.touch()
+    cache_file = get_cache_file_loc(other)
+    create_cache_dirs(cache_file)
+    cache_file.touch()
+
+    remove_existing_cache_files(other)
+
+    assert cache_file.exists()
 
 
 ####################################################################################################

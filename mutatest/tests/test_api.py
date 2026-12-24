@@ -20,6 +20,7 @@ def test_genome_ast(binop_file, binop_expected_locs):
     assert genome.targets == binop_expected_locs
 
 
+@pytest.mark.usefixtures("default_pycache")
 def test_create_mutant_with_cache(binop_file, stdoutIO):
     """Change ast.Add to ast.Mult in a mutation including pycache changes."""
     genome = Genome(source_file=binop_file)
@@ -300,3 +301,44 @@ def test_GenomeGroup_basic_properties(binop_file, boolop_file, compare_file):
     for k, v in key_values:
         v2 = ggrp.pop(k)
         assert v2 == v
+
+
+def test_results_are_kept_until_the_file_changes(binop_file, mock_binop_coverage_file):
+    """The tree and the targets are computed once."""
+    genome = Genome(binop_file, coverage_file=mock_binop_coverage_file)
+
+    assert genome.ast is genome.ast
+    assert genome.targets is genome.targets
+    assert genome.covered_targets is genome.covered_targets
+
+    tree = genome.ast
+    genome.source_file = binop_file
+    assert genome.ast is not tree
+
+
+def test_missing_files_are_named_in_the_error(binop_file, mock_LocIdx):
+    """The message says which property is not set."""
+    with pytest.raises(TypeError, match="Source_file property"):
+        _ = Genome().ast
+    with pytest.raises(TypeError, match="Source_file property"):
+        _ = Genome().covered_targets
+    with pytest.raises(TypeError, match="Coverage_file property"):
+        _ = Genome(binop_file, coverage_file=None).covered_targets
+    with pytest.raises(TypeError, match="Source_file is set"):
+        Genome().mutate(mock_LocIdx, ast.Div)
+    with pytest.raises(TypeError, match="Genome source_file"):
+        GenomeGroup().add_genome(Genome())
+
+
+def test_write_cache_is_a_choice(tmp_path):
+    """The mutant is written to disk only if asked."""
+    source = tmp_path / "source.py"
+    source.write_text("a = 1 + 2\n")
+    genome = Genome(source)
+    [target] = genome.targets
+
+    mutant = genome.mutate(target, ast.Sub)
+    assert not mutant.cfile.exists()
+
+    mutant = genome.mutate(target, ast.Sub, write_cache=True)
+    assert mutant.cfile.exists()

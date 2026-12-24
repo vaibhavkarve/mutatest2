@@ -1,0 +1,44 @@
+name: Benchmarks
+
+# Time the pull request against its base branch, and put the comparison in the job summary.
+# Shared runners are noisy, so this job never fails because something got slower.
+on:
+  pull_request:
+    paths:
+      - "mutatest/**"
+      - "!mutatest/tests/**"
+      - "benchmarks/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "justfile"
+      - ".github/workflows/bench.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Compare with base branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2  # The base branch tip is the merge commit's first parent.
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Install just
+        run: uv tool install rust-just
+      - name: Install dependencies
+        run: uv sync --locked --no-group docs
+      - name: Compare benchmarks
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
+          UV_NO_GROUP: docs
+        run: just bench-compare "$BASE" | tee -a "$GITHUB_STEP_SUMMARY"

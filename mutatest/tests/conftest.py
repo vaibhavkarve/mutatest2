@@ -26,6 +26,25 @@ class FileAndTest(NamedTuple):
 
 
 ####################################################################################################
+# CACHE LOCATION
+####################################################################################################
+
+
+@pytest.fixture(scope="module")
+def default_pycache():
+    """Put cache files next to the source, as Python does by default.
+
+    ``mutatest --parallel`` sets ``PYTHONPYCACHEPREFIX``, so without this the tests of the default
+    location fail for every mutant when mutatest is run on itself. Don't use this for tests that
+    start mutatest as a command: the command would not see the mutant.
+    """
+    prefix = sys.pycache_prefix
+    sys.pycache_prefix = None
+    yield
+    sys.pycache_prefix = prefix
+
+
+####################################################################################################
 # GENERIC FIXTURES FOR MUTANTS
 ####################################################################################################
 

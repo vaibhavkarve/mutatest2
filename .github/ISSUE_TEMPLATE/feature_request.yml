@@ -1,0 +1,20 @@
+name: Feature request
+description: A new kind of mutation, a new option, or a change to existing behavior.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is it useful?
+      description: The problem it would help you solve.
+  - type: textarea
+    id: example
+    attributes:
+      label: Example
+      description: The command you'd like to run, or code before and after the mutation.
