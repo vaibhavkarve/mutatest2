@@ -24,7 +24,7 @@ of multiple source files.
 """
 
 import ast
-import importlib
+import importlib.machinery
 import itertools
 import logging
 from collections.abc import (
@@ -36,7 +36,6 @@ from collections.abc import (
     MutableMapping,
     ValuesView,
 )
-from copy import deepcopy
 from pathlib import Path
 from typing import (
     Any,
@@ -85,16 +84,18 @@ class Mutant(NamedTuple):
         """
         cache.check_cache_invalidation_mode()
 
-        bytecode = importlib._bootstrap_external._code_to_timestamp_pyc(  # type: ignore
-            self.mutant_code, self.source_stats["mtime"], self.source_stats["size"]
-        )
-
         cache.remove_existing_cache_files(self.src_file)
 
         cache.create_cache_dirs(self.cfile)
 
         LOGGER.debug("Writing mutant cache file: %s", self.cfile)
-        importlib._bootstrap_external._write_atomic(self.cfile, bytecode, self.mode)  # type: ignore
+        cache.write_cache_file(
+            self.cfile,
+            self.mutant_code,
+            mtime=self.source_stats["mtime"],
+            size=self.source_stats["size"],
+            mode=self.mode,
+        )
 
 
 class Genome:
@@ -129,6 +130,7 @@ class Genome:
         # to be modified directly.
         # Related to source files, AST, targets
         self._source_file = None
+        self._source: bytes | None = None
         self._ast: ast.Module | None = None
         self._targets: set[LocIndex] | None = None
 
@@ -193,8 +195,26 @@ class Genome:
     def source_file(self, value: str | Path | None) -> None:
         """Setter for the source_file that clears the AST and targets for recalculation."""
         self._source_file = Path(value) if value else None
+        self._source = None
         self._ast = None
         self._targets = None
+
+    def _parse(self) -> ast.Module:
+        """Parse the source into a new tree, which the caller is free to change.
+
+        The source is read only once, so every tree matches the targets even if the file changes.
+
+        Returns:
+            A new AST for the source file.
+
+        Raises:
+            TypeError: if ``source_file`` is not set.
+        """
+        if self._source is None:
+            if not self.source_file:
+                raise TypeError("Source_file property is set to NoneType.")
+            self._source = self.source_file.read_bytes()
+        return ast.parse(self._source)
 
     @property
     def ast(self) -> ast.Module:
@@ -209,11 +229,7 @@ class Genome:
             TypeError: if ``source_file`` is not set.
         """
         if self._ast is None:
-            if not self.source_file:
-                raise TypeError("Source_file property is set to NoneType.")
-
-            with open(self.source_file, "rb") as src_stream:
-                self._ast = ast.parse(src_stream.read())
+            self._ast = self._parse()
         return self._ast
 
     @property
@@ -264,16 +280,30 @@ class Genome:
         Raises:
             TypeError: if the ``source_file`` or ``coverage_file`` is not set for the Genome.
         """
-        if not self.source_file:
-            raise TypeError("Source_file property is set to NoneType.")
-
         if not self.coverage_file:
             raise TypeError("Coverage_file property is set to NoneType.")
 
+        return self._covered_targets_from(CoverageFilter(coverage_file=self.coverage_file))
+
+    def _covered_targets_from(self, coverage_filter: CoverageFilter) -> set[LocIndex]:
+        """Find the covered targets with a filter that other Genomes may use as well.
+
+        A filter reads its coverage file only once, so sharing it saves reading the file again.
+
+        Args:
+            coverage_filter: a filter for the ``coverage_file`` of this Genome
+
+        Returns:
+            The targets that are covered.
+
+        Raises:
+            TypeError: if the ``source_file`` is not set for the Genome.
+        """
+        if not self.source_file:
+            raise TypeError("Source_file property is set to NoneType.")
+
         if self._covered_targets is None:
-            self._covered_targets = CoverageFilter(coverage_file=self.coverage_file).filter(
-                self.targets, self.source_file
-            )
+            self._covered_targets = coverage_filter.filter(self.targets, self.source_file)
 
         return CategoryCodeFilter(codes=self.filter_codes).filter(self._covered_targets)
 
@@ -319,13 +349,11 @@ class Genome:
         mutant_ast = MutateAST(
             target_idx=target_idx, mutation=mutation_op, src_file=self.source_file, readonly=False
         ).visit(
-            deepcopy(self.ast)  # deepcopy to avoid in-place modification of AST
+            self._parse()  # a new tree, because the visit changes it; parsing beats copying
         )
 
         # generate cache file pyc machinery for writing the __pycache__ file
-        loader = importlib.machinery.SourceFileLoader(  # type: ignore
-            "<py_compile>", self.source_file
-        )
+        loader = importlib.machinery.SourceFileLoader("<py_compile>", str(self.source_file))
 
         # create the cache files with the mutated AST
         mutant = Mutant(
@@ -333,8 +361,9 @@ class Genome:
             src_file=Path(self.source_file),
             cfile=Path(cache.get_cache_file_loc(self.source_file)),
             loader=loader,
-            source_stats=loader.path_stats(self.source_file),
-            mode=importlib._bootstrap_external._calc_mode(self.source_file),  # type: ignore
+            source_stats=loader.path_stats(str(self.source_file)),
+            # The same permissions as the source, as Python does, but always writable for the owner.
+            mode=self.source_file.stat().st_mode | 0o200,
             src_idx=target_idx,
             mutation=mutation_op,
         )
@@ -547,8 +576,22 @@ class GenomeGroup(MutableMapping[Path, Genome]):
         Returns:
             Set of tuples of ``source_file`` and location index for all covered targets in the
             group. These are ``GenomeGroupTargets`` to make attribute access easier.
+
+        Raises:
+            TypeError: if the ``coverage_file`` is not set for one of the Genomes.
         """
-        covered_targets = set()
-        for k, v in self.items():
-            covered_targets.update(set(itertools.product([k], v.covered_targets)))
-        return {GenomeGroupTarget(*c) for c in covered_targets}
+        # The Genomes usually have the same coverage file. Each filter reads its file only once.
+        filters: dict[Path, CoverageFilter] = {}
+        covered_targets: set[GenomeGroupTarget] = set()
+
+        for path, genome in self.items():
+            if not genome.coverage_file:
+                raise TypeError("Coverage_file property is set to NoneType.")
+
+            if genome.coverage_file not in filters:
+                filters[genome.coverage_file] = CoverageFilter(genome.coverage_file)
+
+            covered = genome._covered_targets_from(filters[genome.coverage_file])
+            covered_targets.update(GenomeGroupTarget(path, loc_idx) for loc_idx in covered)
+
+        return covered_targets

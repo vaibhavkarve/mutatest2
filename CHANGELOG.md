@@ -5,6 +5,40 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 4.1.0 (2026-12-24)
+
+- Skip type hints when looking for mutations. Defaults, decorators and assigned values next to a hint
+  are still mutated. There are fewer locations than before, so the same `--rseed` picks other ones and
+  scores can change.
+
+### 4.0.9 (2026-12-24)
+
+- Explain a failing first test run instead of showing a traceback.
+
+### 4.0.8 (2026-12-24)
+
+- Don't report an internal pytest error as a timeout.
+
+### 4.0.7 (2026-12-24)
+
+- Make the index category find targets again.
+
+### 4.0.6 (2026-12-24)
+
+- Build log messages only when they are printed.
+
+### 4.0.5 (2026-12-24)
+
+- Read the coverage file once for a group of source files.
+
+### 4.0.4 (2026-12-24)
+
+- Don't deep-copy the syntax tree for every mutant.
+
+### 4.0.3 (2026-12-24)
+
+- Build the set of valid mutations once per filter call.
+
 ### 4.0.2
 
 - Fix the installed `mutatest` command, which stopped with an import error. It needed setuptools
