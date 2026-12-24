@@ -62,7 +62,7 @@ bench-compare base="origin/main":
     git worktree add --quiet --detach "$base" "{{ base }}"
     # The base comes first on the path, so its copy of the library is the one that is timed.
     for side in base head; do
-        PYTHONPATH="${!side}" uv run pytest benchmarks --no-cov -q -p no:cacheprovider \
+        PYTHONPATH="${!side}" uv run pytest benchmarks --no-cov -p no:cacheprovider \
             --benchmark-json ".benchmarks/$side.json" >&2 \
             || echo "Some benchmarks failed on the $side side." >&2
     done
