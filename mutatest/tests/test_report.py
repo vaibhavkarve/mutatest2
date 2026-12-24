@@ -99,5 +99,5 @@ def test_write_report(tmp_path):
     rpt_location = tmp_path / "f1" / "f2" / "f3" / "rpt.rst"
     write_report(rpt_content, rpt_location)
 
-    with open(rpt_location, "r") as f:
+    with open(rpt_location) as f:
         assert f.read() == rpt_content

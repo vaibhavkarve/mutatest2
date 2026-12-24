@@ -1,0 +1,64 @@
+"""Benchmarks of the steps that happen before any test runs: find the targets and mutate one."""
+
+import ast
+from pathlib import Path
+
+import pytest
+from conftest import TARGETS_PER_BLOCK, write_module
+from coverage import CoverageData
+from pytest_benchmark.fixture import BenchmarkFixture
+
+from mutatest.api import Genome, GenomeGroup
+from mutatest.transformers import LocIndex
+
+# Lines of source: about 100, 1,000 and 5,000.
+SIZES = [11, 111, 555]
+
+
+def first_addition(genome: Genome) -> LocIndex:
+    return min((t for t in genome.targets if t.op_type is ast.Add), key=lambda t: t.lineno)
+
+
+@pytest.mark.benchmark(group="find targets")
+@pytest.mark.parametrize("blocks", SIZES)
+def test_find_targets(benchmark: BenchmarkFixture, tmp_path: Path, blocks: int) -> None:
+    path = write_module(tmp_path, blocks)
+    targets = benchmark(lambda: Genome(path).targets)
+    assert len(targets) == TARGETS_PER_BLOCK * blocks
+
+
+@pytest.mark.benchmark(group="find covered targets")
+@pytest.mark.parametrize("blocks", SIZES)
+def test_find_covered_targets(benchmark: BenchmarkFixture, tmp_path: Path, blocks: int) -> None:
+    path = write_module(tmp_path, blocks)
+    coverage_file = tmp_path / ".coverage"
+    data = CoverageData(basename=str(coverage_file))
+    data.add_lines({str(path.resolve()): range(1, len(path.read_text().splitlines()) + 1)})
+    data.write()
+    targets = benchmark(lambda: Genome(path, coverage_file=coverage_file).covered_targets)
+    assert len(targets) == TARGETS_PER_BLOCK * blocks
+
+
+@pytest.mark.benchmark(group="filter by category")
+@pytest.mark.parametrize("blocks", SIZES)
+def test_filter_by_category(benchmark: BenchmarkFixture, tmp_path: Path, blocks: int) -> None:
+    genome = Genome(write_module(tmp_path, blocks), filter_codes=["bn"])
+    assert genome.targets  # The targets are found once and kept, so only the filter is timed.
+    targets = benchmark(lambda: genome.targets)
+    assert len(targets) == blocks
+
+
+@pytest.mark.benchmark(group="create one mutant")
+@pytest.mark.parametrize("blocks", SIZES)
+def test_create_mutant(benchmark: BenchmarkFixture, tmp_path: Path, blocks: int) -> None:
+    genome = Genome(write_module(tmp_path, blocks))
+    target = first_addition(genome)
+    benchmark(genome.mutate, target, ast.Sub)
+
+
+@pytest.mark.benchmark(group="group of 50 files")
+def test_group_targets(benchmark: BenchmarkFixture, tmp_path: Path) -> None:
+    for i in range(50):
+        write_module(tmp_path, 11, name=f"module_{i}.py")
+    targets = benchmark(lambda: GenomeGroup(tmp_path).targets)
+    assert len(targets) == 50 * TARGETS_PER_BLOCK * 11

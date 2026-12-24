@@ -34,6 +34,18 @@ def test_unset_coverage_file(fn):
 
 
 @pytest.mark.coverage
+def test_setting_the_coverage_file_reads_the_new_one(mock_coverage_file, mock_binop_coverage_file):
+    """Data of the old coverage file is not kept."""
+    ccf = CoverageFilter(coverage_file=mock_coverage_file)
+    before = ccf.coverage_data.measured_files()
+
+    ccf.coverage_file = mock_binop_coverage_file
+
+    assert ccf.coverage_file == mock_binop_coverage_file
+    assert ccf.coverage_data.measured_files() != before
+
+
+@pytest.mark.coverage
 @pytest.mark.parametrize(
     "invert, expected",
     [(False, [1, 2, 4]), (True, [3, 5])],

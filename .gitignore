@@ -86,8 +86,6 @@ target/
 # Jupyter Notebook
 .ipynb_checkpoints
 
-# pyenv
-.python-version
 
 # celery beat schedule file
 celerybeat-schedule
@@ -112,7 +110,8 @@ venv.bak/
 .ropeproject
 
 # mkdocs documentation
-/site
+site/
 
-# mypy
-.mypy_cache/
+
+# pytest-benchmark
+.benchmarks/

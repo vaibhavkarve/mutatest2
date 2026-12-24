@@ -1,9 +1,7 @@
-"""
-Filters
--------
+"""Filters for the sets of location indices that ``Genomes`` return.
 
-Filters operate on the sets of location indices, the ``LocIndex`` objects, returned by ``Genomes``
-using ``targets`` or ``covered_targets``. There are two main filters:
+Filters operate on the ``LocIndex`` objects returned by ``Genomes`` using ``targets`` or
+``covered_targets``. There are two main filters:
 
 1. ``CoverageFilter``
 2. ``CategoryCodeFilter``
@@ -152,7 +150,7 @@ class CoverageFilter(Filter):
 class CategoryCodeFilter(Filter):
     """Filter by mutation category code."""
 
-    def __init__(self, codes: Iterable[str] | None = None):
+    def __init__(self, codes: Iterable[str] | None = None) -> None:
         """Initialize the filter.
 
         Args:

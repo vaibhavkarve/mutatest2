@@ -1,0 +1,338 @@
+# Usage
+
+This page shows how to run mutatest2, read its results and fit it to your project. To learn why
+mutation testing works, read [Theory](theory.md).
+
+## Install
+
+```shell
+python3 -m pip install mutatest2
+```
+
+mutatest2 needs Python 3.11 or newer. Install it in the same environment as your tests, because it
+runs them. The package is called `mutatest2`, and the command and the import are both `mutatest`.
+Don't install it together with the original `mutatest`, which has the same command and import.
+
+## A first run
+
+Your project needs tests that pass. Suppose it looks like this:
+
+```text
+shop/
+    __init__.py
+    prices.py
+tests/
+    test_prices.py
+```
+
+=== "shop/prices.py"
+
+    ```python
+    """Prices for an online shop."""
+
+
+    def shipping(total):
+        """Orders of 50 or more ship for free."""
+        if total >= 50:
+            return 0
+        return 5
+
+
+    def final_price(total):
+        """The price with shipping."""
+        return total + shipping(total)
+    ```
+
+=== "tests/test_prices.py"
+
+    ```python
+    from shop.prices import final_price, shipping
+
+
+    def test_shipping():
+        assert shipping(10) == 5
+        assert shipping(100) == 0
+
+
+    def test_final_price():
+        assert final_price(10) == 15
+    ```
+
+Run every mutation of the `shop` package:
+
+```shell
+mutatest --src shop --mode f --testcmds "python -m pytest -q"
+```
+
+mutatest2 first runs the tests without any mutation. Then it changes one operation at a time, and runs
+the tests again after each change. At the end it prints a report. This is the part to read first:
+
+```text
+Overall mutation trial summary
+==============================
+ - DETECTED: 12
+ - SURVIVED: 1
+ - TOTAL RUNS: 13
+
+SURVIVED
+--------
+ - shop/prices.py: (l: 6, c: 7) - mutation from <class 'ast.GtE'> to <class 'ast.Gt'>
+```
+
+The survivor is on line 6, column 7 of `prices.py`. When `total >= 50` becomes `total > 50`, all
+tests still pass, although an order of exactly 50 now pays for shipping. The fix is a test for that
+order:
+
+```python
+assert shipping(50) == 0
+```
+
+## Read the results
+
+Each trial gets a status from the exit code of the test command. The codes are those of pytest.
+
+| Status | Exit code | What it means |
+| --- | --- | --- |
+| `SURVIVED` | 0 | The tests passed, so they didn't notice the change. **Look at these.** |
+| `DETECTED` | 1 | A test failed, as it should. |
+| `ERROR` | 2 | The test run was interrupted, often because the mutant breaks an import. |
+| `TIMEOUT` | 3 | The tests took too long, for example because the mutant loops forever. |
+| `UNKNOWN` | any other | For example, 4 when the mutant breaks an import in `conftest.py`. |
+
+Only survivors need your attention. For each one, ask what input would give a different result with
+the change:
+
+- If there is such an input, add a test for it.
+- If there isn't, the mutant is [equivalent](theory.md#equivalent-mutants) to your code, and no test
+  can detect it. Leave it, or see whether the code can be simpler.
+
+## Choose what to mutate
+
+By default, mutatest2 looks for packages in the current folder and takes the first in alphabetical
+order. It skips files whose names start with `test_` or end with `_test`.
+
+```shell
+mutatest --src shop/prices.py                  # one file
+mutatest --src shop --exclude shop/legacy.py   # leave out a file; repeat for more
+mutatest --only cp bl                          # only comparisons and and/or
+mutatest --skip ct                             # everything except constants
+```
+
+The two-letter codes are:
+
+| Code | Category | Example | Can become |
+| --- | --- | --- | --- |
+| `aa` | Augmented assignment | `x += y` | `-=`, `*=`, `/=` |
+| `bn` | Arithmetic | `x + y` | `-`, `*`, `/`, `//`, `%`, `**` |
+| `bc` | Bitwise | `x & y` | <code>&#124;</code>, `^` |
+| `bs` | Bit shift | `x << y` | `>>` |
+| `bl` | Boolean | `x and y` | `or` |
+| `cp` | Comparison | `x >= y` | `==`, `!=`, `<`, `<=`, `>` |
+| `cn` | Membership | `x in y` | `not in` |
+| `cs` | Identity | `x is y` | `is not` |
+| `if` | If statement | `if x:` | `if True:`, `if False:` |
+| `ct` | Constant | `True` | `False`, `None` |
+| `su` | Slice | `x[2:]` | `x[:2]`, `x[:]` |
+| `ix` | Index | `x[0]` | Nothing at present, see below |
+
+!!! note "Some limits"
+
+    - The index category `ix` finds no targets on the Python versions that this fork supports. Python
+      3.9 changed how it represents an index, and the code doesn't handle the new form yet.
+    - In a chain such as `a < b < c`, only the first operator is mutated.
+    - Type hints are mutated too, because they are part of the syntax tree. `int | None` can become
+      `int & None`, which breaks the import, and `-> None` can become `-> True`, which changes
+      nothing. Neither tells you anything about your tests. If your code has many type hints, use
+      `--skip bc ct`, which also leaves out the real bitwise operations and constants.
+
+## Choose how much to run
+
+Each trial runs your tests once. The time is about the number of trials times the time of your test
+suite, so start small.
+
+```shell
+mutatest --nlocations 40    # 40 random locations; the default is 10
+mutatest --rseed 7          # choose the same locations again
+mutatest --mode sd          # one mutation per location, the fastest
+mutatest --parallel         # use all processors
+```
+
+A *location* is one place in the code. It can have several mutations: `+` has six. The mode says when
+to move on to the next location:
+
+| Mode | Moves on after | Use it to |
+| --- | --- | --- |
+| `s` (default) | the first mutation that survives | find weak places |
+| `d` | the first mutation that is detected | check that each place is tested at all |
+| `sd` | the first mutation | get a quick impression |
+| `f` | all mutations | get a full result |
+
+All modes also move on after an error, a timeout or an unknown result.
+
+`--rseed` fixes the locations. The order of the mutations at each location can still differ between
+runs, so use `--mode f` if you need the same trials each time.
+
+A trial stops as a `TIMEOUT` when it takes 5 times as long as your tests normally do. Change this
+with `--timeout_factor`. With `--parallel`, each trial gets 10 more seconds.
+
+`--parallel` gives each trial an empty cache folder, so Python must compile everything that your tests
+import. This takes time in each trial, and pays off most when your tests take several seconds. See
+[Benchmarks](benchmarks.md#whole-trials).
+
+## Use a faster test command
+
+A shorter test run makes every trial shorter. `--testcmds` takes any command:
+
+```shell
+mutatest --testcmds "pytest -x -q -m 'not slow'"
+mutatest --src shop/prices.py --testcmds "pytest -x -q tests/test_prices.py"
+```
+
+`-x` is almost always worth it. pytest then stops at the first test that fails, which is all that
+mutatest2 needs to know.
+
+## Skip code that isn't tested
+
+If there is a `.coverage` file after the first test run, mutatest2 only mutates lines that it marks as
+covered. A mutant on any other line would survive for certain.
+
+```shell
+mutatest --testcmds "pytest --cov=shop"   # record coverage and use it
+mutatest --nocov                          # ignore the .coverage file
+```
+
+!!! warning "Turn off coverage thresholds"
+
+    If your pytest settings have `--cov-fail-under`, a mutant that only lowers the coverage makes
+    pytest exit with code 1. mutatest2 then reports it as detected, although no test failed. Record
+    the coverage once, and turn it off for the trials:
+
+    ```shell
+    pytest --cov=shop
+    mutatest --testcmds "pytest -x -q --no-cov"
+    ```
+
+    This is faster too.
+
+An old `.coverage` file is used as well. Delete it if your code has changed since.
+
+## Save the settings
+
+Put your options in a `mutatest.ini` file, or in a `[mutatest]` or `[tool:mutatest]` section of
+`setup.cfg`. Use the long names of the options. Options on the command line win.
+
+```ini
+[mutatest]
+src = shop
+skip = ct bc
+exclude =
+    shop/__init__.py
+    shop/legacy.py
+mode = sd
+nlocations = 40
+testcmds = pytest -x -q -m 'not slow'
+parallel = yes
+```
+
+`testcmds` is a command that mutatest2 runs. Read these files before you run `mutatest` in a project
+that you don't trust, as you would with its tests.
+
+## Use it in continuous integration
+
+`--exception` makes the command fail when there are too many survivors. The number is the count that
+fails, so this fails at the first one:
+
+```shell
+mutatest --src shop/prices.py --nlocations 20 --rseed 7 --exception 1
+```
+
+Mutation testing the whole package on every commit is usually too slow. Test your most important
+file on each pull request, or a random sample each week. This GitHub Actions workflow does the
+second:
+
+```yaml
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+jobs:
+  mutatest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync
+      - run: uv run --with mutatest2 mutatest --parallel --nlocations 60 --output report.rst
+      - run: cat report.rst >> "$GITHUB_STEP_SUMMARY"
+```
+
+`--output` writes the report to a file, in the reStructuredText format.
+
+## If something goes wrong
+
+- **The first test run fails.** Your tests must pass before there is anything to measure. Run the same
+  command by hand.
+- **You stopped a run halfway.** Without `--parallel`, one mutant may still be in a `__pycache__`
+  folder. Your source is unchanged, but Python would run the mutant. Delete the `__pycache__` folders,
+  or run `mutatest` again, which cleans up when it starts.
+- **`SOURCE_DATE_EPOCH set`.** Unset this environment variable. With it, Python checks cached files in
+  a way that mutatest2 doesn't support.
+- **Every mutant is detected, or almost.** With `--parallel`, first check that your tests pass without
+  a mutant when the cache is somewhere else. If they don't, they fail for every mutant too:
+
+    ```shell
+    PYTHONPYCACHEPREFIX=$(mktemp -d) pytest
+    ```
+
+- **Every mutant survives.** Check that your tests import the code from the folder you gave as
+  `--src`, and not an installed copy.
+
+## The Python API
+
+The command is built from parts that you can use yourself. These examples continue the first run
+above.
+
+A [`Genome`](api/api.md#mutatest.api.Genome) is one source file. Its `targets` are the places that can
+change:
+
+```pycon
+>>> from mutatest.api import Genome
+>>> genome = Genome("shop/prices.py")
+>>> for target in sorted(genome.targets, key=lambda t: (t.lineno, t.col_offset)):
+...     print(target.ast_class, target.lineno, target.op_type)
+If 6 If_Statement
+Compare 6 <class 'ast.GtE'>
+BinOp 13 <class 'ast.Add'>
+
+```
+
+`filter_codes` limits them to some categories, and `mutate` creates a mutant without running
+anything:
+
+```pycon
+>>> import ast
+>>> genome.filter_codes = ["cp"]
+>>> [target] = genome.targets
+>>> mutant = genome.mutate(target, ast.Gt)
+>>> namespace = {}
+>>> exec(mutant.mutant_code, namespace)
+>>> namespace["shipping"](50)
+5
+
+```
+
+`run.create_mutation_run_trial` does one whole trial:
+
+```pycon
+>>> from mutatest import run
+>>> result = run.create_mutation_run_trial(
+...     genome, target, ast.Gt, test_cmds=["python", "-m", "pytest", "-q"], max_runtime=30
+... )
+>>> result.status
+'SURVIVED'
+
+```
+
+- A [`GenomeGroup`](api/api.md#mutatest.api.GenomeGroup) holds all the files of a folder.
+- [`run_mutation_trials`](api/run.md#mutatest.run.run_mutation_trials) runs trials on a sample, as the
+  command does. A [`Config`](api/run.md#mutatest.run.Config) holds its settings.
+- [`transformers`](api/transformers.md) defines the mutations.

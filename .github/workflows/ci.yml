@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: pytest (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked --no-group docs --python ${{ matrix.python-version }}
+      - name: Run tests
+        run: uv run --locked --no-group docs pytest -n auto
+
+  lint:
+    name: Lint and type check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked --no-group docs
+      - name: ruff check
+        run: uv run --locked --no-group docs ruff check --output-format github .
+      - name: ruff format
+        run: uv run --locked --no-group docs ruff format --check .
+      - name: ty
+        run: uv run --locked --no-group docs ty check --output-format github
+
+  package:
+    name: Build and start the package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - name: Build sdist and wheel
+        run: uv build
+      # The wheel gets an environment of its own, away from the source, so this fails if the
+      # package needs a file or a dependency that users don't get.
+      - name: Run the installed command
+        working-directory: ${{ runner.temp }}
+        run: uvx --isolated --from "$GITHUB_WORKSPACE"/dist/*.whl mutatest --help
+
+  docs:
+    name: Build docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # git-revision-date plugin needs full history.
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: mkdocs build
+        run: uv run --locked mkdocs build --strict

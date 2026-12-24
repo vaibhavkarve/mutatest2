@@ -20,6 +20,7 @@ def test_genome_ast(binop_file, binop_expected_locs):
     assert genome.targets == binop_expected_locs
 
 
+@pytest.mark.usefixtures("default_pycache")
 def test_create_mutant_with_cache(binop_file, stdoutIO):
     """Change ast.Add to ast.Mult in a mutation including pycache changes."""
     genome = Genome(source_file=binop_file)

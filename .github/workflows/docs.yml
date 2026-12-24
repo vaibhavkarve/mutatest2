@@ -1,0 +1,46 @@
+name: Deploy docs
+
+# Build the site from main and push it to the gh-pages branch. Setup needed once: in the
+# repository settings, under Pages, deploy from the gh-pages branch.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "mutatest/**"
+      - "README.md"
+      - "CHANGELOG.md"
+      - "mkdocs.yml"
+      - "uv.lock"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # mkdocs gh-deploy pushes to the gh-pages branch.
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # git-revision-date plugin needs full history.
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Build and deploy
+        run: uv run --locked mkdocs gh-deploy --force --strict

@@ -1,0 +1,83 @@
+name: Release
+
+# Publish the version in pyproject.toml to PyPI, then tag it. This only runs when someone starts
+# it from the Actions tab, because a release on PyPI can't be undone.
+#
+# To release: run `just bump`, merge that pull request, then run this workflow on main.
+#
+# Setup needed once: on PyPI, add a trusted publisher for this repository with workflow
+# `release.yml` and environment `pypi`.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Test and build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - name: Check that the version is new
+        id: version
+        run: |
+          version="$(uv version --short)"
+          if git ls-remote --exit-code --tags origin "refs/tags/$version" >/dev/null; then
+            echo "::error::Version $version is already released. Run 'just bump' first."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Run tests
+        run: uv run --locked --no-group docs pytest -n auto
+      - name: Build sdist and wheel
+        run: uv build
+      - name: Run the installed command
+        working-directory: ${{ runner.temp }}
+        run: uvx --isolated --from "$GITHUB_WORKSPACE"/dist/*.whl mutatest --help
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  pypi:
+    name: Publish to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/mutatest2/${{ needs.build.outputs.version }}/
+    permissions:
+      id-token: write  # Required for PyPI Trusted Publishing.
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  tag:
+    name: Tag the release
+    needs: [build, pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # Push the version tag.
+    steps:
+      - uses: actions/checkout@v7
+      - name: Push the tag
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          git tag "$VERSION"
+          git push origin "$VERSION"

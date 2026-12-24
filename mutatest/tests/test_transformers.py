@@ -26,6 +26,24 @@ def test_get_mutations_for_target(test_op):
     assert result == expected
 
 
+def test_get_mutations_for_unknown_target():
+    """There is nothing to change an unknown operation to."""
+    target = LocIndex(ast_class="BinOp", lineno=1, col_offset=1, op_type="unknown")
+    assert get_mutations_for_target(target) == set()
+
+
+def test_only_the_first_of_chained_comparisons_is_mutated():
+    """``a < b < c`` has one target, for the first operator."""
+    tree = ast.parse("a < b < c")
+    mast = MutateAST(readonly=True)
+    mast.visit(tree)
+    [target] = mast.locs
+
+    mutant = MutateAST(target_idx=target, mutation=ast.GtE).visit(tree)
+
+    assert ast.unparse(mutant) == "a >= b < c"
+
+
 def test_MutateAST_visit_read_only(binop_file):
     """Read only test to ensure locations are aggregated."""
     tree = Genome(binop_file).ast

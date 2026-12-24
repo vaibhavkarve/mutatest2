@@ -1,31 +1,95 @@
-# (default) List all recipes.
+# Run `just` to list the recipes. Install just with `uv tool install rust-just`.
+
+set shell := ["bash", "-uc"]
+
+# List all recipes.
 list:
-	@just --list --unsorted
+    @just --list --unsorted
 
-# Install all dependencies, including development dependencies.
+# Install the project and all dev dependencies into .venv.
 install:
-	uv sync --all-groups
+    uv sync
 
-# Run the ruff formatter and linter, fixing everything that is fixable.
+# Update all packages in uv.lock.
+update:
+    uv sync --upgrade
+
+# Lint and check formatting with ruff.
 lint:
-    -uv run dead --exclude 'docs/*|_devtools'
-    uv run ruff format
-    uv run ruff check
+    uv run ruff check .
+    uv run ruff format --check .
 
-# Run the ty typechecker.
+# Auto-fix lint issues and reformat the code with ruff.
+fmt:
+    uv run ruff check --fix .
+    uv run ruff format .
+
+# Typecheck the code using ty.
 typecheck:
-	uv run ty check
+    uv run ty check
 
+# Run the tests on the oldest and newest supported Python versions, as CI does. Each version
+# gets its own throwaway environment, so the project's .venv is untouched.
+test flags="-n auto":
+    uv run --isolated --no-group docs --python 3.11 pytest {{ flags }}
+    uv run --isolated --no-group docs --python 3.14 pytest {{ flags }}
 
-# Run the tests.
-test flags = "-v -n logical":
-	uv run pytest {{ flags }}
+# Run mutatest2 on itself, on a random sample of locations. The first command records which
+# lines the tests cover. The trials don't measure coverage, because a mutant that only lowers
+# the coverage would fail the run and look detected. The second command checks that the tests pass
+# without a mutant in the same conditions as in a trial. If they didn't, every mutant would look
+# detected. Example: just mutate 20 --rseed 7
+mutate locations="40" *flags:
+    uv run pytest -q -m "not slow" --cov-fail-under=0
+    PYTHONPYCACHEPREFIX=$(mktemp -d) uv run pytest -q -x -m "not slow" --no-cov -p no:cacheprovider
+    uv run mutatest --parallel --src mutatest --nlocations {{ locations }} \
+        $(printf -- '--exclude %s ' mutatest/__init__.py mutatest/_devtools.py mutatest/tests/*.py) \
+        --testcmds "pytest -q -x -m 'not slow' --no-cov -p no:cacheprovider" {{ flags }}
 
-run:
-	uv run mutatest --parallel
+# Run the benchmarks once and print their timings. Example: just bench "-k mutate"
+bench flags="":
+    uv run pytest benchmarks --no-cov {{ flags }}
 
+# Time the benchmarks on another git ref and on the working tree, and print a Markdown table.
+# Both sides run the working tree's benchmarks. Example: just bench-compare v4.0.1
+bench-compare base="origin/main":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    head=$(pwd)
+    mkdir -p .benchmarks
+    base=$(mktemp -d)
+    trap 'git worktree remove --force "$base"' EXIT
+    git worktree add --quiet --detach "$base" "{{ base }}"
+    # The base comes first on the path, so its copy of the library is the one that is timed.
+    for side in base head; do
+        PYTHONPATH="${!side}" uv run pytest benchmarks --no-cov -q -p no:cacheprovider \
+            --benchmark-json ".benchmarks/$side.json" >&2 \
+            || echo "Some benchmarks failed on the $side side." >&2
+    done
+    uv run python benchmarks/compare.py .benchmarks/base.json .benchmarks/head.json
+
+# Create website docs and serve on localhost.
+docs:
+    uv run mkdocs serve
+
+# Build the sdist and the wheel.
 build:
-	uv build
+    uv build
 
-publish:
-	uv publish
+# Remove cache and build files.
+clean:
+    rm -rf .hypothesis .coverage .benchmarks .mutatest_cache site dist
+    find . -name __pycache__ -type d -prune -not -path "./.venv/*" -exec rm -rf {} +
+
+# Open a branch that bumps the version (patch, minor or major). Merge it, then run the Release
+# workflow from the Actions tab.
+bump type="patch":
+    # Refuse to run with uncommitted changes.
+    git diff --quiet && git diff --cached --quiet
+    git fetch origin main
+    git switch --detach origin/main
+    uv version --bump {{ type }}
+    git switch -c "release-`uv version --short`"
+    git add pyproject.toml uv.lock
+    git commit -m "Bump version to `uv version --short`"
+    git push -u origin HEAD

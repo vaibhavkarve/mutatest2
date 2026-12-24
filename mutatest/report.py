@@ -1,9 +1,4 @@
-"""
-Report
-------
-
-Functions used to aggregate and produce the final RST reports seen on the CLI.
-"""
+"""Functions used to aggregate and produce the final RST reports seen on the CLI."""
 
 import logging
 from collections import Counter
@@ -163,7 +158,6 @@ def build_report_section(title: str, mutants: list[MutantReport]) -> str:
     Returns:
         The report section as a formatted string.
     """
-
     fmt_list = []
 
     fmt_template = (
@@ -202,7 +196,6 @@ def write_report(report: str, location: Path) -> None:
     Returns:
         None, writes output to location
     """
-
     if not location.parent.exists():
         LOGGER.info("Creating directory tree for: %s", location.parent.resolve())
         location.parent.mkdir(parents=True, exist_ok=True)

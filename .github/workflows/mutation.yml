@@ -1,0 +1,45 @@
+name: Mutation testing
+
+# Run mutatest2 on itself, on a random sample of locations. Mutants that survive are listed in
+# the job summary. They don't fail the job: each one needs a person to say whether a test is
+# missing or the change makes no difference.
+on:
+  schedule:
+    - cron: "17 5 * * 1"  # Mondays.
+  workflow_dispatch:
+    inputs:
+      locations:
+        description: Number of locations to mutate
+        default: "60"
+
+permissions:
+  contents: read
+
+jobs:
+  mutatest:
+    name: mutatest2 on itself
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Install just
+        run: uv tool install rust-just
+      - name: Install dependencies
+        run: uv sync --locked --no-group docs
+      - name: Run the mutation trials
+        env:
+          LOCATIONS: ${{ inputs.locations || '60' }}
+          UV_NO_GROUP: docs
+        run: just mutate "$LOCATIONS" --output mutation-report.rst
+      - name: Write the job summary
+        run: |
+          {
+            echo '```text'
+            cat mutation-report.rst
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
