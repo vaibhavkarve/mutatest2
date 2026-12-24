@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 4.0.5 (2026-12-24)
+
+- Read the coverage file once for a group of source files.
+
 ### 4.0.4 (2026-12-24)
 
 - Don't deep-copy the syntax tree for every mutant.

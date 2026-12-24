@@ -9,8 +9,10 @@ from pathlib import Path
 from typing import Any, TextIO
 
 import pytest
+from coverage import CoverageData
 
 from mutatest.api import Genome, GenomeGroup, GenomeGroupTarget, Mutant, MutationException
+from mutatest.tests.conftest import write_cov_file
 from mutatest.transformers import LocIndex
 
 ####################################################################################################
@@ -400,3 +402,39 @@ def test_new_source_file_replaces_the_old_source(tmp_path: Path) -> None:
     assert [t.op_type for t in genome.targets] == [ast.Add]
     genome.source_file = second
     assert [t.op_type for t in genome.targets] == [ast.Sub]
+
+
+@pytest.mark.coverage
+def test_GenomeGroup_reads_the_coverage_file_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The file is a database, which takes longer to open than to search."""
+    reads: list[CoverageData] = []
+    original: Callable[[CoverageData], None] = CoverageData.read
+
+    def counted(self: CoverageData) -> None:
+        reads.append(self)
+        original(self)
+
+    files: list[Path] = [tmp_path / f"file{i}.py" for i in range(3)]
+    file: Path
+    for file in files:
+        file.write_text("a = 1 + 1\nb = 1 + 1\n")
+    coverage_file: Path = tmp_path / ".coverage"
+    write_cov_file({str(file.resolve()): [1] for file in files}, str(coverage_file))
+
+    ggrp: GenomeGroup = GenomeGroup(tmp_path)
+    ggrp.set_coverage(coverage_file)
+    monkeypatch.setattr(CoverageData, "read", counted)
+
+    assert {(t.source_path, t.loc_idx.lineno) for t in ggrp.covered_targets} == {
+        (file, 1) for file in files
+    }
+    assert len(reads) == 1
+
+
+def test_GenomeGroup_covered_targets_needs_a_coverage_file(binop_file: Path) -> None:
+    ggrp: GenomeGroup = GenomeGroup(binop_file)
+    ggrp[binop_file].coverage_file = None
+    with pytest.raises(TypeError, match="Coverage_file"):
+        _: set[GenomeGroupTarget] = ggrp.covered_targets
