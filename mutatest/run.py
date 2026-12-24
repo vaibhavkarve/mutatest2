@@ -362,6 +362,38 @@ def clean_trial(src_loc: Path, test_cmds: list[str]) -> timedelta:
     return end - start
 
 
+def parallel_clean_trial(cache_folder: Path, test_cmds: list[str]) -> None:
+    """Run the test suite without a mutant, but with its cache elsewhere as in a parallel trial.
+
+    Some tests depend on where the cache is. They fail in every parallel trial, and then every
+    mutant looks detected.
+
+    Args:
+        cache_folder: the folder to use for the cache, which is created if needed
+        test_cmds: test running commands for subprocess.run()
+
+    Returns:
+        None
+
+    Raises:
+        BaselineTestException: if the tests do not pass.
+    """
+    LOGGER.info("Running clean trial with the cache in another folder, as in parallel trials")
+
+    parallel_env: dict[str, str] = os.environ | {"PYTHONPYCACHEPREFIX": str(cache_folder.resolve())}
+    clean_run: subprocess.CompletedProcess[bytes] = subprocess.run(
+        test_cmds, env=parallel_env, check=False
+    )
+
+    if clean_run.returncode != 0:
+        raise BaselineTestException(
+            f"The tests pass, but not under the conditions of --parallel (exit code "
+            f"{clean_run.returncode}), so every mutant would look detected.\n"
+            f"Parallel trials set PYTHONPYCACHEPREFIX to keep their cache files apart. Fix the "
+            f"tests that depend on where the cache is, or run without --parallel."
+        )
+
+
 ####################################################################################################
 # MUTATION SAMPLE GENERATION
 ####################################################################################################
@@ -768,7 +800,8 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
     It will cycle through creation of the GenomeGroups from the source location, selecting the
     mutation sample based on the config settings, and executing the mutation trials using the
     test commands. This function does not include a clean-trial, it only runs the
-    mutation trials.
+    mutation trials. The exception is that parallel trials first check that the tests pass without
+    a mutant when the cache is in another folder.
 
     Args:
         src_loc: the source location path for mutation
@@ -777,6 +810,9 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
 
     Returns:
         ``ResultsSummary`` object of the mutation trials.
+
+    Raises:
+        BaselineTestException: if the tests do not pass under the conditions of parallel trials.
     """
     start: datetime = datetime.now(tz=UTC)
     STOPPING.reset()
@@ -799,6 +835,12 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
 
     try:
         if config.multi_processing:
+            clean_cache: Path = PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
+            try:
+                parallel_clean_trial(clean_cache, test_cmds)
+            finally:
+                shutil.rmtree(clean_cache, ignore_errors=True)
+
             LOGGER.info(
                 "Running parallel (multi-processor) dispatch mode. CPUs: %s", os.cpu_count()
             )
