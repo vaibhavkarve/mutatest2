@@ -346,6 +346,30 @@ def test_write_cache_is_a_choice(tmp_path):
     assert mutant.cfile.exists()
 
 
+def test_mutants_match_the_targets_if_the_file_changes(tmp_path):
+    """The source is read once. A later change to the file can't move the mutation elsewhere."""
+    file = tmp_path / "source.py"
+    file.write_text("a = 1 + 2\n")
+    genome = Genome(file)
+    [target] = genome.targets
+
+    file.write_text("# A new first line.\na = 1 + 2\n")
+
+    namespace = {}
+    exec(genome.mutate(target, ast.Mult).mutant_code, namespace)
+    assert namespace["a"] == 2
+
+
+def test_new_source_file_replaces_the_old_source(tmp_path):
+    first, second = tmp_path / "first.py", tmp_path / "second.py"
+    first.write_text("a = 1 + 2\n")
+    second.write_text("a = 1 - 2\n")
+    genome = Genome(first)
+    assert [t.op_type for t in genome.targets] == [ast.Add]
+    genome.source_file = second
+    assert [t.op_type for t in genome.targets] == [ast.Sub]
+
+
 @pytest.mark.coverage
 def test_GenomeGroup_reads_the_coverage_file_once(tmp_path, monkeypatch):
     """The file is a database, which takes longer to open than to search."""

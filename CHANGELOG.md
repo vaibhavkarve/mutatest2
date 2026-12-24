@@ -5,6 +5,14 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 4.0.4 (2026-12-24)
+
+- Don't deep-copy the syntax tree for every mutant.
+
+### 4.0.3 (2026-12-24)
+
+- Build the set of valid mutations once per filter call.
+
 ### 4.0.2
 
 - Fix the installed `mutatest` command, which stopped with an import error. It needed setuptools
