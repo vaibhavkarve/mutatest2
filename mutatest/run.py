@@ -10,10 +10,11 @@ import logging
 import multiprocessing
 import os
 import random
+import shlex
 import shutil
 import subprocess
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from operator import attrgetter
@@ -28,6 +29,10 @@ LOGGER: logging.Logger = logging.getLogger(__name__)
 
 # Additional seconds to add to max_timeout in the multi-processing subprocess
 MULTI_PROC_TIMEOUT_BUFFER: Final[int] = 10  # seconds
+
+# Return code of a trial that ran out of time. No command can exit with this number: exit codes are
+# not negative, and a command stopped by a signal gives minus the number of the signal.
+TIMEOUT_RETURN_CODE: Final[int] = -1000
 
 # location to hold parallel pycache runs
 PARALLEL_PYCACHE_DIR: Final[Path] = Path(".mutatest_cache")
@@ -68,7 +73,12 @@ class MutantTrialResult(NamedTuple):
     @property
     def status(self) -> str:
         """The status that the return code stands for, based on pytest return codes."""
-        trial_status = {0: "SURVIVED", 1: "DETECTED", 2: "ERROR", 3: "TIMEOUT"}
+        trial_status = {
+            0: "SURVIVED",
+            1: "DETECTED",
+            2: "ERROR",
+            TIMEOUT_RETURN_CODE: "TIMEOUT",
+        }
         return trial_status.get(self.return_code, "UNKNOWN")
 
 
@@ -141,7 +151,7 @@ def clean_trial(src_loc: Path, test_cmds: list[str]) -> timedelta:
         test_cmds: test running commands for subprocess.run()
 
     Returns:
-        None
+        The time that the tests took
 
     Raises:
         BaselineTestException: if the clean trial does not pass from the test run.
@@ -152,13 +162,13 @@ def clean_trial(src_loc: Path, test_cmds: list[str]) -> timedelta:
 
     # clean trial will show output all the time for diagnostic purposes
     start = datetime.now(tz=UTC)
-    clean_run = subprocess.run(test_cmds, capture_output=False, check=True)
+    clean_run = subprocess.run(test_cmds, capture_output=False, check=False)
     end = datetime.now(tz=UTC)
 
     if clean_run.returncode != 0:
         raise BaselineTestException(
-            f"Clean trial does not pass, mutant tests will be meaningless.\n"
-            f"Output: {clean_run.stdout!s}"
+            f"The tests fail without any mutation (exit code {clean_run.returncode}), so trials "
+            f"with mutants would be meaningless.\nThe command was: {shlex.join(test_cmds)}"
         )
 
     return end - start
@@ -392,7 +402,7 @@ def create_mutation_run_trial(
         return_code = mutant_trial.returncode
 
     except subprocess.TimeoutExpired:
-        return_code = 3
+        return_code = TIMEOUT_RETURN_CODE
 
     cache.remove_existing_cache_files(mutant.src_file)
 
@@ -457,7 +467,7 @@ def create_mutation_run_parallelcache_trial(
         return_code = mutant_trial.returncode
 
     except subprocess.TimeoutExpired:
-        return_code = 3
+        return_code = TIMEOUT_RETURN_CODE
 
     LOGGER.debug("Removing parallel cache file: %s", parallel_cache.parts[-1])
     shutil.rmtree(parallel_cache)
@@ -473,6 +483,28 @@ def create_mutation_run_parallelcache_trial(
 ####################################################################################################
 # DISPATCH AND TRIAL CONTROLS
 ####################################################################################################
+
+
+def order_of_mutations(
+    mutations: Collection[Any], ggrp_target: GenomeGroupTarget, random_seed: int | None
+) -> list[Any]:
+    """Put the mutations of a location in a random order that depends only on the seed.
+
+    The order must not depend on the other locations, because parallel workers share them out
+    differently in each run.
+
+    Args:
+        mutations: the mutations to try at the location
+        ggrp_target: the location
+        random_seed: the seed of the run, or None for an order that differs between runs
+
+    Returns:
+        The mutations in the order to try them
+    """
+    # The order of a set of types depends on their addresses in memory.
+    in_fixed_order = sorted(mutations, key=str)
+    seed = None if random_seed is None else f"{random_seed} {ggrp_target}"
+    return random.Random(seed).sample(in_fixed_order, k=len(in_fixed_order))
 
 
 def mutation_sample_dispatch(
@@ -511,10 +543,7 @@ def mutation_sample_dispatch(
     LOGGER.debug("MUTATION OPS: %s", mutant_operations)
     LOGGER.debug("MUTATION: %s", ggrp_target.loc_idx)
 
-    while mutant_operations:
-        current_mutation = random.sample(list(mutant_operations), k=1)[0]
-        mutant_operations.remove(current_mutation)
-
+    for current_mutation in order_of_mutations(mutant_operations, ggrp_target, config.random_seed):
         trial_results = trial_runner(
             ggrp[ggrp_target.source_path],
             ggrp_target.loc_idx,
