@@ -1,6 +1,9 @@
 """Tests for the cache module."""
 
+import marshal
 import os.path
+import py_compile
+import subprocess
 import sys
 from pathlib import Path
 from py_compile import PycInvalidationMode
@@ -14,6 +17,7 @@ from mutatest.cache import (
     create_cache_dirs,
     get_cache_file_loc,
     remove_existing_cache_files,
+    write_cache_file,
 )
 
 pytestmark = pytest.mark.usefixtures("default_pycache")
@@ -183,3 +187,57 @@ def test_get_cache_file_loc_invariant(s):
 
         assert result.parent.parts[-1] == "__pycache__"
         assert result.stem.split(tag)[0] == s
+
+
+def test_cache_file_has_the_format_of_this_python(tmp_path):
+    """The header is the same as in a file that Python writes, and so is the code."""
+    source = tmp_path / "source.py"
+    source.write_text("def f(x):\n    return x + 1\n")
+    expected = tmp_path / "expected.pyc"
+    py_compile.compile(
+        str(source), cfile=str(expected), invalidation_mode=PycInvalidationMode.TIMESTAMP
+    )
+
+    stats = source.stat()
+    code = compile(source.read_text(), str(source), "exec")
+    result = tmp_path / "result.pyc"
+    write_cache_file(result, code, mtime=stats.st_mtime, size=stats.st_size, mode=0o640)
+
+    assert result.read_bytes()[:16] == expected.read_bytes()[:16]
+    assert marshal.loads(result.read_bytes()[16:]) == marshal.loads(expected.read_bytes()[16:])
+    assert sorted(tmp_path.iterdir()) == [expected, result, source]
+    if os.name == "posix":
+        assert result.stat().st_mode & 0o777 == 0o640
+
+
+def test_python_runs_the_code_in_the_cache_file(tmp_path):
+    """Python takes the cache for up to date, so it runs the code in it and not the source."""
+    source = tmp_path / "source.py"
+    source.write_text("print('source')\n")
+    stats = source.stat()
+    cache_file = get_cache_file_loc(source)
+    create_cache_dirs(cache_file)
+    code = compile("print('cache')", str(source), "exec")
+    write_cache_file(cache_file, code, mtime=stats.st_mtime, size=stats.st_size, mode=0o644)
+
+    environment = {k: v for k, v in os.environ.items() if k != "PYTHONPYCACHEPREFIX"}
+    result = subprocess.run(
+        [sys.executable, "-c", "import source"],
+        cwd=tmp_path,
+        env=environment,
+        capture_output=True,
+        check=True,
+    )
+    assert result.stdout.split() == [b"cache"]
+
+
+def test_failed_write_leaves_nothing_behind(tmp_path):
+    """A folder is in the way, so the file can't get its final name."""
+    cache_file = tmp_path / "source.pyc"
+    cache_file.mkdir()
+    code = compile("", "source.py", "exec")
+
+    with pytest.raises(OSError):
+        write_cache_file(cache_file, code, mtime=0, size=0, mode=0o644)
+
+    assert list(tmp_path.iterdir()) == [cache_file]
