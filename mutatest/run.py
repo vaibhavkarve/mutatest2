@@ -6,9 +6,7 @@ parameters for the full trial suite. Sampling functions are defined here as well
 """
 
 import importlib
-import itertools
 import logging
-import multiprocessing
 import os
 import random
 import shutil
@@ -17,6 +15,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from multiprocessing.pool import ThreadPool
 from operator import attrgetter
 from pathlib import Path
 from typing import Any, Final, NamedTuple
@@ -572,20 +571,32 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
     if config.multi_processing:
         LOGGER.info("Running parallel (multi-processor) dispatch mode. CPUs: %s", os.cpu_count())
 
-        with multiprocessing.Pool() as pool:
-            mp_results = pool.starmap_async(
-                mutation_sample_dispatch,
-                itertools.product(
-                    mutation_sample,  # map each mutation_sample item as a tuple with other args
-                    [ggrp],
-                    [test_cmds],
-                    [config],
-                    [create_mutation_run_parallelcache_trial],
-                ),
+        def run_location(
+            numbered_target: tuple[int, GenomeGroupTarget],
+        ) -> tuple[int, list[MutantTrialResult]]:
+            """Run the trials of one location, and return its number with the results."""
+            number, target = numbered_target
+            return number, mutation_sample_dispatch(
+                target, ggrp, test_cmds, config, create_mutation_run_parallelcache_trial
             )
-            # mp_results.get() will be list of single item lists e.g., [[1], [2], [3]]
-            # this unpacks to to be a flat list [1, 2, 3]
-            results = [i for j in mp_results.get() for i in j]
+
+        results_by_location: dict[int, list[MutantTrialResult]] = {}
+
+        # Threads are enough, because the tests run in processes of their own. They share the parsed
+        # source, which worker processes would each need a copy of.
+        with ThreadPool() as pool:
+            # Threads take one location at a time, so none of them waits while others have a queue.
+            for number, location_results in pool.imap_unordered(
+                run_location, enumerate(mutation_sample)
+            ):
+                results_by_location[number] = location_results
+                LOGGER.info(
+                    "Finished %s of %s locations.", len(results_by_location), len(mutation_sample)
+                )
+
+        # The order in which locations finish differs between runs. Report them in a fixed order.
+        for number in sorted(results_by_location):
+            results.extend(results_by_location[number])
 
     else:
         LOGGER.info("Running serial (single processor) dispatch mode.")
