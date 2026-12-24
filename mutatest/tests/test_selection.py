@@ -125,10 +125,11 @@ def test_trials_run_the_selected_tests(project, parallel):
 
     assert statuses == all_statuses
     assert len(statuses) == 36
-    assert all_runs == 36
+    # A parallel run starts with one run of all tests without a mutant.
+    assert all_runs == 36 + parallel
     # The mutants in add and sub leave out the test that writes the file. The other 4 locations
     # have 6 mutants each, and run it.
-    assert runs == 24
+    assert runs == 24 + parallel
 
 
 def test_find_tests_without_a_coverage_file(project):

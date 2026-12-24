@@ -96,8 +96,8 @@ Each trial gets a status from the exit code of the test command. The codes are t
 | `SURVIVED` | 0 | The tests passed, so they didn't notice the change. **Look at these.** |
 | `DETECTED` | 1 | A test failed, as it should. |
 | `ERROR` | 2 | The test run was interrupted, often because the mutant breaks an import. |
-| `TIMEOUT` | 3 | The tests took too long, for example because the mutant loops forever. |
-| `UNKNOWN` | any other | For example, 4 when the mutant breaks an import in `conftest.py`. |
+| `TIMEOUT` | none | The tests took too long, for example because the mutant loops forever. |
+| `UNKNOWN` | any other | For example, 4 when the mutant breaks an import in `conftest.py`, or 3 when pytest itself crashes. |
 
 Only survivors need your attention. For each one, ask what input would give a different result with
 the change:
@@ -133,17 +133,16 @@ The two-letter codes are:
 | `if` | If statement | `if x:` | `if True:`, `if False:` |
 | `ct` | Constant | `True` | `False`, `None` |
 | `su` | Slice | `x[2:]` | `x[:2]`, `x[:]` |
-| `ix` | Index | `x[0]` | Nothing at present, see below |
+| `ix` | Index | `x[0]` | `x[1]`, `x[-1]` |
 
 !!! note "Some limits"
 
-    - The index category `ix` finds no targets on the Python versions that this fork supports. Python
-      3.9 changed how it represents an index, and the code doesn't handle the new form yet.
+    - The index category `ix` only changes whole numbers that are written out, such as `x[0]`,
+      `x[2]` and `x[-1]`. This includes the keys of a dictionary, such as `prices[2]`.
     - In a chain such as `a < b < c`, only the first operator is mutated.
-    - Type hints are mutated too, because they are part of the syntax tree. `int | None` can become
-      `int & None`, which breaks the import, and `-> None` can become `-> True`, which changes
-      nothing. Neither tells you anything about your tests. If your code has many type hints, use
-      `--skip bc ct`, which also leaves out the real bitwise operations and constants.
+    - Type hints are not mutated. A changed hint either breaks the import or changes nothing, and
+      neither tells you anything about your tests. Types outside of hints, such as
+      `Number = int | float`, look like any other code and are mutated.
 
 ## Choose how much to run
 
@@ -169,15 +168,14 @@ to move on to the next location:
 
 All modes also move on after an error, a timeout or an unknown result.
 
-`--rseed` fixes the locations. The order of the mutations at each location can still differ between
-runs, so use `--mode f` if you need the same trials each time.
+`--rseed` fixes the locations and the order of the mutations at each location, so two runs with the same
+seed do the same trials. This also holds with `--parallel`.
 
 A trial stops as a `TIMEOUT` when it takes 5 times as long as your tests normally do. Change this
 with `--timeout_factor`. With `--parallel`, each trial gets 10 more seconds.
 
-`--parallel` gives each trial an empty cache folder, so Python must compile everything that your tests
-import. This takes time in each trial, and pays off most when your tests take several seconds. See
-[Benchmarks](benchmarks.md#whole-trials).
+`--parallel` first runs your tests once more, to fill a cache that all trials start with. This pays off
+after a few trials for each processor. See [Benchmarks](benchmarks.md#whole-trials).
 
 ## Use a faster test command
 
@@ -290,13 +288,15 @@ jobs:
 
 - **The first test run fails.** Your tests must pass before there is anything to measure. Run the same
   command by hand.
-- **You stopped a run halfway.** Without `--parallel`, one mutant may still be in a `__pycache__`
+- **A run was killed.** mutatest2 cleans up when you stop it with Ctrl+C or `kill`. It can't do that
+  after `kill -9` or a power cut. Without `--parallel`, one mutant may then still be in a `__pycache__`
   folder. Your source is unchanged, but Python would run the mutant. Delete the `__pycache__` folders,
-  or run `mutatest` again, which cleans up when it starts.
+  or run `mutatest` again, which cleans up when it starts. With `--parallel`, delete `.mutatest_cache`.
 - **`SOURCE_DATE_EPOCH set`.** Unset this environment variable. With it, Python checks cached files in
   a way that mutatest2 doesn't support.
-- **Every mutant is detected, or almost.** With `--parallel`, first check that your tests pass without
-  a mutant when the cache is somewhere else. If they don't, they fail for every mutant too:
+- **The tests pass, but not under the conditions of `--parallel`.** Each parallel trial keeps its cache
+  files in a folder of its own. A test that expects them next to the source fails there, with or
+  without a mutant. mutatest2 checks this first and stops. To find the test, run:
 
     ```shell
     PYTHONPYCACHEPREFIX=$(mktemp -d) pytest

@@ -3,12 +3,12 @@
 This page shows where the time goes when you run mutatest2, and which options save the most.
 
 **In short:** almost all of the time is spent running your tests. Finding and creating mutants takes
-milliseconds for ordinary files. For a very fast test suite, `--parallel` gains nothing on 4 processors,
-because each trial starts with an empty cache.
+milliseconds for ordinary files. `--parallel` helps even with a very fast test suite, and more with a
+slow one.
 
 ## How these were measured
 
-- mutatest2 4.0.2 on Python 3.11 and a 4-core Intel Xeon cloud machine, on 24 December 2026.
+- mutatest2 4.0.2 (for parallel trials, the version after it) on Python 3.11 and a 4-core Intel Xeon cloud machine, on 24 December 2026.
 - The source files are generated. Each function in them has 9 lines and 11 places to mutate.
 - Each time is the fastest of several rounds, in milliseconds. This machine is shared, and times
   varied by up to a factor of 2 between runs. Use them as a guide to scale.
@@ -24,16 +24,16 @@ Here the tests are a small file with 8 tests, and there are 8 trials at 8 locati
 | The tests alone, once | 244 |
 | The tests alone, once, with an empty cache | 832 |
 | 8 trials, one by one | 2,310 |
-| 8 trials with `--parallel` | 2,329 |
+| 8 trials with `--parallel` | 1,370 |
 | 8 trials of a command that does nothing, one by one | 83 |
 
 - **A trial costs about as much as running your tests.** Without tests to run, mutatest2 needs about
   10 ms for each trial, and most of that is starting a process.
-- **Parallel trials start slowly.** Each has an [empty cache](theory.md#running-trials-side-by-side), so
-  Python compiles pytest and everything else again. That made one run of these tests take
-  3.4 times as long. Here it used up all that 4 processors gained.
-- **The slower your tests, the more `--parallel` helps**, because the extra time per trial stays about the
-  same.
+- **Parallel runs start with one extra run of the tests**, with an [empty
+  cache](theory.md#running-trials-side-by-side). That run took about 850 ms of the time above. The more
+  trials there are, the less it matters.
+- **Before this, each trial had an empty cache.** Python compiled pytest and everything else again for
+  every mutant, and the 8 trials took 1,920 ms on the same machine, as long as one by one.
 
 ## Finding what to mutate
 
