@@ -1343,8 +1343,9 @@ second:</p>
 <li><strong><code>SOURCE_DATE_EPOCH set</code>.</strong> Unset this environment variable. With it, Python checks cached files in
   a way that mutatest2 doesn't support.</li>
 <li>
-<p><strong>Every mutant is detected, or almost.</strong> With <code>--parallel</code>, first check that your tests pass without
-  a mutant when the cache is somewhere else. If they don't, they fail for every mutant too:</p>
+<p><strong>The tests pass, but not under the conditions of <code>--parallel</code>.</strong> Each parallel trial keeps its cache
+  files in a folder of its own. A test that expects them next to the source fails there, with or
+  without a mutant. mutatest2 checks this first and stops. To find the test, run:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="nv">PYTHONPYCACHEPREFIX</span><span class="o">=</span><span class="k">$(</span>mktemp<span class="w"> </span>-d<span class="k">)</span><span class="w"> </span>pytest
 </code></pre></div>
 </li>
