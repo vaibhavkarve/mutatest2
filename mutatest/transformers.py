@@ -173,6 +173,40 @@ class MutateBase(ast.NodeTransformer):
         """Source file name, used for logging purposes."""
         return self._src_file
 
+    def visit_arg(self, node: ast.arg) -> ast.AST:
+        """Skip the parameters of functions. All that they hold is a type hint."""
+        return node
+
+    def visit_AnnAssign(self, node: ast.AnnAssign) -> ast.AST:
+        """Visit both sides of an assignment such as ``x: int = 1``, but not the type hint."""
+        node.target = self.visit(node.target)
+        if node.value is not None:
+            node.value = self.visit(node.value)
+        return node
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> ast.AST:
+        """Visit all of a function except the type hint of what it returns."""
+        return self._visit_function(node)
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> ast.AST:
+        """Visit all of an async function except the type hint of what it returns."""
+        return self._visit_function(node)
+
+    def _visit_function(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> ast.AST:
+        """Hide the return type while the rest of the function is visited."""
+        returns, node.returns = node.returns, None
+        self.generic_visit(node)
+        node.returns = returns
+        return node
+
+    def visit_TypeAlias(self, node: ast.AST) -> ast.AST:
+        """Skip ``type X = int | None``, which is new in Python 3.12."""
+        return node
+
+    def visit_TypeVar(self, node: ast.AST) -> ast.AST:
+        """Skip type parameters such as ``T: int | str``, which are new in Python 3.12."""
+        return node
+
     def visit_AugAssign(self, node: ast.AugAssign) -> ast.AST:
         """AugAssign is ``-=, +=, /=, *=`` for augmented assignment."""
         self.generic_visit(node)

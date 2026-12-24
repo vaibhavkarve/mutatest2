@@ -140,10 +140,9 @@ The two-letter codes are:
     - The index category `ix` only changes whole numbers that are written out, such as `x[0]`,
       `x[2]` and `x[-1]`. This includes the keys of a dictionary, such as `prices[2]`.
     - In a chain such as `a < b < c`, only the first operator is mutated.
-    - Type hints are mutated too, because they are part of the syntax tree. `int | None` can become
-      `int & None`, which breaks the import, and `-> None` can become `-> True`, which changes
-      nothing. Neither tells you anything about your tests. If your code has many type hints, use
-      `--skip bc ct`, which also leaves out the real bitwise operations and constants.
+    - Type hints are not mutated. A changed hint either breaks the import or changes nothing, and
+      neither tells you anything about your tests. Types outside of hints, such as
+      `Number = int | float`, look like any other code and are mutated.
 
 ## Choose how much to run
 
