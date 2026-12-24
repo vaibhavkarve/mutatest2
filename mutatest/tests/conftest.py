@@ -144,6 +144,7 @@ class MockArgs(NamedTuple):
     only: list[str] | None
     exception: int | None
     debug: bool | None
+    quiet: bool | None
     nocov: bool | None
     parallel: bool | None
     timeout_factor: int | None
@@ -167,6 +168,7 @@ def mock_args(tmp_path_factory, binop_file):
         only=[],
         exception=None,
         debug=False,
+        quiet=False,
         nocov=True,
         parallel=False,
         timeout_factor=2,

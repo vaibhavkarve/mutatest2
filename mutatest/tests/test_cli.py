@@ -3,6 +3,7 @@
 import argparse
 import contextlib
 import importlib.metadata
+import logging
 import sys
 from datetime import timedelta
 from pathlib import Path
@@ -636,3 +637,36 @@ def test_failing_tests_stop_the_run_with_a_message(tmp_path, monkeypatch, capfd)
     message = str(stop.value)
     assert "tests fail without any mutation (exit code 7)" in message
     assert message.endswith("-c 'exit(7)'")
+
+
+@pytest.mark.parametrize("exit_code", [0, 7])
+def test_quiet_run_prints_neither_the_command_nor_its_output(
+    exit_code, tmp_path, monkeypatch, capfd
+):
+    """Both can contain secrets, which would end up in the logs of a CI service."""
+    monkeypatch.chdir(tmp_path)
+    Path("source.py").write_text("a = 1 + 2\n")
+    code = f"import sys; print('printed'); print('printed', file=sys.stderr); sys.exit({exit_code})"
+    command = f'"{Path(sys.executable).as_posix()}" -c "{code}" password'
+    options = ["-s", "source.py", "-t", command, "-n", "1", "--nocov"]
+
+    # Without this, pytest's own handler stays in place and nothing sets the level.
+    monkeypatch.setattr(logging.root, "handlers", [])
+    monkeypatch.setattr(logging.root, "level", logging.WARNING)
+    monkeypatch.setattr(sys, "argv", ["mutatest", "--quiet", *options])
+    if exit_code:
+        with pytest.raises(SystemExit) as stop:
+            cli.cli_main()
+        assert "exit code 7" in str(stop.value)
+        assert "without --quiet" in str(stop.value)
+        assert "password" not in str(stop.value)
+    else:
+        cli.cli_main()
+
+    assert capfd.readouterr() == ("", "")
+
+
+def test_quiet_and_debug_exclude_each_other(capsys):
+    with pytest.raises(SystemExit):
+        cli.cli_args(["--quiet", "--debug"], search_config_files=False)
+    assert "not allowed with" in capsys.readouterr().err

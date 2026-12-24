@@ -279,7 +279,15 @@ def cli_parser() -> argparse.ArgumentParser:
         metavar="INT",
         help="Count of survivors to raise Mutation Exception for system exit.",
     )
-    parser.add_argument("--debug", action="store_true", help="Turn on DEBUG level logging output.")
+    verbosity = parser.add_mutually_exclusive_group()
+    verbosity.add_argument(
+        "--debug", action="store_true", help="Turn on DEBUG level logging output."
+    )
+    verbosity.add_argument(
+        "--quiet",
+        action="store_true",
+        help="Print only errors, and neither the test command nor the output of the tests.",
+    )
     parser.add_argument(
         "--nocov", action="store_true", help="Ignore coverage files for optimization."
     )
@@ -775,15 +783,17 @@ def main(args: argparse.Namespace) -> None:
     """
     src_loc = get_src_location(args.src)
 
-    # set the logging level based on the debug flag in args
+    # set the logging level based on the debug and quiet flags in args
     # when in debug mode the test stdout is not captured by subprocess.run
     logging.basicConfig(
         format=DEBUG_FORMAT if args.debug else FORMAT,
-        level=logging.DEBUG if args.debug else logging.INFO,
+        level=logging.DEBUG if args.debug else logging.WARNING if args.quiet else logging.INFO,
         stream=sys.stdout,
     )
 
-    clean_runtime_1 = run.clean_trial(src_loc=src_loc, test_cmds=args.testcmds)
+    clean_runtime_1 = run.clean_trial(
+        src_loc=src_loc, test_cmds=args.testcmds, show_output=not args.quiet
+    )
 
     # Run the mutation trials based on the input argument
     # set categories if present
@@ -814,7 +824,9 @@ def main(args: argparse.Namespace) -> None:
     )
 
     # Run the pipeline with no mutations last to ensure cleared cache
-    clean_runtime_2 = run.clean_trial(src_loc=src_loc, test_cmds=args.testcmds)
+    clean_runtime_2 = run.clean_trial(
+        src_loc=src_loc, test_cmds=args.testcmds, show_output=not args.quiet
+    )
 
     runtimes = TrialTimes(
         clean_trial_1=clean_runtime_1,

@@ -135,12 +135,13 @@ def capture_output(log_level: int) -> bool:
 ####################################################################################################
 
 
-def clean_trial(src_loc: Path, test_cmds: list[str]) -> timedelta:
+def clean_trial(src_loc: Path, test_cmds: list[str], show_output: bool = True) -> timedelta:
     """Remove all existing cache files and run the test suite.
 
     Args:
         src_loc: the directory of the package for cache removal, may be a file
         test_cmds: test running commands for subprocess.run()
+        show_output: whether to show what the tests print, and the command if they fail
 
     Returns:
         The time that the tests took
@@ -152,15 +153,19 @@ def clean_trial(src_loc: Path, test_cmds: list[str]) -> timedelta:
 
     LOGGER.info("Running clean trial")
 
-    # clean trial will show output all the time for diagnostic purposes
     start = datetime.now(tz=UTC)
-    clean_run = subprocess.run(test_cmds, capture_output=False, check=False)
+    clean_run = subprocess.run(test_cmds, capture_output=not show_output, check=False)
     end = datetime.now(tz=UTC)
 
     if clean_run.returncode != 0:
+        details = (
+            f"The command was: {shlex.join(test_cmds)}"
+            if show_output
+            else "Run again without --quiet to see the command and its output."
+        )
         raise BaselineTestException(
             f"The tests fail without any mutation (exit code {clean_run.returncode}), so trials "
-            f"with mutants would be meaningless.\nThe command was: {shlex.join(test_cmds)}"
+            f"with mutants would be meaningless.\n{details}"
         )
 
     return end - start

@@ -267,6 +267,18 @@ jobs:
 
 `--output` writes the report to a file, in the reStructuredText format.
 
+## Keep secrets out of the logs
+
+mutatest2 prints the test command and what your tests print. In continuous integration, everyone who can
+read the logs can read both.
+
+- **Pass secrets as environment variables**, and never as part of `--testcmds`. mutatest2 doesn't print
+  environment variables, but your tests might.
+- **Use `--quiet`** to print only errors. This hides the command, the output of the tests and the results.
+  To see the results, write them to a file with `--output`. That file contains the test command.
+
+Don't use `--debug` where others can read the logs. It also prints what the tests print for every mutant.
+
 ## If something goes wrong
 
 - **The first test run fails.** Your tests must pass before there is anything to measure. Run the same
