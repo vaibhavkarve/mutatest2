@@ -1216,10 +1216,9 @@ order. It skips files whose names start with <code>test_</code> or end with <cod
 <li>The index category <code>ix</code> only changes whole numbers that are written out, such as <code>x[0]</code>,
   <code>x[2]</code> and <code>x[-1]</code>. This includes the keys of a dictionary, such as <code>prices[2]</code>.</li>
 <li>In a chain such as <code>a &lt; b &lt; c</code>, only the first operator is mutated.</li>
-<li>Type hints are mutated too, because they are part of the syntax tree. <code>int | None</code> can become
-  <code>int &amp; None</code>, which breaks the import, and <code>-&gt; None</code> can become <code>-&gt; True</code>, which changes
-  nothing. Neither tells you anything about your tests. If your code has many type hints, use
-  <code>--skip bc ct</code>, which also leaves out the real bitwise operations and constants.</li>
+<li>Type hints are not mutated. A changed hint either breaks the import or changes nothing, and
+  neither tells you anything about your tests. Types outside of hints, such as
+  <code>Number = int | float</code>, look like any other code and are mutated.</li>
 </ul>
 </div>
 <h2 id="choose-how-much-to-run">Choose how much to run<a class="headerlink" href="#choose-how-much-to-run" title="Permanent link">&para;</a></h2>
