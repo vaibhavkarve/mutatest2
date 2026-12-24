@@ -21,8 +21,9 @@ RETURN_CODE_MAPPINGS = [
     (0, "SURVIVED"),
     (1, "DETECTED"),
     (2, "ERROR"),
-    (3, "TIMEOUT"),
+    (3, "UNKNOWN"),
     (4, "UNKNOWN"),
+    (run.TIMEOUT_RETURN_CODE, "TIMEOUT"),
 ]
 
 
@@ -82,7 +83,7 @@ def test_parallel_trial_uses_its_own_cache(
     def mock_subprocess_run(cmds, *, env, timeout, **kwargs):
         cache_folder = Path(env["PYTHONPYCACHEPREFIX"])
         calls.append((cmds, timeout, cache_folder, list(cache_folder.rglob("*.pyc"))))
-        if returncode == 3:
+        if returncode == run.TIMEOUT_RETURN_CODE:
             raise subprocess.TimeoutExpired(cmds, timeout)
         return CompletedProcess(args=cmds, returncode=returncode)
 
@@ -223,7 +224,7 @@ def test_clean_trial_exception(binop_file, monkeypatch, returncode):
 
     monkeypatch.setattr(subprocess, "run", mock_subprocess_run)
 
-    with pytest.raises(BaselineTestException):
+    with pytest.raises(BaselineTestException, match=rf"exit code {returncode}\b"):
         run.clean_trial(binop_file.parent, ["pytest"])
 
 
@@ -321,7 +322,7 @@ def test_get_genome_group_folder_and_file(tmp_path):
         (0, Config(break_on_survival=True)),
         (1, Config(break_on_detected=True)),
         (2, Config(break_on_error=True)),
-        (3, Config(break_on_timeout=True)),
+        (run.TIMEOUT_RETURN_CODE, Config(break_on_timeout=True)),
         (4, Config(break_on_unknown=True)),
     ],
     ids=["survival", "detected", "err", "timeout", "unknown"],  # err, not error, for pytest output
@@ -338,13 +339,14 @@ def test_break_on_check(return_code, config, mock_Mutant, mock_LocIdx):
     assert not result
 
 
-@pytest.mark.parametrize("return_code", range(5))
+@pytest.mark.parametrize("return_code", [0, 1, 2, run.TIMEOUT_RETURN_CODE, 4])
 def test_break_only_on_the_status_of_the_trial(return_code, mock_Mutant, mock_LocIdx):
     """The settings for the other statuses make no difference."""
     settings = ["survival", "detected", "error", "timeout", "unknown"]
+    codes = [0, 1, 2, run.TIMEOUT_RETURN_CODE, 4]
     config = Config()
     for i, name in enumerate(settings):
-        setattr(config, f"break_on_{name}", i != return_code)
+        setattr(config, f"break_on_{name}", codes[i] != return_code)
 
     trial = MutantTrialResult(mock_Mutant, return_code)
     assert not run.trial_output_check_break(trial, config, Path("a.py"), mock_LocIdx)
@@ -501,7 +503,7 @@ def test_run_mutation_trials_timeout(bot, exp_timeout_trials, sleep_timeout, cha
 
     # in all trials the status should be survivors or timeouts
     for mutant_trial in results_summary.results:
-        assert mutant_trial.return_code in {0, 3}
+        assert mutant_trial.return_code in {0, run.TIMEOUT_RETURN_CODE}
         if mutant_trial.return_code == 0:
             assert mutant_trial.status == "SURVIVED"
         else:
@@ -515,3 +517,24 @@ def test_run_mutation_trials_timeout(bot, exp_timeout_trials, sleep_timeout, cha
     # Assumed to be an IO thing or shared fixture problem in multiple environments
     # Generally, these are expected to be equal
     assert len(timeout_results) >= exp_timeout_trials
+
+
+@pytest.mark.parametrize(
+    "trial_runner", [run.create_mutation_run_trial, run.create_mutation_run_parallelcache_trial]
+)
+@pytest.mark.parametrize(
+    "code, status", [("import sys; sys.exit(3)", "UNKNOWN"), ("while True: pass", "TIMEOUT")]
+)
+def test_exit_code_3_is_not_a_timeout(
+    trial_runner, code, status, binop_file, binop_Add_LocIdx, change_to_tmp, monkeypatch
+):
+    """pytest exits with 3 after an internal error, which says nothing about the time it took."""
+    monkeypatch.setattr(run, "MULTI_PROC_TIMEOUT_BUFFER", 0)
+    trial = trial_runner(
+        genome=Genome(source_file=binop_file),
+        target_idx=binop_Add_LocIdx,
+        mutation_op=ast.Mult,
+        test_cmds=[sys.executable, "-c", code],
+        max_runtime=5 if status == "UNKNOWN" else 0.2,
+    )
+    assert trial.status == status

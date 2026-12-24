@@ -96,8 +96,8 @@ Each trial gets a status from the exit code of the test command. The codes are t
 | `SURVIVED` | 0 | The tests passed, so they didn't notice the change. **Look at these.** |
 | `DETECTED` | 1 | A test failed, as it should. |
 | `ERROR` | 2 | The test run was interrupted, often because the mutant breaks an import. |
-| `TIMEOUT` | 3 | The tests took too long, for example because the mutant loops forever. |
-| `UNKNOWN` | any other | For example, 4 when the mutant breaks an import in `conftest.py`. |
+| `TIMEOUT` | none | The tests took too long, for example because the mutant loops forever. |
+| `UNKNOWN` | any other | For example, 4 when the mutant breaks an import in `conftest.py`, or 3 when pytest itself crashes. |
 
 Only survivors need your attention. For each one, ask what input would give a different result with
 the change:
@@ -133,17 +133,16 @@ The two-letter codes are:
 | `if` | If statement | `if x:` | `if True:`, `if False:` |
 | `ct` | Constant | `True` | `False`, `None` |
 | `su` | Slice | `x[2:]` | `x[:2]`, `x[:]` |
-| `ix` | Index | `x[0]` | Nothing at present, see below |
+| `ix` | Index | `x[0]` | `x[1]`, `x[-1]` |
 
 !!! note "Some limits"
 
-    - The index category `ix` finds no targets on the Python versions that this fork supports. Python
-      3.9 changed how it represents an index, and the code doesn't handle the new form yet.
+    - The index category `ix` only changes whole numbers that are written out, such as `x[0]`,
+      `x[2]` and `x[-1]`. This includes the keys of a dictionary, such as `prices[2]`.
     - In a chain such as `a < b < c`, only the first operator is mutated.
-    - Type hints are mutated too, because they are part of the syntax tree. `int | None` can become
-      `int & None`, which breaks the import, and `-> None` can become `-> True`, which changes
-      nothing. Neither tells you anything about your tests. If your code has many type hints, use
-      `--skip bc ct`, which also leaves out the real bitwise operations and constants.
+    - Type hints are not mutated. A changed hint either breaks the import or changes nothing, and
+      neither tells you anything about your tests. Types outside of hints, such as
+      `Number = int | float`, look like any other code and are mutated.
 
 ## Choose how much to run
 
