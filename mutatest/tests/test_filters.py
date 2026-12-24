@@ -131,3 +131,22 @@ def test_invalid_code():
     ccf = CategoryCodeFilter()
     with pytest.raises(ValueError):
         ccf.add_code("asdf")
+
+
+@pytest.mark.parametrize("invert", [False, True])
+def test_valid_mutations_are_built_once(invert, mock_LocIdx, monkeypatch):
+    """Building the set is slow, so it must not be done again for every location."""
+    calls = []
+    original = CategoryCodeFilter.valid_mutations.fget
+
+    def counted(self):
+        calls.append(self)
+        return original(self)
+
+    monkeypatch.setattr(CategoryCodeFilter, "valid_mutations", property(counted))
+    locations = {mock_LocIdx._replace(lineno=line) for line in range(5)}
+
+    kept = CategoryCodeFilter(codes=["bn"]).filter(locations, invert=invert)
+
+    assert kept == (set() if invert else locations)
+    assert len(calls) == 1
