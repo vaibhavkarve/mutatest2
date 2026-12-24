@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 4.1.2 (2026-12-24)
+
+- Write cache files without private importlib functions.
+
 ### 4.1.1 (2026-12-24)
 
 - Make runs with the same seed try the same mutations.
