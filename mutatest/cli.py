@@ -804,7 +804,11 @@ def cli_main() -> None:
     # Run a quick check at the beginning in case of later OS errors.
     cache.check_cache_invalidation_mode()
     args = cli_args(sys.argv[1:])
-    main(args)
+    try:
+        main(args)
+    except run.BaselineTestException as error:
+        # The output of the tests is already on the screen, so a traceback would only hide it.
+        sys.exit(f"\n{error}")
 
 
 def main(args: argparse.Namespace) -> None:

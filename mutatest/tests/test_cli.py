@@ -657,3 +657,18 @@ def test_variables_to_keep_can_be_set_in_a_file(tmp_path, monkeypatch):
     args = cli.cli_args([])
     assert args.cleanenv
     assert args.keepenv == ["ONE", "TWO"]
+
+
+def test_failing_tests_stop_the_run_with_a_message(tmp_path, monkeypatch, capfd):
+    """The user sees why the run stopped, without a traceback."""
+    monkeypatch.chdir(tmp_path)
+    Path("source.py").touch()
+    command = f'"{Path(sys.executable).as_posix()}" -c "exit(7)"'
+    monkeypatch.setattr(sys, "argv", ["mutatest", "-s", "source.py", "-t", command])
+
+    with pytest.raises(SystemExit) as stop:
+        cli.cli_main()
+
+    message = str(stop.value)
+    assert "tests fail without any mutation (exit code 7)" in message
+    assert message.endswith("-c 'exit(7)'")
