@@ -14,7 +14,7 @@ import random
 import shutil
 import subprocess
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from operator import attrgetter
@@ -478,6 +478,28 @@ def create_mutation_run_parallelcache_trial(
 ####################################################################################################
 
 
+def order_of_mutations(
+    mutations: Collection[Any], ggrp_target: GenomeGroupTarget, random_seed: int | None
+) -> list[Any]:
+    """Put the mutations of a location in a random order that depends only on the seed.
+
+    The order must not depend on the other locations, because parallel workers share them out
+    differently in each run.
+
+    Args:
+        mutations: the mutations to try at the location
+        ggrp_target: the location
+        random_seed: the seed of the run, or None for an order that differs between runs
+
+    Returns:
+        The mutations in the order to try them
+    """
+    # The order of a set of types depends on their addresses in memory.
+    in_fixed_order = sorted(mutations, key=str)
+    seed = None if random_seed is None else f"{random_seed} {ggrp_target}"
+    return random.Random(seed).sample(in_fixed_order, k=len(in_fixed_order))
+
+
 def mutation_sample_dispatch(
     ggrp_target: GenomeGroupTarget,
     ggrp: GenomeGroup,
@@ -514,10 +536,7 @@ def mutation_sample_dispatch(
     LOGGER.debug("MUTATION OPS: %s", mutant_operations)
     LOGGER.debug("MUTATION: %s", ggrp_target.loc_idx)
 
-    while mutant_operations:
-        current_mutation = random.sample(list(mutant_operations), k=1)[0]
-        mutant_operations.remove(current_mutation)
-
+    for current_mutation in order_of_mutations(mutant_operations, ggrp_target, config.random_seed):
         trial_results = trial_runner(
             ggrp[ggrp_target.source_path],
             ggrp_target.loc_idx,

@@ -151,6 +151,40 @@ def test_parallel_cache_folder_with_other_files_is_kept(binop_file, monkeypatch,
     assert other.exists()
 
 
+def order_of_trials(source, seed, parallel=False):
+    """The mutations that a run tries at each location, in order."""
+    config = Config(n_locations=9, random_seed=seed, multi_processing=parallel)
+    summary = run.run_mutation_trials(source, [sys.executable, "-c", ""], config)
+    return [(trial.mutant.src_idx.lineno, str(trial.mutant.mutation)) for trial in summary.results]
+
+
+def test_same_seed_gives_the_same_order_of_mutations(change_to_tmp):
+    """Also in parallel, where each worker has a random state of its own."""
+    source = Path("source.py")
+    source.write_text("a = 1 + 2\nb = 1 + 2\nc = a < b\n")
+
+    first = order_of_trials(source, seed=1)
+    assert order_of_trials(source, seed=1) == first
+    assert sorted(order_of_trials(source, seed=1, parallel=True)) == sorted(first)
+    assert order_of_trials(source, seed=1, parallel=True) == first
+    assert order_of_trials(source, seed=2) != first
+
+
+def test_order_of_mutations_does_not_depend_on_the_order_of_the_set(mock_LocIdx):
+    """The order of a set of types differs between processes. A dict keeps the order it is given."""
+    target = GenomeGroupTarget(Path("source.py"), mock_LocIdx)
+    one = dict.fromkeys([ast.Sub, ast.Mult, ast.Div])
+    other = dict.fromkeys([ast.Div, ast.Sub, ast.Mult])
+
+    assert run.order_of_mutations(one, target, 3) == run.order_of_mutations(other, target, 3)
+
+
+def test_order_of_mutations_varies_without_a_seed(mock_LocIdx):
+    target = GenomeGroupTarget(Path("source.py"), mock_LocIdx)
+    orders = {tuple(run.order_of_mutations(set(range(9)), target, None)) for _ in range(20)}
+    assert len(orders) > 1
+
+
 @pytest.mark.parametrize("returncode, expected_status", RETURN_CODE_MAPPINGS)
 def test_create_mutation_and_run_trial(
     returncode, expected_status, monkeypatch, binop_file, binop_Add_LocIdx

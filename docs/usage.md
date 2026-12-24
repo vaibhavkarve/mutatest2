@@ -169,8 +169,8 @@ to move on to the next location:
 
 All modes also move on after an error, a timeout or an unknown result.
 
-`--rseed` fixes the locations. The order of the mutations at each location can still differ between
-runs, so use `--mode f` if you need the same trials each time.
+`--rseed` fixes the locations and the order of the mutations at each location, so two runs with the same
+seed do the same trials. This also holds with `--parallel`.
 
 A trial stops as a `TIMEOUT` when it takes 5 times as long as your tests normally do. Change this
 with `--timeout_factor`. With `--parallel`, each trial gets 10 more seconds.
