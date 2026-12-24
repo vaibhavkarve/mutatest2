@@ -11,6 +11,7 @@ import itertools
 import logging
 import re
 import shlex
+import signal
 import sys
 from collections.abc import Sequence
 from datetime import timedelta
@@ -757,11 +758,15 @@ def cli_main() -> None:
     # Run a quick check at the beginning in case of later OS errors.
     cache.check_cache_invalidation_mode()
     args = cli_args(sys.argv[1:])
+    previous_handlers = run.exit_on_signals()
     try:
         main(args)
     except run.BaselineTestException as error:
         # The output of the tests is already on the screen, so a traceback would only hide it.
         sys.exit(f"\n{error}")
+    finally:
+        for number, handler in previous_handlers.items():
+            signal.signal(number, handler)
 
 
 def main(args: argparse.Namespace) -> None:

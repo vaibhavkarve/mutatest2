@@ -5,6 +5,14 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 4.1.4 (2026-12-24)
+
+- Remove mutants from the cache when a run is stopped.
+
+### 4.1.3 (2026-12-24)
+
+- Stop everything that a timed-out trial started.
+
 ### 4.1.2 (2026-12-24)
 
 - Write cache files without private importlib functions.

@@ -270,9 +270,10 @@ jobs:
 
 - **The first test run fails.** Your tests must pass before there is anything to measure. Run the same
   command by hand.
-- **You stopped a run halfway.** Without `--parallel`, one mutant may still be in a `__pycache__`
+- **A run was killed.** mutatest2 cleans up when you stop it with Ctrl+C or `kill`. It can't do that
+  after `kill -9` or a power cut. Without `--parallel`, one mutant may then still be in a `__pycache__`
   folder. Your source is unchanged, but Python would run the mutant. Delete the `__pycache__` folders,
-  or run `mutatest` again, which cleans up when it starts.
+  or run `mutatest` again, which cleans up when it starts. With `--parallel`, delete `.mutatest_cache`.
 - **`SOURCE_DATE_EPOCH set`.** Unset this environment variable. With it, Python checks cached files in
   a way that mutatest2 doesn't support.
 - **The tests pass, but not under the conditions of `--parallel`.** Each parallel trial keeps its cache
