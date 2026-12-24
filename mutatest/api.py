@@ -278,16 +278,30 @@ class Genome:
         Raises:
             TypeError: if the ``source_file`` or ``coverage_file`` is not set for the Genome.
         """
-        if not self.source_file:
-            raise TypeError("Source_file property is set to NoneType.")
-
         if not self.coverage_file:
             raise TypeError("Coverage_file property is set to NoneType.")
 
+        return self._covered_targets_from(CoverageFilter(coverage_file=self.coverage_file))
+
+    def _covered_targets_from(self, coverage_filter: CoverageFilter) -> set[LocIndex]:
+        """Find the covered targets with a filter that other Genomes may use as well.
+
+        A filter reads its coverage file only once, so sharing it saves reading the file again.
+
+        Args:
+            coverage_filter: a filter for the ``coverage_file`` of this Genome
+
+        Returns:
+            The targets that are covered.
+
+        Raises:
+            TypeError: if the ``source_file`` is not set for the Genome.
+        """
+        if not self.source_file:
+            raise TypeError("Source_file property is set to NoneType.")
+
         if self._covered_targets is None:
-            self._covered_targets = CoverageFilter(coverage_file=self.coverage_file).filter(
-                self.targets, self.source_file
-            )
+            self._covered_targets = coverage_filter.filter(self.targets, self.source_file)
 
         return CategoryCodeFilter(codes=self.filter_codes).filter(self._covered_targets)
 
@@ -561,8 +575,22 @@ class GenomeGroup(MutableMapping[Path, Genome]):
         Returns:
             Set of tuples of ``source_file`` and location index for all covered targets in the
             group. These are ``GenomeGroupTargets`` to make attribute access easier.
+
+        Raises:
+            TypeError: if the ``coverage_file`` is not set for one of the Genomes.
         """
-        covered_targets = set()
-        for k, v in self.items():
-            covered_targets.update(set(itertools.product([k], v.covered_targets)))
-        return {GenomeGroupTarget(*c) for c in covered_targets}
+        # The Genomes usually have the same coverage file. Each filter reads its file only once.
+        filters: dict[Path, CoverageFilter] = {}
+        covered_targets: set[GenomeGroupTarget] = set()
+
+        for path, genome in self.items():
+            if not genome.coverage_file:
+                raise TypeError("Coverage_file property is set to NoneType.")
+
+            if genome.coverage_file not in filters:
+                filters[genome.coverage_file] = CoverageFilter(genome.coverage_file)
+
+            covered = genome._covered_targets_from(filters[genome.coverage_file])
+            covered_targets.update(GenomeGroupTarget(path, loc_idx) for loc_idx in covered)
+
+        return covered_targets
