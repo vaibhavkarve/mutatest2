@@ -191,6 +191,25 @@ mutatest --src shop/prices.py --testcmds "pytest -x -q tests/test_prices.py"
 `-x` is almost always worth it. pytest then stops at the first test that fails, which is all that
 mutatest2 needs to know.
 
+### Run only the tests that matter
+
+Most tests never reach the mutated line, so they can't detect the mutant. With `--select`, mutatest2 leaves
+them out and stops at the first failure. It needs to know which test runs which line. Let pytest-cov
+record that first:
+
+```shell
+pytest --cov=shop --cov-context=test
+mutatest --src shop --select --testcmds "pytest -q --no-cov"
+```
+
+This works with pytest and [pytest-cov](https://pytest-cov.readthedocs.io/), and saves the most when you
+have many tests. All tests still run for code outside of functions and code that a fixture runs,
+because many tests can depend on it.
+
+Record again when your code or your tests have changed. Some tests can be missed: those that run your
+code in another process, or that use a value which an earlier test left in a cache. If a survivor
+surprises you, run it again without `--select`.
+
 ## Skip code that isn't tested
 
 If there is a `.coverage` file after the first test run, mutatest2 only mutates lines that it marks as

@@ -5,6 +5,7 @@ for other customized running requirements. The ``Config`` data-class defines the
 parameters for the full trial suite. Sampling functions are defined here as well.
 """
 
+import functools
 import importlib
 import itertools
 import logging
@@ -21,7 +22,7 @@ from operator import attrgetter
 from pathlib import Path
 from typing import Any, Final, NamedTuple
 
-from mutatest import cache
+from mutatest import cache, selection
 from mutatest.api import Genome, GenomeGroup, GenomeGroupTarget
 from mutatest.transformers import LocIndex, get_mutations_for_target
 
@@ -50,6 +51,7 @@ class Config:
     ignore_coverage: bool = False
     max_runtime: float = 10
     multi_processing: bool = False
+    select_tests: bool = False
 
 
 class MutantReport(NamedTuple):
@@ -386,6 +388,7 @@ def create_mutation_run_trial(
     try:
         mutant_trial = subprocess.run(
             test_cmds,
+            env=selection.trial_environment(),
             capture_output=capture_output(LOGGER.getEffectiveLevel()),
             timeout=max_runtime,
             check=False,
@@ -447,7 +450,7 @@ def create_mutation_run_parallelcache_trial(
         mutant.mode,
     )
 
-    copy_env = os.environ.copy()
+    copy_env = selection.trial_environment()
     copy_env["PYTHONPYCACHEPREFIX"] = str(parallel_cache)
     try:
         mutant_trial = subprocess.run(
@@ -565,6 +568,24 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
     LOGGER.info("Total sample space size: %s", len(sample_space))
     mutation_sample = get_mutation_sample_locations(sample_space, config.n_locations)
 
+    trial_runner: TRIAL_RUNNER_TYPE = (
+        create_mutation_run_parallelcache_trial
+        if config.multi_processing
+        else create_mutation_run_trial
+    )
+    if config.select_tests:
+        # Read the coverage file now, because a trial may write to it.
+        tests = selection.find_tests(mutation_sample, ggrp)
+        LOGGER.info(
+            "%s",
+            colorize_output(
+                f"Tests are selected for {len(tests)} of {len(mutation_sample)} locations. "
+                "All tests run for the others.",
+                "green" if tests else "yellow",
+            ),
+        )
+        trial_runner = functools.partial(selection.run_selected_tests, trial_runner, tests)
+
     # Run trials through mutations
     LOGGER.info("Starting individual mutation trials!")
     results: list[MutantTrialResult] = []
@@ -580,7 +601,7 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
                     [ggrp],
                     [test_cmds],
                     [config],
-                    [create_mutation_run_parallelcache_trial],
+                    [trial_runner],
                 ),
             )
             # mp_results.get() will be list of single item lists e.g., [[1], [2], [3]]
@@ -597,7 +618,7 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
                     ggrp=ggrp,
                     test_cmds=test_cmds,
                     config=config,
-                    trial_runner=create_mutation_run_trial,
+                    trial_runner=trial_runner,
                 )
             )
 
