@@ -54,6 +54,23 @@ A folder of 50 files with 99 lines each takes 113 ms.
 This grows with the length of the file, because mutatest2 copies and compiles the whole file for each
 mutant. It only matters for files of several thousand lines with very fast tests.
 
+## Speedups
+
+Each row is a change that made mutatest2 faster. The two times in a row come from the same machine, one
+right after the other. Other rows may come from other machines, so only compare within a row.
+
+| Change | What was timed | Before, ms | After, ms | Times as fast |
+| --- | --- | ---: | ---: | ---: |
+| [#24](https://github.com/vaibhavkarve/mutatest2/pull/24) | Filter known locations by category, 4,995 lines | 44.8 | 0.336 | 133 |
+| [#25](https://github.com/vaibhavkarve/mutatest2/pull/25) | Mutate one location and compile the file, 4,995 lines | 223 | 90.9 | 2.5 |
+| [#26](https://github.com/vaibhavkarve/mutatest2/pull/26) | Find the covered locations in 50 files with 99 lines each | 124 | 98.0 | 1.3 |
+| [#37](https://github.com/vaibhavkarve/mutatest2/pull/37) | 8 trials with `--parallel` | 2,660 | 1,280 | 2.1 |
+| [#38](https://github.com/vaibhavkarve/mutatest2/pull/38) | 8 trials of a command that does nothing, with `--parallel` | 49.8 | 34.8 | 1.4 |
+| [#39](https://github.com/vaibhavkarve/mutatest2/pull/39) | 17 trials with our own tests, with the new option `--select` | 33,800 | 15,700 | 2.2 |
+
+The first three save milliseconds in a run that takes seconds or minutes. The time that you wait for
+depends mostly on [whole trials](#whole-trials).
+
 ## For developers
 
 To see whether a change makes mutatest2 faster or slower, run:
@@ -66,3 +83,5 @@ just bench-compare HEAD~3    # against another commit
 It runs the same benchmarks on both versions and prints a table. The *Benchmarks* workflow does this
 for every pull request that changes the code. It only reports, because the machines are too noisy to
 fail a pull request on.
+
+If your change makes something faster, add a row to [Speedups](#speedups).
