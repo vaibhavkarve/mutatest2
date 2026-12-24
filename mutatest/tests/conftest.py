@@ -147,6 +147,7 @@ class MockArgs(NamedTuple):
     nocov: bool | None
     parallel: bool | None
     timeout_factor: int | None
+    set_in_file: dict[str, Path]
 
 
 @pytest.fixture(scope="session")
@@ -170,6 +171,7 @@ def mock_args(tmp_path_factory, binop_file):
         nocov=True,
         parallel=False,
         timeout_factor=2,
+        set_in_file={},
     )
 
 

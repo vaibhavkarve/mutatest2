@@ -234,8 +234,13 @@ testcmds = pytest -x -q -m 'not slow'
 parallel = yes
 ```
 
-`testcmds` is a command that mutatest2 runs. Read these files before you run `mutatest` in a project
-that you don't trust, as you would with its tests.
+`testcmds` is a command that mutatest2 runs, and `output` is a file that it overwrites. Read these files
+before you run `mutatest` in a project that you don't trust, as you would with its tests. mutatest2
+shows both settings at the start, and the file that they come from:
+
+```text
+Test command: pytest -x -q -m 'not slow' (set in /home/me/project/mutatest.ini)
+```
 
 ## Use it in continuous integration
 

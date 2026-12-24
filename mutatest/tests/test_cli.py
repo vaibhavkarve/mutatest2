@@ -620,3 +620,34 @@ def test_config_files_can_be_ignored(tmp_path, monkeypatch):
 
     assert cli.cli_args([]).parallel
     assert not cli.cli_args([], search_config_files=False).parallel
+
+
+@pytest.mark.parametrize("options", [[], ["--testcmds", "pytest"]])
+def test_settings_that_come_from_a_file_are_shown(options, tmp_path, monkeypatch, caplog):
+    """Somebody else may have written the file, so show which command it is about to run."""
+    monkeypatch.chdir(tmp_path)
+    Path("mutatest.ini").write_text("[mutatest]\ntestcmds = rm -r 'my files'\noutput = notes.txt\n")
+    caplog.set_level("INFO", logger="mutatest.cli")
+
+    cli.log_commands_and_output(cli.cli_args(options))
+
+    source = f" (set in {tmp_path.resolve() / 'mutatest.ini'})"
+    assert caplog.messages == [
+        "Test command: pytest" if options else f"Test command: rm -r 'my files'{source}",
+        f"Report file: {Path('notes.txt').resolve()}{source}",
+    ]
+
+
+def test_settings_are_shown_before_the_first_test_run(mock_args, monkeypatch, caplog):
+    def stop(**kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(mutatest.cli.run, "clean_trial", stop)
+    caplog.set_level("INFO", logger="mutatest.cli")
+    with pytest.raises(KeyboardInterrupt):
+        cli.main(mock_args)
+    assert "Test command: pytest" in caplog.messages
+
+
+def test_nothing_comes_from_a_file_without_a_file():
+    assert cli.cli_args(["-n", "3"], search_config_files=False).set_in_file == {}
