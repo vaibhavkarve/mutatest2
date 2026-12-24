@@ -133,12 +133,12 @@ The two-letter codes are:
 | `if` | If statement | `if x:` | `if True:`, `if False:` |
 | `ct` | Constant | `True` | `False`, `None` |
 | `su` | Slice | `x[2:]` | `x[:2]`, `x[:]` |
-| `ix` | Index | `x[0]` | Nothing at present, see below |
+| `ix` | Index | `x[0]` | `x[1]`, `x[-1]` |
 
 !!! note "Some limits"
 
-    - The index category `ix` finds no targets on the Python versions that this fork supports. Python
-      3.9 changed how it represents an index, and the code doesn't handle the new form yet.
+    - The index category `ix` only changes whole numbers that are written out, such as `x[0]`,
+      `x[2]` and `x[-1]`. This includes the keys of a dictionary, such as `prices[2]`.
     - In a chain such as `a < b < c`, only the first operator is mutated.
     - Type hints are mutated too, because they are part of the syntax tree. `int | None` can become
       `int & None`, which breaks the import, and `-> None` can become `-> True`, which changes
