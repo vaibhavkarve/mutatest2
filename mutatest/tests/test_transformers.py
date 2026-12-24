@@ -287,14 +287,55 @@ def test_MutateAST_visit_subscript(slice_file, slice_expected_locs):
         ("x[1:2]", set()),
         ("x[:]", set()),
         ("x[::2]", set()),
-        ("x[2]", set()),
+        ("x[2]", {"Index_NumPos"}),
     ],
 )
 def test_only_slices_with_one_bound_are_targets(source, expected):
-    """There is nothing to swap if both bounds are set, or neither is."""
+    """There is nothing to swap if both bounds are set, or neither is. An index is not a slice."""
     mast = MutateAST(readonly=True)
     mast.visit(ast.parse(source))
     assert {loc.op_type for loc in mast.locs} == expected
+
+
+@pytest.mark.parametrize(
+    "index, op_type, mutants",
+    [
+        ("0", "Index_NumZero", {"1", "-1"}),
+        ("1", "Index_NumPos", {"0", "-1"}),
+        ("7", "Index_NumPos", {"0", "-1"}),
+        ("-1", "Index_NumNeg", {"0", "1"}),
+        ("-7", "Index_NumNeg", {"0", "1"}),
+    ],
+)
+def test_index_is_mutated(index, op_type, mutants):
+    """Only the index changes, wherever the subscript is."""
+    source = "a[i][{}] = b"
+    mast = MutateAST(readonly=True)
+    mast.visit(ast.parse(source.format(index)))
+    [target] = mast.locs
+    assert target == LocIndex("Index", 1, 5, op_type, 1, 5 + len(index))
+
+    results = {
+        ast.unparse(
+            MutateAST(target_idx=target, mutation=mutation).visit(ast.parse(source.format(index)))
+        )
+        for mutation in get_mutations_for_target(target)
+    }
+    assert results == {source.format(mutant) for mutant in mutants}
+
+
+@pytest.mark.parametrize("index", ["i", "'a'", "1.5", "-i", "-1.5", "-0", "+1", "~1", "1, 2"])
+def test_other_subscripts_are_not_index_targets(index):
+    mast = MutateAST(readonly=True)
+    mast.visit(ast.parse(f"a[{index}]"))
+    assert mast.locs == set()
+
+
+def test_true_as_an_index_is_a_constant():
+    """``True`` is a whole number in Python, but it has a category of its own."""
+    mast = MutateAST(readonly=True)
+    mast.visit(ast.parse("a[True]"))
+    assert {loc.ast_class for loc in mast.locs} == {"Constant"}
 
 
 def test_log_messages_are_only_built_when_printed(caplog):

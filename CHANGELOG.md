@@ -11,6 +11,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
   are still mutated. There are fewer locations than before, so the same `--rseed` picks other ones and
   scores can change.
 
+### 4.0.7 (2026-12-24)
+
+- Make the index category find targets again.
+
 ### 4.0.6 (2026-12-24)
 
 - Build log messages only when they are printed.
