@@ -1,0 +1,25 @@
+# Dependabot opens one pull request a month for the actions in the workflows, which are pinned to
+# commits, and one for the packages in uv.lock. Known vulnerabilities don't wait for these: the
+# Audit workflow looks for them every week.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # Leave time for others to notice a release that was tampered with.
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      python-packages:
+        patterns: ["*"]

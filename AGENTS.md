@@ -65,6 +65,11 @@ a test or be able to say why the change makes no difference.
 - Don't unset `PYTHONPYCACHEPREFIX` in a test that starts `mutatest` as a command. The command would
   then run the original code, not the mutant.
 
+## Workflows
+
+- Pin every action to a full commit hash, with its tag in a comment. A tag can be moved to other code,
+  and `release.yml` can publish to PyPI. Dependabot updates both. The *Audit* workflow checks this.
+
 ## Docs
 
 - `README.md` is the single source for the docs home page. `docs/index.md` includes all of it except

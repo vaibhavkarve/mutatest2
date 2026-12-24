@@ -1,0 +1,44 @@
+name: Audit
+
+# Look for known vulnerabilities in the locked dependencies, and for unsafe settings in the
+# workflows. This is separate from CI, because a vulnerability that is found today must not fail a
+# pull request that has nothing to do with it.
+on:
+  schedule:
+    - cron: "43 5 * * 1"  # Mondays.
+  pull_request:
+    paths:
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependencies:
+    name: Known vulnerabilities in dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - name: uv audit
+        run: uv audit --locked
+
+  workflows:
+    name: Workflow settings
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - name: zizmor
+        run: uvx zizmor --offline --min-severity medium .github
