@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 4.0.8 (2026-12-24)
+
+- Don't report an internal pytest error as a timeout.
+
 ### 4.0.7 (2026-12-24)
 
 - Make the index category find targets again.
