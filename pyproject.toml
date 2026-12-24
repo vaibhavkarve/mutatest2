@@ -108,7 +108,7 @@ select = ["E", "F", "W", "I", "B", "UP", "D", "ANN"]
 ignore = ["ANN401"]
 
 [tool.ruff.lint.per-file-ignores]
-"mutatest/tests/**" = ["D", "ANN"]
+"mutatest/tests/**" = ["D"]
 "benchmarks/test_*.py" = ["D"]
 # The visitors are named after the nodes they print.
 "mutatest/_devtools.py" = ["D102"]
@@ -120,7 +120,7 @@ convention = "google"
 python-version = "3.11"
 
 [tool.ty.src]
-include = ["mutatest", "benchmarks"]
+include = ["mutatest", "benchmarks", "scripts"]
 
 [tool.ty.rules]
 all = "error"
@@ -138,3 +138,11 @@ include = ["mutatest/tests/**"]
 [tool.ty.overrides.rules]
 dynamic-function-decorator-return = "ignore"
 unsound-return = "ignore"
+
+[[tool.ty.overrides]]
+include = ["mutatest/tests/**", "benchmarks/**"]
+
+[tool.ty.overrides.rules]
+# Every variable is annotated, also with the result of a library that has no types of its own, such
+# as pytest-benchmark. There the annotation is all that is known.
+unsound-assignment = "ignore"

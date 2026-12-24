@@ -4,20 +4,31 @@ import ast
 import importlib.util
 import subprocess
 import sys
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from datetime import timedelta
+from io import StringIO
 from pathlib import Path
 from subprocess import CompletedProcess
+from typing import Final, TextIO
 
 import hypothesis.strategies as st
 import pytest
 from hypothesis import assume, given
 
 from mutatest import run
-from mutatest.api import Genome, GenomeGroup, GenomeGroupTarget
-from mutatest.run import BaselineTestException, Config, MutantTrialResult
+from mutatest.api import Genome, GenomeGroup, GenomeGroupTarget, Mutant
+from mutatest.run import (
+    BaselineTestException,
+    Config,
+    MutantReport,
+    MutantTrialResult,
+    ResultsSummary,
+)
+from mutatest.tests.conftest import FileAndTest
 from mutatest.transformers import LocIndex
 
-RETURN_CODE_MAPPINGS = [
+RETURN_CODE_MAPPINGS: Final[list[tuple[int, str]]] = [
     (0, "SURVIVED"),
     (1, "DETECTED"),
     (2, "ERROR"),
@@ -27,10 +38,10 @@ RETURN_CODE_MAPPINGS = [
 
 
 @pytest.fixture
-def binop_Add_LocIdx():
+def binop_Add_LocIdx() -> LocIndex:
     """Binop Add LocIdx as a target for mutations."""
-    end_lineno = 10
-    end_col_offset = 16
+    end_lineno: int = 10
+    end_col_offset: int = 16
     return LocIndex(
         ast_class="BinOp",
         lineno=10,
@@ -42,14 +53,19 @@ def binop_Add_LocIdx():
 
 
 @pytest.fixture
-def add_five_to_mult_mutant(binop_file, stdoutIO, binop_Add_LocIdx):
+def add_five_to_mult_mutant(
+    binop_file: Path,
+    stdoutIO: Callable[..., AbstractContextManager[StringIO]],
+    binop_Add_LocIdx: LocIndex,
+) -> Mutant:
     """Mutant that takes add_five op ADD to MULT. Fails if mutation code does not work."""
-    genome = Genome(source_file=binop_file)
+    genome: Genome = Genome(source_file=binop_file)
 
-    mutation_op = ast.Mult
-    mutant = genome.mutate(binop_Add_LocIdx, mutation_op, write_cache=True)
+    mutation_op: type[ast.operator] = ast.Mult
+    mutant: Mutant = genome.mutate(binop_Add_LocIdx, mutation_op, write_cache=True)
 
     # uses the redirection for stdout to capture the value from the final output of binop_file
+    s: StringIO
     with stdoutIO() as s:
         exec(mutant.mutant_code)  # noqa: S102  # Okay to use in a test on known code.
         assert int(s.getvalue()) == 25
@@ -57,7 +73,7 @@ def add_five_to_mult_mutant(binop_file, stdoutIO, binop_Add_LocIdx):
     return mutant
 
 
-def test_capture_output():
+def test_capture_output() -> None:
     """Quick utility test on capturing output for DEBUG log level 10."""
     assert run.capture_output(0) is True
     assert run.capture_output(10) is False
@@ -66,21 +82,33 @@ def test_capture_output():
 
 
 @pytest.mark.parametrize("returncode, expected_status", RETURN_CODE_MAPPINGS)
-def test_MutantTrialResult(returncode, expected_status, add_five_to_mult_mutant):
+def test_MutantTrialResult(
+    returncode: int, expected_status: str, add_five_to_mult_mutant: Mutant
+) -> None:
     """Test that the status property translates as expected from return-codes."""
-    trial = MutantTrialResult(add_five_to_mult_mutant, returncode)
+    mutant: Mutant = add_five_to_mult_mutant
+    trial: MutantTrialResult = MutantTrialResult(
+        MutantReport(mutant.src_file, mutant.src_idx, mutant.mutation), returncode
+    )
     assert trial.status == expected_status
 
 
 @pytest.mark.parametrize("returncode, expected_status", RETURN_CODE_MAPPINGS)
 def test_parallel_trial_uses_its_own_cache(
-    returncode, expected_status, monkeypatch, binop_file, binop_Add_LocIdx, change_to_tmp
-):
+    returncode: int,
+    expected_status: str,
+    monkeypatch: pytest.MonkeyPatch,
+    binop_file: Path,
+    binop_Add_LocIdx: LocIndex,
+    change_to_tmp: None,
+) -> None:
     """The mutant is only in a cache folder that belongs to the trial, and is removed after it."""
-    calls = []
+    calls: list[tuple[list[str], float, Path, list[Path]]] = []
 
-    def mock_subprocess_run(cmds, *, env, timeout, **kwargs):
-        cache_folder = Path(env["PYTHONPYCACHEPREFIX"])
+    def mock_subprocess_run(
+        cmds: list[str], *, env: dict[str, str], timeout: float, **kwargs: object
+    ) -> CompletedProcess[str]:
+        cache_folder: Path = Path(env["PYTHONPYCACHEPREFIX"])
         calls.append((cmds, timeout, cache_folder, list(cache_folder.rglob("*.pyc"))))
         if returncode == 3:
             raise subprocess.TimeoutExpired(cmds, timeout)
@@ -88,7 +116,7 @@ def test_parallel_trial_uses_its_own_cache(
 
     monkeypatch.setattr(subprocess, "run", mock_subprocess_run)
 
-    trial = run.create_mutation_run_parallelcache_trial(
+    trial: MutantTrialResult = run.create_mutation_run_parallelcache_trial(
         genome=Genome(source_file=binop_file),
         target_idx=binop_Add_LocIdx,
         mutation_op=ast.Mult,
@@ -96,6 +124,10 @@ def test_parallel_trial_uses_its_own_cache(
         max_runtime=10,
     )
 
+    cmds: list[str]
+    timeout: float
+    cache_folder: Path
+    mutants: list[Path]
     [(cmds, timeout, cache_folder, mutants)] = calls
     assert trial.status == expected_status
     assert cmds == ["pytest"]
@@ -105,16 +137,18 @@ def test_parallel_trial_uses_its_own_cache(
 
 
 @pytest.mark.parametrize("condition, mutation", [("True", "If_False"), ("0", "If_True")])
-def test_constant_condition_is_only_swapped(condition, mutation, monkeypatch, tmp_path):
+def test_constant_condition_is_only_swapped(
+    condition: str, mutation: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """``if True`` can only become ``if False``. There is no original condition to go back to."""
     monkeypatch.setattr(
         subprocess, "run", lambda *args, **kwargs: CompletedProcess(args="pytest", returncode=0)
     )
     monkeypatch.chdir(tmp_path)
-    source = tmp_path / "constant.py"
+    source: Path = tmp_path / "constant.py"
     source.write_text(f"if {condition}:\n    a = 1\n")
 
-    summary = run.run_mutation_trials(
+    summary: ResultsSummary = run.run_mutation_trials(
         source, ["pytest"], Config(n_locations=9, filter_codes=["if"])
     )
 
@@ -122,27 +156,31 @@ def test_constant_condition_is_only_swapped(condition, mutation, monkeypatch, tm
 
 
 @pytest.mark.parametrize("stop, trials", [(True, 1), (False, 6)])
-def test_location_is_left_after_a_survivor_if_asked(stop, trials, monkeypatch, tmp_path):
+def test_location_is_left_after_a_survivor_if_asked(
+    stop: bool, trials: int, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """An addition has 6 mutations. The first survivor ends them only if the config says so."""
     monkeypatch.setattr(
         subprocess, "run", lambda *args, **kwargs: CompletedProcess(args="pytest", returncode=0)
     )
     monkeypatch.chdir(tmp_path)
-    source = tmp_path / "source.py"
+    source: Path = tmp_path / "source.py"
     source.write_text("a = 1 + 2\n")
 
-    config = Config(n_locations=1, break_on_survival=stop)
-    summary = run.run_mutation_trials(source, ["pytest"], config)
+    config: Config = Config(n_locations=1, break_on_survival=stop)
+    summary: ResultsSummary = run.run_mutation_trials(source, ["pytest"], config)
 
     assert len(summary.results) == trials
 
 
-def test_parallel_cache_folder_with_other_files_is_kept(binop_file, monkeypatch, change_to_tmp):
+def test_parallel_cache_folder_with_other_files_is_kept(
+    binop_file: Path, monkeypatch: pytest.MonkeyPatch, change_to_tmp: None
+) -> None:
     """Only an empty cache folder is removed after the trials."""
     monkeypatch.setattr(
         subprocess, "run", lambda *args, **kwargs: CompletedProcess(args="pytest", returncode=0)
     )
-    other = run.PARALLEL_PYCACHE_DIR / "other.txt"
+    other: Path = run.PARALLEL_PYCACHE_DIR / "other.txt"
     other.parent.mkdir()
     other.touch()
 
@@ -153,21 +191,25 @@ def test_parallel_cache_folder_with_other_files_is_kept(binop_file, monkeypatch,
 
 @pytest.mark.parametrize("returncode, expected_status", RETURN_CODE_MAPPINGS)
 def test_create_mutation_and_run_trial(
-    returncode, expected_status, monkeypatch, binop_file, binop_Add_LocIdx
-):
+    returncode: int,
+    expected_status: str,
+    monkeypatch: pytest.MonkeyPatch,
+    binop_file: Path,
+    binop_Add_LocIdx: LocIndex,
+) -> None:
     """Mocked trial to ensure mutated cache files are removed after running."""
-    genome = Genome(source_file=binop_file)
+    genome: Genome = Genome(source_file=binop_file)
 
-    mutation_op = ast.Mult
+    mutation_op: type[ast.operator] = ast.Mult
 
-    expected_cfile = Path(importlib.util.cache_from_source(str(binop_file)))
+    expected_cfile: Path = Path(importlib.util.cache_from_source(str(binop_file)))
 
-    def mock_subprocess_run(*args, **kwargs):
+    def mock_subprocess_run(*args: object, **kwargs: object) -> CompletedProcess[str]:
         return CompletedProcess(args="pytest", returncode=returncode)
 
     monkeypatch.setattr(subprocess, "run", mock_subprocess_run)
 
-    trial = run.create_mutation_run_trial(
+    trial: MutantTrialResult = run.create_mutation_run_trial(
         genome=genome,
         target_idx=binop_Add_LocIdx,
         mutation_op=mutation_op,
@@ -181,10 +223,12 @@ def test_create_mutation_and_run_trial(
 
 
 @pytest.mark.parametrize("returncode", [1, -9])
-def test_clean_trial_exception(binop_file, monkeypatch, returncode):
+def test_clean_trial_exception(
+    binop_file: Path, monkeypatch: pytest.MonkeyPatch, returncode: int
+) -> None:
     """Ensure clean trial raises a BaselineTestException on non-zero returncode"""
 
-    def mock_subprocess_run(*args, **kwargs):
+    def mock_subprocess_run(*args: object, **kwargs: object) -> CompletedProcess[str]:
         return CompletedProcess(args="pytest", returncode=returncode)
 
     monkeypatch.setattr(subprocess, "run", mock_subprocess_run)
@@ -193,63 +237,70 @@ def test_clean_trial_exception(binop_file, monkeypatch, returncode):
         run.clean_trial(binop_file.parent, ["pytest"])
 
 
-def test_clean_trial_timedelta(binop_file, monkeypatch):
+def test_clean_trial_timedelta(binop_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Clean trial results in a timedelta object."""
 
-    def mock_subprocess_run(*args, **kwargs):
+    def mock_subprocess_run(*args: object, **kwargs: object) -> CompletedProcess[str]:
         return CompletedProcess(args="pytest", returncode=0)
 
     monkeypatch.setattr(subprocess, "run", mock_subprocess_run)
 
-    result = run.clean_trial(binop_file.parent, ["pytest"])
+    result: timedelta = run.clean_trial(binop_file.parent, ["pytest"])
     assert isinstance(result, timedelta)
 
 
-def test_generate_sample(binop_file, sorted_binop_expected_locs):
+def test_generate_sample(binop_file: Path, sorted_binop_expected_locs: list[LocIndex]) -> None:
     """Sample generation from targets results in a sorted list."""
-    ggrp = GenomeGroup(binop_file)
-    sample = run.get_sample(ggrp, ignore_coverage=True)
+    ggrp: GenomeGroup = GenomeGroup(binop_file)
+    sample: list[GenomeGroupTarget] = run.get_sample(ggrp, ignore_coverage=True)
 
+    gt: GenomeGroupTarget
     for gt in sample:
         assert gt.source_path == binop_file
 
     assert [gt.loc_idx for gt in sample] == sorted_binop_expected_locs
 
 
-def test_generate_sample_FileNotFoundError(binop_file, sorted_binop_expected_locs):
+def test_generate_sample_FileNotFoundError(
+    binop_file: Path, sorted_binop_expected_locs: list[LocIndex]
+) -> None:
     """If coverage file is not found, return the targets without coverage."""
-    ggrp = GenomeGroup(binop_file)
+    ggrp: GenomeGroup = GenomeGroup(binop_file)
     ggrp.set_coverage(coverage_file="somethingbad")
 
-    sample = run.get_sample(ggrp, ignore_coverage=False)
+    sample: list[GenomeGroupTarget] = run.get_sample(ggrp, ignore_coverage=False)
     assert [gt.loc_idx for gt in sample] == sorted_binop_expected_locs
 
 
 @pytest.mark.parametrize("popsize, nlocs, nexp", [(3, 1, 1), (3, 2, 2), (3, 5, 3)])
-def test_get_mutation_sample_locations(popsize, nlocs, nexp, mock_LocIdx):
+def test_get_mutation_sample_locations(
+    popsize: int, nlocs: int, nexp: int, mock_LocIdx: LocIndex
+) -> None:
     """Test sample size draws for the mutation sample."""
-    mock_src_file = Path("source.py")
-    mock_sample = [GenomeGroupTarget(*i) for i in [(mock_src_file, mock_LocIdx)] * popsize]
+    mock_src_file: Path = Path("source.py")
+    mock_sample: list[GenomeGroupTarget] = [
+        GenomeGroupTarget(*i) for i in [(mock_src_file, mock_LocIdx)] * popsize
+    ]
 
-    result = run.get_mutation_sample_locations(mock_sample, nlocs)
+    result: list[GenomeGroupTarget] = run.get_mutation_sample_locations(mock_sample, nlocs)
     assert len(result) == nexp
 
 
 @pytest.mark.parametrize("nloc", [0, -1], ids=["zero", "negative integer"])
-def test_get_mutation_sample_locations_ValueError(nloc, mock_LocIdx):
+def test_get_mutation_sample_locations_ValueError(nloc: int, mock_LocIdx: LocIndex) -> None:
     """Zero and negative integer sample sizes raise a value error."""
-    ggt = [GenomeGroupTarget(Path("src.py"), mock_LocIdx)]
+    ggt: list[GenomeGroupTarget] = [GenomeGroupTarget(Path("src.py"), mock_LocIdx)]
 
     with pytest.raises(ValueError, match="n_locations"):
-        _ = run.get_mutation_sample_locations(ggt, nloc)
+        _: list[GenomeGroupTarget] = run.get_mutation_sample_locations(ggt, nloc)
 
 
-def test_get_genome_group_folder_and_file(tmp_path):
+def test_get_genome_group_folder_and_file(tmp_path: Path) -> None:
     """Genome Group initialization from run using exclusions and folder/file configs."""
-    f = tmp_path / "folder"
+    f: Path = tmp_path / "folder"
     f.mkdir()
 
-    test_files = [
+    test_files: list[Path] = [
         tmp_path / "first.py",
         tmp_path / "second.py",
         tmp_path / "test_first.py",
@@ -259,23 +310,26 @@ def test_get_genome_group_folder_and_file(tmp_path):
         f / "test_third.py",
     ]
 
+    tf: Path
     for tf in test_files:
+        temp_py: TextIO
         with open(tf, "w") as temp_py:
             temp_py.write("import this")
 
-    config = Config(exclude_files=[tmp_path / "first.py"], filter_codes=["bn", "ix"])
+    config: Config = Config(exclude_files=[tmp_path / "first.py"], filter_codes=["bn", "ix"])
 
-    expected_keys = sorted([tmp_path / "second.py", f / "third.py"])
+    expected_keys: list[Path] = sorted([tmp_path / "second.py", f / "third.py"])
 
     # test using a folder including exclusions
-    ggrp = run.get_genome_group(src_loc=tmp_path, config=config)
+    ggrp: GenomeGroup = run.get_genome_group(src_loc=tmp_path, config=config)
 
     assert sorted(ggrp.keys()) == expected_keys
+    g: Genome
     for g in ggrp.values():
         assert g.filter_codes == {"bn", "ix"}
 
     # test using only a file and empty config
-    ggrp2 = run.get_genome_group(src_loc=tmp_path / "first.py", config=Config())
+    ggrp2: GenomeGroup = run.get_genome_group(src_loc=tmp_path / "first.py", config=Config())
     assert sorted(ggrp2.keys()) == [tmp_path / "first.py"]
     for g in ggrp2.values():
         assert g.filter_codes == set()
@@ -292,10 +346,12 @@ def test_get_genome_group_folder_and_file(tmp_path):
     ],
     ids=["survival", "detected", "err", "timeout", "unknown"],  # err, not error, for pytest output
 )
-def test_break_on_check(return_code, config, mock_Mutant, mock_LocIdx):
+def test_break_on_check(
+    return_code: int, config: Config, mock_Mutant: MutantReport, mock_LocIdx: LocIndex
+) -> None:
     # positive case
-    mtr = MutantTrialResult(mock_Mutant, return_code)
-    result = run.trial_output_check_break(mtr, config, Path("file.py"), mock_LocIdx)
+    mtr: MutantTrialResult = MutantTrialResult(mock_Mutant, return_code)
+    result: bool = run.trial_output_check_break(mtr, config, Path("file.py"), mock_LocIdx)
     assert result
 
     # negative case
@@ -305,14 +361,18 @@ def test_break_on_check(return_code, config, mock_Mutant, mock_LocIdx):
 
 
 @pytest.mark.parametrize("return_code", range(5))
-def test_break_only_on_the_status_of_the_trial(return_code, mock_Mutant, mock_LocIdx):
+def test_break_only_on_the_status_of_the_trial(
+    return_code: int, mock_Mutant: MutantReport, mock_LocIdx: LocIndex
+) -> None:
     """The settings for the other statuses make no difference."""
-    settings = ["survival", "detected", "error", "timeout", "unknown"]
-    config = Config()
+    settings: list[str] = ["survival", "detected", "error", "timeout", "unknown"]
+    config: Config = Config()
+    i: int
+    name: str
     for i, name in enumerate(settings):
         setattr(config, f"break_on_{name}", i != return_code)
 
-    trial = MutantTrialResult(mock_Mutant, return_code)
+    trial: MutantTrialResult = MutantTrialResult(mock_Mutant, return_code)
     assert not run.trial_output_check_break(trial, config, Path("a.py"), mock_LocIdx)
 
 
@@ -321,28 +381,30 @@ def test_break_only_on_the_status_of_the_trial(return_code, mock_Mutant, mock_Lo
 ####################################################################################################
 
 
-TEXT_STRATEGY = st.text(alphabet=st.characters(blacklist_categories=("Cs", "Cc", "Po")), min_size=1)
-VALID_COLORS = ["red", "green", "yellow", "blue"]
+TEXT_STRATEGY: Final[st.SearchStrategy[str]] = st.text(
+    alphabet=st.characters(blacklist_categories=("Cs", "Cc", "Po")), min_size=1
+)
+VALID_COLORS: Final[list[str]] = ["red", "green", "yellow", "blue"]
 
 
 @given(TEXT_STRATEGY, TEXT_STRATEGY)
-def test_colorize_output_invariant_return(o, c):
+def test_colorize_output_invariant_return(o: str, c: str) -> None:
     """Property:
     1. Colorized output always returns the unmodified string for invalid entries.
     """
     assume(c not in VALID_COLORS)
 
-    result = run.colorize_output(o, c)
+    result: str = run.colorize_output(o, c)
     assert result == o
 
 
 @pytest.mark.parametrize("color", VALID_COLORS)
 @given(TEXT_STRATEGY)
-def test_colorize_output_invariant_valid(color, o):
+def test_colorize_output_invariant_valid(color: str, o: str) -> None:
     """Property:
     1. Valid colorized output start and end with assumed terminal markers.
     """
-    result = run.colorize_output(o, color)
+    result: str = run.colorize_output(o, color)
     assert result.startswith("\x1b[")
     assert result.endswith("\x1b[0m")
 
@@ -353,7 +415,7 @@ def test_colorize_output_invariant_valid(color, o):
 
 
 @pytest.fixture
-def change_to_tmp(monkeypatch, tmp_path):
+def change_to_tmp(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Change to temp directory for writing parallel cache files if needed."""
     monkeypatch.chdir(tmp_path)
 
@@ -364,8 +426,13 @@ def change_to_tmp(monkeypatch, tmp_path):
 )
 @pytest.mark.parametrize("parallel", [False, True])
 def test_run_mutation_trials_good_binop(
-    bos, bod, exp_trials, parallel, single_binop_file_with_good_test, change_to_tmp
-):
+    bos: bool,
+    bod: bool,
+    exp_trials: int,
+    parallel: bool,
+    single_binop_file_with_good_test: FileAndTest,
+    change_to_tmp: None,
+) -> None:
     """Slow test to run detection trials on a simple mutation on a binop.
 
     Based on fixture, there is one Add operation, with 6 substitutions e.g.
@@ -378,13 +445,13 @@ def test_run_mutation_trials_good_binop(
         exp_trials: number of expected trials
         single_binop_file_with_good_test: fixture for single op with a good test
     """
-    test_cmds = f"pytest {single_binop_file_with_good_test.test_file.resolve()}".split()
+    test_cmds: list[str] = f"pytest {single_binop_file_with_good_test.test_file.resolve()}".split()
 
-    config = Config(
+    config: Config = Config(
         n_locations=100, break_on_survival=bos, break_on_detected=bod, multi_processing=parallel
     )
 
-    results_summary = run.run_mutation_trials(
+    results_summary: ResultsSummary = run.run_mutation_trials(
         single_binop_file_with_good_test.src_file.resolve(), test_cmds=test_cmds, config=config
     )
 
@@ -392,6 +459,7 @@ def test_run_mutation_trials_good_binop(
     assert not run.PARALLEL_PYCACHE_DIR.exists()
 
     # in all trials the status should be detected
+    mutant_trial: MutantTrialResult
     for mutant_trial in results_summary.results:
         assert mutant_trial.return_code == 1
         assert mutant_trial.status == "DETECTED"
@@ -403,8 +471,13 @@ def test_run_mutation_trials_good_binop(
 )
 @pytest.mark.parametrize("parallel", [False, True])
 def test_run_mutation_trials_bad_binop(
-    bos, bod, exp_trials, parallel, single_binop_file_with_bad_test, change_to_tmp
-):
+    bos: bool,
+    bod: bool,
+    exp_trials: int,
+    parallel: bool,
+    single_binop_file_with_bad_test: FileAndTest,
+    change_to_tmp: None,
+) -> None:
     """Slow test to run detection trials on a simple mutation on a binop.
 
     Based on fixture, there is one Add operation, with 6 substitutions e.g.
@@ -417,19 +490,20 @@ def test_run_mutation_trials_bad_binop(
         exp_trials: number of expected trials
         single_binop_file_with_good_test: fixture for single op with a good test
     """
-    test_cmds = f"pytest {single_binop_file_with_bad_test.test_file.resolve()}".split()
+    test_cmds: list[str] = f"pytest {single_binop_file_with_bad_test.test_file.resolve()}".split()
 
-    config = Config(
+    config: Config = Config(
         n_locations=100, break_on_survival=bos, break_on_detected=bod, multi_processing=parallel
     )
 
-    results_summary = run.run_mutation_trials(
+    results_summary: ResultsSummary = run.run_mutation_trials(
         single_binop_file_with_bad_test.src_file.resolve(), test_cmds=test_cmds, config=config
     )
 
     assert len(results_summary.results) == exp_trials
 
     # in all trials the status should be survivors
+    mutant_trial: MutantTrialResult
     for mutant_trial in results_summary.results:
         assert mutant_trial.return_code == 0
         assert mutant_trial.status == "SURVIVED"
@@ -437,7 +511,9 @@ def test_run_mutation_trials_bad_binop(
 
 @pytest.mark.slow
 @pytest.mark.parametrize("bot, exp_timeout_trials", [(False, 3), (True, 2)])
-def test_run_mutation_trials_timeout(bot, exp_timeout_trials, sleep_timeout, change_to_tmp):
+def test_run_mutation_trials_timeout(
+    bot: bool, exp_timeout_trials: int, sleep_timeout: FileAndTest, change_to_tmp: None
+) -> None:
     """Slow test to run detection trials on a simple mutation on a binop.
 
     Based on fixture, there are 2 substitutions e.g. and one if statement:
@@ -450,10 +526,10 @@ def test_run_mutation_trials_timeout(bot, exp_timeout_trials, sleep_timeout, cha
         sleep_timeout: fixture for single op with a timeout test
     """
 
-    test_cmds = f"pytest {sleep_timeout.test_file.resolve()}".split()
-    max_runtime = 1  # manually set to keep the timeout time reasonable
+    test_cmds: list[str] = f"pytest {sleep_timeout.test_file.resolve()}".split()
+    max_runtime: int = 1  # manually set to keep the timeout time reasonable
 
-    config = Config(
+    config: Config = Config(
         n_locations=100,
         break_on_survival=False,
         break_on_detected=False,
@@ -461,11 +537,12 @@ def test_run_mutation_trials_timeout(bot, exp_timeout_trials, sleep_timeout, cha
         max_runtime=max_runtime,
     )
 
-    results_summary = run.run_mutation_trials(
+    results_summary: ResultsSummary = run.run_mutation_trials(
         sleep_timeout.src_file.resolve(), test_cmds=test_cmds, config=config
     )
 
     # in all trials the status should be survivors or timeouts
+    mutant_trial: MutantTrialResult
     for mutant_trial in results_summary.results:
         assert mutant_trial.return_code in {0, 3}
         if mutant_trial.return_code == 0:
@@ -473,7 +550,7 @@ def test_run_mutation_trials_timeout(bot, exp_timeout_trials, sleep_timeout, cha
         else:
             assert mutant_trial.status == "TIMEOUT"
 
-    timeout_results = [
+    timeout_results: list[MutantTrialResult] = [
         mutant_trial for mutant_trial in results_summary.results if mutant_trial.status == "TIMEOUT"
     ]
 

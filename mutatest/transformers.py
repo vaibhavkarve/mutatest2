@@ -20,11 +20,11 @@ from pathlib import Path
 ####################################################################################################
 # AST TRANSFORMERS
 ####################################################################################################
-from typing import Any, NamedTuple, Protocol
+from typing import Any, Final, NamedTuple, Protocol
 
-LOGGER = logging.getLogger(__name__)
+LOGGER: logging.Logger = logging.getLogger(__name__)
 
-CATEGORIES = {
+CATEGORIES: Final[dict[str, str]] = {
     "AugAssign": "aa",
     "BinOp": "bn",
     "BinOpBC": "bc",
@@ -148,10 +148,10 @@ class MutateBase(ast.NodeTransformer):
         self.locs: set[LocIndex] = set()
 
         # managed via @property
-        self._target_idx = target_idx
-        self._mutation = mutation
-        self._readonly = readonly
-        self._src_file = src_file
+        self._target_idx: LocIndex | None = target_idx
+        self._mutation: Any = mutation
+        self._readonly: bool = readonly
+        self._src_file: Path | str | None = src_file
 
     @property
     def target_idx(self) -> LocIndex | None:
@@ -176,7 +176,7 @@ class MutateBase(ast.NodeTransformer):
     def visit_AugAssign(self, node: ast.AugAssign) -> ast.AST:
         """AugAssign is ``-=, +=, /=, *=`` for augmented assignment."""
         self.generic_visit(node)
-        log_header = f"visit_AugAssign: {self.src_file}:"
+        log_header: str = f"visit_AugAssign: {self.src_file}:"
 
         # custom mapping of string keys to ast operations that can be used
         # in the nodes since these overlap with BinOp types
@@ -202,8 +202,8 @@ class MutateBase(ast.NodeTransformer):
             )
             return node
 
-        node_span = NodeSpan(node)
-        idx = LocIndex(
+        node_span: NodeSpan = NodeSpan(node)
+        idx: LocIndex = LocIndex(
             ast_class="AugAssign",
             lineno=node_span.lineno,
             col_offset=node_span.col_offset,
@@ -231,11 +231,11 @@ class MutateBase(ast.NodeTransformer):
     def visit_BinOp(self, node: ast.BinOp) -> ast.AST:
         """BinOp nodes are bit-shifts and general operators like add, divide, etc."""
         self.generic_visit(node)
-        log_header = f"visit_BinOp: {self.src_file}:"
+        log_header: str = f"visit_BinOp: {self.src_file}:"
 
         # default case for this node, can be BinOpBC or BinOpBS
-        ast_class = "BinOp"
-        op_type = type(node.op)
+        ast_class: str = "BinOp"
+        op_type: type[ast.operator] = type(node.op)
 
         # binop_bit_cmp_types: Set[type] = {ast.BitAnd, ast.BitOr, ast.BitXor}
         if op_type in {ast.BitAnd, ast.BitOr, ast.BitXor}:
@@ -245,8 +245,8 @@ class MutateBase(ast.NodeTransformer):
         if op_type in {ast.LShift, ast.RShift}:
             ast_class = "BinOpBS"
 
-        node_span = NodeSpan(node)
-        idx = LocIndex(
+        node_span: NodeSpan = NodeSpan(node)
+        idx: LocIndex = LocIndex(
             ast_class=ast_class,
             lineno=node_span.lineno,
             col_offset=node_span.col_offset,
@@ -269,10 +269,10 @@ class MutateBase(ast.NodeTransformer):
     def visit_BoolOp(self, node: ast.BoolOp) -> ast.AST:
         """Boolean operations, AND/OR."""
         self.generic_visit(node)
-        log_header = f"visit_BoolOp: {self.src_file}:"
+        log_header: str = f"visit_BoolOp: {self.src_file}:"
 
-        node_span = NodeSpan(node)
-        idx = LocIndex(
+        node_span: NodeSpan = NodeSpan(node)
+        idx: LocIndex = LocIndex(
             ast_class="BoolOp",
             lineno=node_span.lineno,
             col_offset=node_span.col_offset,
@@ -292,7 +292,7 @@ class MutateBase(ast.NodeTransformer):
     def visit_Compare(self, node: ast.Compare) -> ast.AST:
         """Compare nodes are ``==, >=, is, in`` etc. There are multiple Compare categories."""
         self.generic_visit(node)
-        log_header = f"visit_Compare: {self.src_file}:"
+        log_header: str = f"visit_Compare: {self.src_file}:"
 
         # taking only the first operation in the compare node
         # in basic testing, things like (a==b)==1 still end up with lists of 1,
@@ -301,10 +301,10 @@ class MutateBase(ast.NodeTransformer):
 
         cmpop_is_types: set[type] = {ast.Is, ast.IsNot}
         cmpop_in_types: set[type] = {ast.In, ast.NotIn}
-        op_type = type(node.ops[0])
-        node_span = NodeSpan(node)
+        op_type: type[ast.cmpop] = type(node.ops[0])
+        node_span: NodeSpan = NodeSpan(node)
 
-        locidx_kwargs = {
+        locidx_kwargs: dict[str, Any] = {
             "lineno": node_span.lineno,
             "col_offset": node_span.col_offset,
             "op_type": op_type,
@@ -313,7 +313,7 @@ class MutateBase(ast.NodeTransformer):
         }
 
         if op_type in cmpop_is_types:
-            idx = LocIndex(ast_class="CompareIs", **locidx_kwargs)
+            idx: LocIndex = LocIndex(ast_class="CompareIs", **locidx_kwargs)
         elif op_type in cmpop_in_types:
             idx = LocIndex(ast_class="CompareIn", **locidx_kwargs)
         else:
@@ -328,8 +328,8 @@ class MutateBase(ast.NodeTransformer):
             if len(node.ops) > 1:
                 # unlikely test case where the comparison has multiple values
                 LOGGER.debug("%s multiple compare ops in node, len: %s", log_header, len(node.ops))
-                existing_ops = [i for i in node.ops]
-                mutation_ops = [self.mutation()] + existing_ops[1:]
+                existing_ops: list[ast.cmpop] = [i for i in node.ops]
+                mutation_ops: list[Any] = [self.mutation()] + existing_ops[1:]
 
                 return ast.copy_location(
                     ast.Compare(left=node.left, ops=mutation_ops, comparators=node.comparators),
@@ -355,21 +355,21 @@ class MutateBase(ast.NodeTransformer):
         This visit method only works when the appropriate Mixin is used.
         """
         self.generic_visit(node)
-        log_header = f"visit_If: {self.src_file}:"
+        log_header: str = f"visit_If: {self.src_file}:"
 
         # default for a comparison is "If_Statement" which will be changed to True/False
         # If_Statement is not set as a mutation target, controlled in get_mutations function
-        if_type = "If_Statement"
+        if_type: str = "If_Statement"
 
-        if_mutations = {
+        if_mutations: dict[str, ast.Constant] = {
             "If_True": ast.Constant(value=True),
             "If_False": ast.Constant(value=False),
         }
         if isinstance(node.test, ast.Constant):
-            if_type: str = f"If_{bool(node.test.value)}"
+            if_type = f"If_{bool(node.test.value)}"
 
-        node_span = NodeSpan(node)
-        idx = LocIndex(
+        node_span: NodeSpan = NodeSpan(node)
+        idx: LocIndex = LocIndex(
             ast_class="If",
             lineno=node_span.lineno,
             col_offset=node_span.col_offset,
@@ -394,10 +394,10 @@ class MutateBase(ast.NodeTransformer):
     def Constant(self, node: ast.Constant) -> ast.AST:
         """Constants: ``True, False, None``."""
         self.generic_visit(node)
-        log_header = f"visit_Constant: {self.src_file}:"
+        log_header: str = f"visit_Constant: {self.src_file}:"
 
-        node_span = NodeSpan(node)
-        idx = LocIndex(
+        node_span: NodeSpan = NodeSpan(node)
+        idx: LocIndex = LocIndex(
             ast_class="Constant",
             lineno=node_span.lineno,
             col_offset=node_span.col_offset,
@@ -417,12 +417,12 @@ class MutateBase(ast.NodeTransformer):
     def visit_Subscript(self, node: ast.Subscript) -> ast.AST:
         """Subscript slice operations e.g., ``x[1:]`` or ``y[::2]``."""
         self.generic_visit(node)
-        log_header = f"visit_Subscript: {self.src_file}:"
-        idx = None
+        log_header: str = f"visit_Subscript: {self.src_file}:"
+        idx: LocIndex | None = None
 
         # Subscripts have slice properties with col/lineno, slice itself does not have line/col
         # Index is also a valid Subscript slice property
-        slice = node.slice
+        slice: ast.expr = node.slice
         if not isinstance(slice, ast.Slice):
             LOGGER.debug("%s (%s, %s): not a slice node.", log_header, node.lineno, node.col_offset)
             return node
@@ -435,8 +435,8 @@ class MutateBase(ast.NodeTransformer):
             "Slice_Unbounded": ast.Slice(lower=None, upper=None, step=slice.step),
         }
 
-        node_span = NodeSpan(node)
-        locidx_kwargs = {
+        node_span: NodeSpan = NodeSpan(node)
+        locidx_kwargs: dict[str, Any] = {
             "lineno": node_span.lineno,
             "col_offset": node_span.col_offset,
             "end_lineno": node_span.end_lineno,
@@ -466,7 +466,7 @@ class MutateBase(ast.NodeTransformer):
         if idx == self.target_idx and not self.readonly:
             LOGGER.debug("%s mutating idx: %s with %s", log_header, self.target_idx, self.mutation)
 
-            mutation = slice_mutations[str(self.mutation)]
+            mutation: ast.Slice = slice_mutations[str(self.mutation)]
             # uses AST.fix_missing_locations since the values of ast.Num and  ast.UnaryOp also need
             # lineno and col-offset values. This is a recursive fix.
             return ast.fix_missing_locations(
@@ -631,6 +631,7 @@ def get_mutations_for_target(target: LocIndex) -> set[Any]:
     search_space: list[set[Any]] = [m.operations for m in get_compatible_operation_sets()]
     mutation_ops: set[Any] = set()
 
+    potential_ops: set[Any]
     for potential_ops in search_space:
         if target.op_type in potential_ops:
             LOGGER.debug("Potential mutatest operations found for target: %s", target.op_type)

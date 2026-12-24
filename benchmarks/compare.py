@@ -7,9 +7,10 @@ each benchmark, which other work on the machine affects the least.
 import argparse
 import json
 from pathlib import Path
+from typing import Final
 
 # A smaller change than this is treated as noise.
-THRESHOLD = 0.2
+THRESHOLD: Final[float] = 0.2
 
 
 def fastest_rounds(path: Path) -> dict[str, float]:
@@ -37,9 +38,10 @@ def row(name: str, base: float | None, head: float | None) -> str:
     Returns:
         A line of a Markdown table, with times in milliseconds
     """
-    before = "new" if base is None else f"{base * 1000:.3g}"
-    after = "removed" if head is None else f"{head * 1000:.3g}"
-    ratio, verdict = "", ""
+    before: str = "new" if base is None else f"{base * 1000:.3g}"
+    after: str = "removed" if head is None else f"{head * 1000:.3g}"
+    ratio: str = ""
+    verdict: str = ""
     if base is not None and head is not None:
         ratio = f"{head / base:.2f}x"
         if head > base * (1 + THRESHOLD):
@@ -51,14 +53,18 @@ def row(name: str, base: float | None, head: float | None) -> str:
 
 def main() -> None:
     """Read both files and print the table."""
-    parser = argparse.ArgumentParser(description="Compare two pytest-benchmark JSON files.")
+    parser: argparse.ArgumentParser = argparse.ArgumentParser(
+        description="Compare two pytest-benchmark JSON files."
+    )
     parser.add_argument("base", type=Path, help="times before the change")
     parser.add_argument("head", type=Path, help="times after the change")
-    args = parser.parse_args()
+    args: argparse.Namespace = parser.parse_args()
 
-    base, head = fastest_rounds(args.base), fastest_rounds(args.head)
+    base: dict[str, float] = fastest_rounds(args.base)
+    head: dict[str, float] = fastest_rounds(args.head)
     print("| Benchmark | Before, ms | After, ms | After / before | |")
     print("| --- | ---: | ---: | ---: | --- |")
+    name: str
     for name in dict.fromkeys([*base, *head]):
         print(row(name, base.get(name), head.get(name)))
 

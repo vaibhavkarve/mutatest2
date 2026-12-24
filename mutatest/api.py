@@ -46,7 +46,7 @@ from mutatest import cache
 from mutatest.filters import CategoryCodeFilter, CoverageFilter
 from mutatest.transformers import CATEGORIES, LocIndex, MutateAST
 
-LOGGER = logging.getLogger(__name__)
+LOGGER: logging.Logger = logging.getLogger(__name__)
 
 
 class MutationException(Exception):
@@ -84,7 +84,7 @@ class Mutant(NamedTuple):
         """
         cache.check_cache_invalidation_mode()
 
-        bytecode = importlib._bootstrap_external._code_to_timestamp_pyc(  # type: ignore
+        bytecode: bytes = importlib._bootstrap_external._code_to_timestamp_pyc(  # type: ignore
             self.mutant_code, self.source_stats["mtime"], self.source_stats["size"]
         )
 
@@ -127,13 +127,13 @@ class Genome:
         # Properties with an underscore prefix are used for local caching and are not designed
         # to be modified directly.
         # Related to source files, AST, targets
-        self._source_file = None
+        self._source_file: Path | None = None
         self._source: bytes | None = None
         self._ast: ast.Module | None = None
         self._targets: set[LocIndex] | None = None
 
         # Related to coverage filtering
-        self._coverage_file = None
+        self._coverage_file: Path | None = None
         self._covered_targets: set[LocIndex] | None = None
 
         # Related to category code filtering, not cached but uses a setter for valid value checks
@@ -169,6 +169,7 @@ class Genome:
         Raises:
             ValueError: if the 2-letter codes in value are not supported by the transformer.
         """
+        valid_codes: set[str]
         value, valid_codes = set(value), set(CATEGORIES.values())
         if not value.issubset(valid_codes):
             raise ValueError(
@@ -242,7 +243,7 @@ class Genome:
              potential mutation targets.
         """
         if self._targets is None:
-            ro_mast = MutateAST(
+            ro_mast: MutateAST = MutateAST(
                 target_idx=None, mutation=None, readonly=True, src_file=self.source_file
             )
             ro_mast.visit(self.ast)
@@ -315,8 +316,8 @@ class Genome:
             TypeError: if the source_file property is not set on the Genome.
             ValueError: if the target_idx is not a member of Genome targets.
         """
-        op_code = CATEGORIES[target_idx.ast_class]
-        valid_mutations = CategoryCodeFilter(codes=(op_code,)).valid_mutations
+        op_code: str = CATEGORIES[target_idx.ast_class]
+        valid_mutations: set[Any] = CategoryCodeFilter(codes=(op_code,)).valid_mutations
 
         if mutation_op not in valid_mutations:
             raise MutationException(
@@ -330,19 +331,19 @@ class Genome:
         if target_idx not in self.targets:
             raise ValueError(f"{target_idx} is not in the Genome targets.")
 
-        mutant_ast = MutateAST(
+        mutant_ast: Any = MutateAST(
             target_idx=target_idx, mutation=mutation_op, src_file=self.source_file, readonly=False
         ).visit(
             self._parse()  # a new tree, because the visit changes it; parsing beats copying
         )
 
         # generate cache file pyc machinery for writing the __pycache__ file
-        loader = importlib.machinery.SourceFileLoader(  # type: ignore
+        loader: Any = importlib.machinery.SourceFileLoader(  # type: ignore
             "<py_compile>", self.source_file
         )
 
         # create the cache files with the mutated AST
-        mutant = Mutant(
+        mutant: Mutant = Mutant(
             mutant_code=compile(mutant_ast, str(self.source_file), "exec"),
             src_file=Path(self.source_file),
             cfile=Path(cache.get_cache_file_loc(self.source_file)),
@@ -506,6 +507,7 @@ class GenomeGroup(MutableMapping[Path, Genome]):
         if not source_folder.is_dir():
             raise TypeError(f"{source_folder} is not a directory.")
 
+        fn: Path
         for fn in source_folder.rglob("*.py"):
             if (fn.stem.startswith("test_") or fn.stem.endswith("_test")) and ignore_test_files:
                 continue
@@ -522,6 +524,7 @@ class GenomeGroup(MutableMapping[Path, Genome]):
         Returns:
             None
         """
+        v: Genome
         for v in self.values():
             v.filter_codes = set(filter_codes)
 
@@ -534,6 +537,7 @@ class GenomeGroup(MutableMapping[Path, Genome]):
         Returns:
             None
         """
+        v: Genome
         for v in self.values():
             v.coverage_file = Path(coverage_file)
 
@@ -547,7 +551,9 @@ class GenomeGroup(MutableMapping[Path, Genome]):
             Set of tuples of ``source_file`` and location index for all targets in the group.
             These are ``GenomeGroupTargets`` to make attribute access easier.
         """
-        targets = set()
+        targets: set[tuple[Path, LocIndex]] = set()
+        k: Path
+        v: Genome
         for k, v in self.items():
             targets.update(set(itertools.product([k], v.targets)))
         return {GenomeGroupTarget(*t) for t in targets}
@@ -562,7 +568,9 @@ class GenomeGroup(MutableMapping[Path, Genome]):
             Set of tuples of ``source_file`` and location index for all covered targets in the
             group. These are ``GenomeGroupTargets`` to make attribute access easier.
         """
-        covered_targets = set()
+        covered_targets: set[tuple[Path, LocIndex]] = set()
+        k: Path
+        v: Genome
         for k, v in self.items():
             covered_targets.update(set(itertools.product([k], v.covered_targets)))
         return {GenomeGroupTarget(*c) for c in covered_targets}

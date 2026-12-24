@@ -1,11 +1,13 @@
 """Hypothesis strategies for the source code of small Python modules."""
 
+from typing import Final
+
 import hypothesis.strategies as st
 
-NAMES = st.sampled_from(["a", "b", "c"])
+NAMES: Final[st.SearchStrategy[str]] = st.sampled_from(["a", "b", "c"])
 ATOMS: st.SearchStrategy[str] = NAMES | st.sampled_from(["True", "False", "None", "0", "1", "'s'"])
-BINARY = ["+", "-", "*", "/", "//", "%", "**", "&", "|", "^", "<<", ">>"]
-COMPARE = ["==", "!=", "<", "<=", ">", ">=", "is", "is not", "in", "not in"]
+BINARY: Final[list[str]] = ["+", "-", "*", "/", "//", "%", "**", "&", "|", "^", "<<", ">>"]
+COMPARE: Final[list[str]] = ["==", "!=", "<", "<=", ">", ">=", "is", "is not", "in", "not in"]
 
 
 def _larger(inner: st.SearchStrategy[str]) -> st.SearchStrategy[str]:
@@ -22,9 +24,9 @@ def _larger(inner: st.SearchStrategy[str]) -> st.SearchStrategy[str]:
     )
 
 
-EXPRESSIONS = st.recursive(ATOMS, _larger, max_leaves=6)
+EXPRESSIONS: Final[st.SearchStrategy[str]] = st.recursive(ATOMS, _larger, max_leaves=6)
 
-STATEMENTS = st.one_of(
+STATEMENTS: Final[st.SearchStrategy[str]] = st.one_of(
     st.builds("{} = {}".format, NAMES, EXPRESSIONS),
     st.builds(
         "{} {} {}".format, NAMES, st.sampled_from(["+=", "-=", "*=", "/=", "%="]), EXPRESSIONS
@@ -35,4 +37,4 @@ STATEMENTS = st.one_of(
     ),
 )
 
-MODULES = st.lists(STATEMENTS, min_size=1, max_size=4).map("\n".join)
+MODULES: Final[st.SearchStrategy[str]] = st.lists(STATEMENTS, min_size=1, max_size=4).map("\n".join)

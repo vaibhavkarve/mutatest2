@@ -1,13 +1,16 @@
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Final
+
+import pytest
 
 import mutatest
 
-HERE = Path(mutatest.__file__).parent / "tests"
+HERE: Final[Path] = Path(mutatest.__file__).parent / "tests"
 
 
-def test_all_op_types(monkeypatch, tmp_path):
+def test_all_op_types(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Test all operation types.
 
     This test ensures KeyError does not occur when accessing mutations by type.
@@ -17,5 +20,15 @@ def test_all_op_types(monkeypatch, tmp_path):
     shutil.copy(HERE / "all_op_types.py", tmp_path)
     monkeypatch.chdir(tmp_path)
 
-    cmds = ["mutatest", "-s", "all_op_types.py", "-t", "echo 'fake'", "-n", "500", "-m", "f"]
+    cmds: list[str] = [
+        "mutatest",
+        "-s",
+        "all_op_types.py",
+        "-t",
+        "echo 'fake'",
+        "-n",
+        "500",
+        "-m",
+        "f",
+    ]
     subprocess.run(cmds, capture_output=False, check=True)

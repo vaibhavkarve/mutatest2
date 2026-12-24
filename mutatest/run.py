@@ -17,12 +17,13 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from multiprocessing.pool import ApplyResult, Pool
 from operator import attrgetter
 from pathlib import Path
-from typing import Any, Final, NamedTuple
+from typing import Any, Final, NamedTuple, TypeAlias
 
 from mutatest import cache
-from mutatest.api import Genome, GenomeGroup, GenomeGroupTarget
+from mutatest.api import Genome, GenomeGroup, GenomeGroupTarget, Mutant
 from mutatest.transformers import LocIndex, get_mutations_for_target
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
@@ -69,7 +70,7 @@ class MutantTrialResult(NamedTuple):
     @property
     def status(self) -> str:
         """The status that the return code stands for, based on pytest return codes."""
-        trial_status = {0: "SURVIVED", 1: "DETECTED", 2: "ERROR", 3: "TIMEOUT"}
+        trial_status: dict[int, str] = {0: "SURVIVED", 1: "DETECTED", 2: "ERROR", 3: "TIMEOUT"}
         return trial_status.get(self.return_code, "UNKNOWN")
 
 
@@ -87,7 +88,9 @@ class BaselineTestException(Exception):
 
 
 # Used to define signature of trial runners for dispatcher
-TRIAL_RUNNER_TYPE = Callable[[Genome, LocIndex, Any, list[str], int | float], MutantTrialResult]
+TRIAL_RUNNER_TYPE: TypeAlias = Callable[
+    [Genome, LocIndex, Any, list[str], int | float], MutantTrialResult
+]
 
 ####################################################################################################
 # UTILITY FUNCTIONS
@@ -104,7 +107,7 @@ def colorize_output(output: str, color: str) -> str:
     Returns:
         colorized string, or original string for bad color choice.
     """
-    colors = {
+    colors: dict[str, str] = {
         "red": f"\033[91m{output}\033[0m",  # Red text
         "green": f"\033[92m{output}\033[0m",  # Green text
         "yellow": f"\033[93m{output}\033[0m",  # Yellow text
@@ -152,9 +155,11 @@ def clean_trial(src_loc: Path, test_cmds: list[str]) -> timedelta:
     LOGGER.info("Running clean trial")
 
     # clean trial will show output all the time for diagnostic purposes
-    start = datetime.now(tz=UTC)
-    clean_run = subprocess.run(test_cmds, capture_output=False, check=True)
-    end = datetime.now(tz=UTC)
+    start: datetime = datetime.now(tz=UTC)
+    clean_run: subprocess.CompletedProcess[bytes] = subprocess.run(
+        test_cmds, capture_output=False, check=True
+    )
+    end: datetime = datetime.now(tz=UTC)
 
     if clean_run.returncode != 0:
         raise BaselineTestException(
@@ -187,14 +192,14 @@ def get_sample(ggrp: GenomeGroup, ignore_coverage: bool) -> list[GenomeGroupTarg
         LOGGER.info("Ignoring coverage file for sample space creation.")
 
     try:
-        sample = ggrp.targets if ignore_coverage else ggrp.covered_targets
+        sample: set[GenomeGroupTarget] = ggrp.targets if ignore_coverage else ggrp.covered_targets
 
     except FileNotFoundError:
         LOGGER.info("Coverage file does not exist, proceeding to sample from all targets.")
         sample = ggrp.targets
 
     # sorted list used for repeat trials using random seed instead of set
-    sort_by_keys = attrgetter(
+    sort_by_keys: attrgetter[Any] = attrgetter(
         "source_path",
         "loc_idx.lineno",
         "loc_idx.col_offset",
@@ -221,7 +226,7 @@ def get_mutation_sample_locations(
     # set the mutation sample to the full sample space
     # then if max_trials is set and less than the size of the sample space
     # take a random sample without replacement
-    mutation_sample = sample_space
+    mutation_sample: list[GenomeGroupTarget] = sample_space
 
     # natural Falsey evaluation of n_locations=0 requires exact None check
     if n_locations <= 0:
@@ -261,7 +266,7 @@ def get_genome_group(src_loc: Path, config: Config) -> GenomeGroup:
     Returns:
         ``GenomeGroup`` based on ``src_loc`` and config.
     """
-    ggrp = GenomeGroup()
+    ggrp: GenomeGroup = GenomeGroup()
 
     # check if src_loc is a single file, otherwise assume it's a directory
     if src_loc.is_file():
@@ -276,6 +281,7 @@ def get_genome_group(src_loc: Path, config: Config) -> GenomeGroup:
         LOGGER.info("Category restriction, chosen categories: %s", sorted(config.filter_codes))
         ggrp.set_filter(filter_codes=config.filter_codes)
 
+    genome: Genome
     for genome in ggrp.values():
         LOGGER.info(
             "%s",
@@ -285,6 +291,7 @@ def get_genome_group(src_loc: Path, config: Config) -> GenomeGroup:
             ),
         )
 
+    e: Path
     for e in config.exclude_files:
         LOGGER.info("%s", colorize_output(f"{e.resolve()} excluded.", "yellow"))
 
@@ -328,7 +335,7 @@ def trial_output_check_break(
         def output_desc(self) -> str:
             return f"Result: {self.status.capitalize()} at "
 
-    switch_data = [
+    switch_data: list[SwitchDatum] = [
         SwitchDatum(status="SURVIVED", break_config_attr="break_on_survival", color="red"),
         SwitchDatum(status="DETECTED", break_config_attr="break_on_detected", color="green"),
         SwitchDatum(status="ERROR", break_config_attr="break_on_error", color="yellow"),
@@ -336,6 +343,7 @@ def trial_output_check_break(
         SwitchDatum(status="UNKNOWN", break_config_attr="break_on_unknown", color="yellow"),
     ]
 
+    switch_type: SwitchDatum
     for switch_type in switch_data:
         if trial_results.status == switch_type.status:
             LOGGER.info(
@@ -381,16 +389,16 @@ def create_mutation_run_trial(
     """
     LOGGER.debug("Running trial for %s", mutation_op)
 
-    mutant = genome.mutate(target_idx, mutation_op, write_cache=True)
+    mutant: Mutant = genome.mutate(target_idx, mutation_op, write_cache=True)
 
     try:
-        mutant_trial = subprocess.run(
+        mutant_trial: subprocess.CompletedProcess[bytes] = subprocess.run(
             test_cmds,
             capture_output=capture_output(LOGGER.getEffectiveLevel()),
             timeout=max_runtime,
             check=False,
         )
-        return_code = mutant_trial.returncode
+        return_code: int = mutant_trial.returncode
 
     except subprocess.TimeoutExpired:
         return_code = 3
@@ -428,14 +436,14 @@ def create_mutation_run_parallelcache_trial(
     cache.check_cache_invalidation_mode()
 
     # create the mutant without writing the cache
-    mutant = genome.mutate(target_idx, mutation_op, write_cache=False)
+    mutant: Mutant = genome.mutate(target_idx, mutation_op, write_cache=False)
 
     # set up parallel cache structure
-    parallel_cache = Path.cwd() / PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
-    resolved_source_parts = genome.source_file.resolve().parent.parts[1:]  # type: ignore
-    parallel_cfile = parallel_cache.joinpath(*resolved_source_parts) / mutant.cfile.name
+    parallel_cache: Path = Path.cwd() / PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
+    resolved_source_parts: tuple[str, ...] = genome.source_file.resolve().parent.parts[1:]  # type: ignore
+    parallel_cfile: Path = parallel_cache.joinpath(*resolved_source_parts) / mutant.cfile.name
 
-    bytecode = importlib._bootstrap_external._code_to_timestamp_pyc(  # type: ignore
+    bytecode: bytes = importlib._bootstrap_external._code_to_timestamp_pyc(  # type: ignore
         mutant.mutant_code, mutant.source_stats["mtime"], mutant.source_stats["size"]
     )
 
@@ -447,17 +455,17 @@ def create_mutation_run_parallelcache_trial(
         mutant.mode,
     )
 
-    copy_env = os.environ.copy()
+    copy_env: dict[str, str] = os.environ.copy()
     copy_env["PYTHONPYCACHEPREFIX"] = str(parallel_cache)
     try:
-        mutant_trial = subprocess.run(
+        mutant_trial: subprocess.CompletedProcess[bytes] = subprocess.run(
             test_cmds,
             env=copy_env,
             capture_output=capture_output(LOGGER.getEffectiveLevel()),
             timeout=max_runtime + MULTI_PROC_TIMEOUT_BUFFER,
             check=False,
         )
-        return_code = mutant_trial.returncode
+        return_code: int = mutant_trial.returncode
 
     except subprocess.TimeoutExpired:
         return_code = 3
@@ -515,10 +523,10 @@ def mutation_sample_dispatch(
     LOGGER.debug("MUTATION: %s", ggrp_target.loc_idx)
 
     while mutant_operations:
-        current_mutation = random.sample(list(mutant_operations), k=1)[0]
+        current_mutation: Any = random.sample(list(mutant_operations), k=1)[0]
         mutant_operations.remove(current_mutation)
 
-        trial_results = trial_runner(
+        trial_results: MutantTrialResult = trial_runner(
             ggrp[ggrp_target.source_path],
             ggrp_target.loc_idx,
             current_mutation,
@@ -553,17 +561,19 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
     Returns:
         ``ResultsSummary`` object of the mutation trials.
     """
-    start = datetime.now(tz=UTC)
+    start: datetime = datetime.now(tz=UTC)
 
     # Create a GenomeGroup from the source-location with config flags
-    ggrp = get_genome_group(src_loc, config)
+    ggrp: GenomeGroup = get_genome_group(src_loc, config)
 
     # Sample setup
     LOGGER.info("Setting random.seed to: %s", config.random_seed)
     random.seed(a=config.random_seed)
-    sample_space = get_sample(ggrp, config.ignore_coverage)
+    sample_space: list[GenomeGroupTarget] = get_sample(ggrp, config.ignore_coverage)
     LOGGER.info("Total sample space size: %s", len(sample_space))
-    mutation_sample = get_mutation_sample_locations(sample_space, config.n_locations)
+    mutation_sample: list[GenomeGroupTarget] = get_mutation_sample_locations(
+        sample_space, config.n_locations
+    )
 
     # Run trials through mutations
     LOGGER.info("Starting individual mutation trials!")
@@ -572,8 +582,9 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
     if config.multi_processing:
         LOGGER.info("Running parallel (multi-processor) dispatch mode. CPUs: %s", os.cpu_count())
 
+        pool: Pool
         with multiprocessing.Pool() as pool:
-            mp_results = pool.starmap_async(
+            mp_results: ApplyResult[list[list[MutantTrialResult]]] = pool.starmap_async(
                 mutation_sample_dispatch,
                 itertools.product(
                     mutation_sample,  # map each mutation_sample item as a tuple with other args
@@ -590,6 +601,7 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
     else:
         LOGGER.info("Running serial (single processor) dispatch mode.")
 
+        ggrp_target: GenomeGroupTarget
         for ggrp_target in mutation_sample:
             results.extend(
                 mutation_sample_dispatch(
@@ -601,7 +613,7 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
                 )
             )
 
-    end = datetime.now(tz=UTC)
+    end: datetime = datetime.now(tz=UTC)
 
     if PARALLEL_PYCACHE_DIR.exists():
         # The subfolders should be deleted as trials proceed making this directory empty

@@ -8,7 +8,7 @@ How to work on `mutatest2`. These rules apply to every change, whoever or whatev
 - After every change, run these three in this order, and fix each before moving on:
 
   ```shell
-  just lint       # ruff check (docstring and annotation rules) and ruff format --check
+  just lint       # ruff check, ruff format --check, and annotations of variables
   just typecheck  # ty
   just test       # pytest on Python 3.11 and 3.14, fails below 100% coverage
   ```
@@ -39,6 +39,10 @@ How to work on `mutatest2`. These rules apply to every change, whoever or whatev
 
 - Every public module, class and function outside `mutatest/tests/` has a Google-style docstring and
   full type annotations. ruff and ty enforce this.
+- Every variable has a type annotation too, everywhere in the repository, including tests and
+  benchmarks. Declare the variables of loops, `with ... as` and unpacking on a line of their own
+  before the statement: `path: Path`. `scripts/check_annotations.py` enforces this. Only the variables
+  of comprehensions, lambdas and `except ... as` are exempt, because Python can't annotate them.
 - Keep runtime dependencies to `coverage` alone. A runtime import of anything else must be declared
   in `pyproject.toml`. CI starts the built wheel in a clean environment to check this.
 - Don't read files from outside the `mutatest` folder at run time. They aren't in the wheel.

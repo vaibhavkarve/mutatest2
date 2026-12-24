@@ -14,10 +14,11 @@ install:
 update:
     uv sync --upgrade
 
-# Lint and check formatting with ruff.
+# Lint and check formatting with ruff, and check that every variable has a type annotation.
 lint:
     uv run ruff check .
     uv run ruff format --check .
+    uv run python scripts/check_annotations.py
 
 # Auto-fix lint issues and reformat the code with ruff.
 fmt:

@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 from py_compile import PycInvalidationMode
 
-LOGGER = logging.getLogger(__name__)
+LOGGER: logging.Logger = logging.getLogger(__name__)
 
 
 def check_cache_invalidation_mode() -> PycInvalidationMode:
@@ -56,10 +56,10 @@ def get_cache_file_loc(src_file: str | Path) -> Path:
     if not src_file:
         raise ValueError("src_file cannot be an empty string.")
 
-    cache_file = importlib.util.cache_from_source(str(src_file))  # type: ignore
+    cache_file: str = importlib.util.cache_from_source(str(src_file))  # type: ignore
 
     if os.path.islink(cache_file):
-        msg = (
+        msg: str = (
             "{} is a symlink and will be changed into a regular file if "
             "import writes a byte-compiled file to it"
         )
@@ -110,12 +110,13 @@ def remove_existing_cache_files(src_loc: Path) -> None:
         Returns:
             None
         """
-        cfile = get_cache_file_loc(srcfile.resolve())
+        cfile: Path = get_cache_file_loc(srcfile.resolve())
         if cfile.exists():
             LOGGER.debug("Removing cache file: %s", cfile)
             os.remove(str(cfile))
 
     if src_loc.is_dir():
+        srcfile: Path
         for srcfile in Path(src_loc).rglob("*.py"):
             remove_cfile(srcfile)
 
