@@ -473,7 +473,7 @@ class MutateBase(ast.NodeTransformer):
         return node
 
     def visit_Subscript(self, node: ast.Subscript) -> ast.AST:
-        """Subscript slice operations e.g., ``x[1:]`` or ``y[::2]``."""
+        """Subscript operations: slices e.g., ``x[1:]`` or ``y[::2]``, and indices, ``x[0]``."""
         self.generic_visit(node)
         idx = None
 
@@ -481,13 +481,7 @@ class MutateBase(ast.NodeTransformer):
         # Index is also a valid Subscript slice property
         slice = node.slice
         if not isinstance(slice, ast.Slice):
-            LOGGER.debug(
-                "visit_Subscript: %s: (%s, %s): not a slice node.",
-                self.src_file,
-                node.lineno,
-                node.col_offset,
-            )
-            return node
+            return self._visit_index(node)
 
         # Built "on the fly" based on the various conditions for operation types
         # The RangeChange options are added in the later if/else cases
@@ -540,6 +534,64 @@ class MutateBase(ast.NodeTransformer):
                 ast.copy_location(
                     ast.Subscript(value=node.value, slice=mutation, ctx=node.ctx), node
                 )
+            )
+
+        LOGGER.debug(
+            "visit_Subscript: %s: (%s, %s): no mutations applied.",
+            self.src_file,
+            node.lineno,
+            node.col_offset,
+        )
+        return node
+
+    def _visit_index(self, node: ast.Subscript) -> ast.AST:
+        """Subscripts with one whole number e.g., ``x[0]``, ``x[2]`` or ``x[-1]``."""
+        match node.slice:
+            # True and False are whole numbers in Python too. They belong to the Constant category.
+            case ast.Constant(value=int(value)) if not isinstance(value, bool):
+                op_type = "Index_NumPos" if value else "Index_NumZero"
+            # -0 is left out, because it is the same as 0.
+            case ast.UnaryOp(op=ast.USub(), operand=ast.Constant(value=int(value))) if value:
+                op_type = "Index_NumNeg"
+            case _:
+                op_type = None
+
+        if op_type is None:
+            LOGGER.debug(
+                "visit_Subscript: %s: (%s, %s): not a slice or a number.",
+                self.src_file,
+                node.lineno,
+                node.col_offset,
+            )
+            return node
+
+        index_mutations: dict[str, ast.expr] = {
+            "Index_NumZero": ast.Constant(value=0),
+            "Index_NumPos": ast.Constant(value=1),
+            "Index_NumNeg": ast.UnaryOp(op=ast.USub(), operand=ast.Constant(value=1)),
+        }
+
+        node_span = NodeSpan(node.slice)
+        idx = LocIndex(
+            ast_class="Index",
+            lineno=node_span.lineno,
+            col_offset=node_span.col_offset,
+            op_type=op_type,
+            end_lineno=node_span.end_lineno,
+            end_col_offset=node_span.end_col_offset,
+        )
+        self.locs.add(idx)
+
+        if idx == self.target_idx and self.mutation and not self.readonly:
+            LOGGER.debug(
+                "visit_Subscript: %s: mutating idx: %s with %s",
+                self.src_file,
+                self.target_idx,
+                self.mutation,
+            )
+            index = ast.copy_location(index_mutations[self.mutation], node.slice)
+            return ast.fix_missing_locations(
+                ast.copy_location(ast.Subscript(value=node.value, slice=index, ctx=node.ctx), node)
             )
 
         LOGGER.debug(
