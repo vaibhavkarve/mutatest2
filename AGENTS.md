@@ -20,9 +20,13 @@ How to work on `mutatest2`. These rules apply to every change, whoever or whatev
   `uv run pytest mutatest/tests/test_run.py --no-cov`. Skip the slow ones with `-m "not slow"`.
 - For a change that may affect speed, run `just bench-compare` and put its table in the pull
   request.
-- Add a line to `CHANGELOG.md` for every change that users can notice.
-- To release, run `just bump`, merge that pull request, and start the Release workflow by hand. Never
-  start it without being asked: a release on PyPI can't be undone.
+- Every merge to `main` publishes a new patch version to PyPI by itself, and that can't be undone.
+- A breaking change must not go out as a patch. Run `just bump major` and make the change on the
+  branch it creates, so that the merge releases that version as is. Changes that break users include
+  removing or renaming an option, a function or a setting, and dropping a Python version.
+- The release workflow writes the `CHANGELOG.md` section of each patch version from the commit titles
+  on `main` (git-cliff, `cliff.toml`). Write pull request titles as changelog lines, squash-merge, and
+  don't edit the changelog by hand, except to describe a version made with `just bump`.
 
 ## Attribution
 

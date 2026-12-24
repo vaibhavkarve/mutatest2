@@ -81,9 +81,15 @@ clean:
     rm -rf .hypothesis .coverage .benchmarks .mutatest_cache site dist
     find . -name __pycache__ -type d -prune -not -path "./.venv/*" -exec rm -rf {} +
 
-# Open a branch that bumps the version (patch, minor or major). Merge it, then run the Release
-# workflow from the Actions tab.
-bump type="patch":
+# Build the docs and push them to GitHub Pages. The Release workflow does this on every release; use
+# this for manual redeploys.
+publish:
+    uv run mkdocs gh-deploy --force --strict
+
+# Every merge to main releases a new patch version by itself (see .github/workflows/release.yml).
+# For a minor or major release, such as a breaking change, run this, describe the version in
+# CHANGELOG.md, and merge the new branch. That version is released as is, with no extra patch bump.
+bump type="major":
     # Refuse to run with uncommitted changes.
     git diff --quiet && git diff --cached --quiet
     git fetch origin main
