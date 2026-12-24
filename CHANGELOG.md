@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 4.0.7 (2026-12-24)
+
+- Make the index category find targets again.
+
 ### 4.0.6 (2026-12-24)
 
 - Build log messages only when they are printed.
