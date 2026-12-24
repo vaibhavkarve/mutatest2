@@ -11,6 +11,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
   are still mutated. There are fewer locations than before, so the same `--rseed` picks other ones and
   scores can change.
 
+### 4.0.9 (2026-12-24)
+
+- Explain a failing first test run instead of showing a traceback.
+
 ### 4.0.8 (2026-12-24)
 
 - Don't report an internal pytest error as a timeout.

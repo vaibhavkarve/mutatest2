@@ -190,7 +190,7 @@ def test_clean_trial_exception(binop_file, monkeypatch, returncode):
 
     monkeypatch.setattr(subprocess, "run", mock_subprocess_run)
 
-    with pytest.raises(BaselineTestException):
+    with pytest.raises(BaselineTestException, match=rf"exit code {returncode}\b"):
         run.clean_trial(binop_file.parent, ["pytest"])
 
 
