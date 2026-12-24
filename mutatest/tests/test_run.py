@@ -28,8 +28,9 @@ RETURN_CODE_MAPPINGS = [
     (0, "SURVIVED"),
     (1, "DETECTED"),
     (2, "ERROR"),
-    (3, "TIMEOUT"),
+    (3, "UNKNOWN"),
     (4, "UNKNOWN"),
+    (run.TIMEOUT_RETURN_CODE, "TIMEOUT"),
 ]
 
 
@@ -89,7 +90,7 @@ def test_parallel_trial_uses_its_own_cache(
     def mock_run_with_timeout(cmds, timeout, env):
         cache_folder = Path(env["PYTHONPYCACHEPREFIX"])
         calls.append((cmds, timeout, cache_folder, list(cache_folder.rglob("*.pyc"))))
-        return None if returncode == 3 else returncode
+        return None if returncode == run.TIMEOUT_RETURN_CODE else returncode
 
     monkeypatch.setattr(run, "run_with_timeout", mock_run_with_timeout)
 
@@ -150,6 +151,40 @@ def test_parallel_cache_folder_with_other_files_is_kept(binop_file, monkeypatch,
     assert other.exists()
 
 
+def order_of_trials(source, seed, parallel=False):
+    """The mutations that a run tries at each location, in order."""
+    config = Config(n_locations=9, random_seed=seed, multi_processing=parallel)
+    summary = run.run_mutation_trials(source, [sys.executable, "-c", ""], config)
+    return [(trial.mutant.src_idx.lineno, str(trial.mutant.mutation)) for trial in summary.results]
+
+
+def test_same_seed_gives_the_same_order_of_mutations(change_to_tmp):
+    """Also in parallel, where each worker has a random state of its own."""
+    source = Path("source.py")
+    source.write_text("a = 1 + 2\nb = 1 + 2\nc = a < b\n")
+
+    first = order_of_trials(source, seed=1)
+    assert order_of_trials(source, seed=1) == first
+    assert sorted(order_of_trials(source, seed=1, parallel=True)) == sorted(first)
+    assert order_of_trials(source, seed=1, parallel=True) == first
+    assert order_of_trials(source, seed=2) != first
+
+
+def test_order_of_mutations_does_not_depend_on_the_order_of_the_set(mock_LocIdx):
+    """The order of a set of types differs between processes. A dict keeps the order it is given."""
+    target = GenomeGroupTarget(Path("source.py"), mock_LocIdx)
+    one = dict.fromkeys([ast.Sub, ast.Mult, ast.Div])
+    other = dict.fromkeys([ast.Div, ast.Sub, ast.Mult])
+
+    assert run.order_of_mutations(one, target, 3) == run.order_of_mutations(other, target, 3)
+
+
+def test_order_of_mutations_varies_without_a_seed(mock_LocIdx):
+    target = GenomeGroupTarget(Path("source.py"), mock_LocIdx)
+    orders = {tuple(run.order_of_mutations(set(range(9)), target, None)) for _ in range(20)}
+    assert len(orders) > 1
+
+
 @pytest.mark.parametrize("returncode, expected_status", RETURN_CODE_MAPPINGS)
 def test_create_mutation_and_run_trial(
     returncode, expected_status, monkeypatch, binop_file, binop_Add_LocIdx
@@ -185,7 +220,7 @@ def test_clean_trial_exception(binop_file, monkeypatch, returncode):
 
     monkeypatch.setattr(subprocess, "run", mock_subprocess_run)
 
-    with pytest.raises(BaselineTestException):
+    with pytest.raises(BaselineTestException, match=rf"exit code {returncode}\b"):
         run.clean_trial(binop_file.parent, ["pytest"])
 
 
@@ -283,7 +318,7 @@ def test_get_genome_group_folder_and_file(tmp_path):
         (0, Config(break_on_survival=True)),
         (1, Config(break_on_detected=True)),
         (2, Config(break_on_error=True)),
-        (3, Config(break_on_timeout=True)),
+        (run.TIMEOUT_RETURN_CODE, Config(break_on_timeout=True)),
         (4, Config(break_on_unknown=True)),
     ],
     ids=["survival", "detected", "err", "timeout", "unknown"],  # err, not error, for pytest output
@@ -300,13 +335,14 @@ def test_break_on_check(return_code, config, mock_Mutant, mock_LocIdx):
     assert not result
 
 
-@pytest.mark.parametrize("return_code", range(5))
+@pytest.mark.parametrize("return_code", [0, 1, 2, run.TIMEOUT_RETURN_CODE, 4])
 def test_break_only_on_the_status_of_the_trial(return_code, mock_Mutant, mock_LocIdx):
     """The settings for the other statuses make no difference."""
     settings = ["survival", "detected", "error", "timeout", "unknown"]
+    codes = [0, 1, 2, run.TIMEOUT_RETURN_CODE, 4]
     config = Config()
     for i, name in enumerate(settings):
-        setattr(config, f"break_on_{name}", i != return_code)
+        setattr(config, f"break_on_{name}", codes[i] != return_code)
 
     trial = MutantTrialResult(mock_Mutant, return_code)
     assert not run.trial_output_check_break(trial, config, Path("a.py"), mock_LocIdx)
@@ -618,7 +654,7 @@ def test_run_mutation_trials_timeout(bot, exp_timeout_trials, sleep_timeout, cha
 
     # in all trials the status should be survivors or timeouts
     for mutant_trial in results_summary.results:
-        assert mutant_trial.return_code in {0, 3}
+        assert mutant_trial.return_code in {0, run.TIMEOUT_RETURN_CODE}
         if mutant_trial.return_code == 0:
             assert mutant_trial.status == "SURVIVED"
         else:
@@ -704,3 +740,24 @@ def test_windows_stops_the_tree_of_processes(monkeypatch):
     run.stop_process_group(process)
 
     assert commands == [["taskkill", "/F", "/T", "/PID", "123"]]
+
+
+@pytest.mark.parametrize(
+    "trial_runner", [run.create_mutation_run_trial, run.create_mutation_run_parallelcache_trial]
+)
+@pytest.mark.parametrize(
+    "code, status", [("import sys; sys.exit(3)", "UNKNOWN"), ("while True: pass", "TIMEOUT")]
+)
+def test_exit_code_3_is_not_a_timeout(
+    trial_runner, code, status, binop_file, binop_Add_LocIdx, change_to_tmp, monkeypatch
+):
+    """pytest exits with 3 after an internal error, which says nothing about the time it took."""
+    monkeypatch.setattr(run, "MULTI_PROC_TIMEOUT_BUFFER", 0)
+    trial = trial_runner(
+        genome=Genome(source_file=binop_file),
+        target_idx=binop_Add_LocIdx,
+        mutation_op=ast.Mult,
+        test_cmds=[sys.executable, "-c", code],
+        max_runtime=5 if status == "UNKNOWN" else 0.2,
+    )
+    assert trial.status == status

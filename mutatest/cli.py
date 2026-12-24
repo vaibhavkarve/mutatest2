@@ -761,6 +761,9 @@ def cli_main() -> None:
     previous_handlers = run.exit_on_signals()
     try:
         main(args)
+    except run.BaselineTestException as error:
+        # The output of the tests is already on the screen, so a traceback would only hide it.
+        sys.exit(f"\n{error}")
     finally:
         for number, handler in previous_handlers.items():
             signal.signal(number, handler)
