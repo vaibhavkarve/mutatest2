@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 4.0.6 (2026-12-24)
+
+- Build log messages only when they are printed.
+
 ### 4.0.5 (2026-12-24)
 
 - Read the coverage file once for a group of source files.
