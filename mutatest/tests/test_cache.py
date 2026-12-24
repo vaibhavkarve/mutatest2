@@ -146,14 +146,18 @@ def test_remove_existing_cache_files_from_folder(tmp_path):
         assert not tcf.exists()
 
 
-def test_remove_existing_cache_files_ignores_other_files(tmp_path):
-    """Files that are not Python source have no cache file to remove."""
-    other = tmp_path / "notes.txt"
+@pytest.mark.parametrize("name", ["notes.txt", "notes.a", "notes.zip"])
+def test_remove_existing_cache_files_ignores_other_files(tmp_path, name):
+    """Only Python source has a cache file to remove."""
+    other = tmp_path / name
     other.touch()
+    cache_file = get_cache_file_loc(other)
+    create_cache_dirs(cache_file)
+    cache_file.touch()
 
     remove_existing_cache_files(other)
 
-    assert other.exists()
+    assert cache_file.exists()
 
 
 ####################################################################################################

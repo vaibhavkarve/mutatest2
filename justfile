@@ -51,7 +51,7 @@ bench flags="":
     uv run pytest benchmarks --no-cov {{ flags }}
 
 # Time the benchmarks on another git ref and on the working tree, and print a Markdown table.
-# Both sides run the working tree's benchmarks. Example: just bench-compare v4.0.1
+# Both sides run the working tree's benchmarks. Example: just bench-compare HEAD~3
 bench-compare base="origin/main":
     #!/usr/bin/env bash
     set -euo pipefail

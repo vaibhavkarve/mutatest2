@@ -1,6 +1,7 @@
 """Tests for the cli module."""
 
 import argparse
+import contextlib
 import importlib.metadata
 from datetime import timedelta
 from pathlib import Path
@@ -15,6 +16,8 @@ from hypothesis import given
 import mutatest.cli
 from mutatest import cli
 from mutatest.cli import RunMode, SurvivingMutantException, TrialTimes
+from mutatest.run import MutantTrialResult
+from mutatest.transformers import CATEGORIES
 
 
 @pytest.fixture(scope="module")
@@ -559,3 +562,61 @@ def test_valid_arguments_are_stored():
     assert args.nlocations == 7
     assert args.only == []
     assert args.skip == ["bn"]
+
+
+@pytest.mark.parametrize(
+    "only, skip, expected",
+    [([], [], []), (["bn"], [], ["bn"]), ([], sorted(set(CATEGORIES.values()) - {"cp"}), ["cp"])],
+    ids=["neither", "only", "skip"],
+)
+def test_main_filters_categories_only_if_asked(
+    monkeypatch, mock_args, mock_results_summary, only, skip, expected
+):
+    """Without a choice of categories there is no filter."""
+    configs = []
+
+    def mock_run_mutation_trials(src_loc, test_cmds, config):
+        configs.append(config)
+        return mock_results_summary
+
+    monkeypatch.setattr(mutatest.cli.run, "clean_trial", lambda **kwargs: timedelta(seconds=3))
+    monkeypatch.setattr(mutatest.cli.run, "run_mutation_trials", mock_run_mutation_trials)
+
+    cli.main(mock_args._replace(only=only, skip=skip, output=None))
+
+    assert configs[0].filter_codes == expected
+
+
+@pytest.mark.parametrize("survivors, tolerance, stops", [(1, 2, False), (2, 2, True), (3, 2, True)])
+def test_survivor_tolerance(survivors, tolerance, stops, mock_Mutant):
+    """The run fails from the given number of survivors on."""
+    results = [MutantTrialResult(mock_Mutant, return_code=0)] * survivors
+
+    with pytest.raises(SurvivingMutantException) if stops else contextlib.nullcontext():
+        cli.exception_processing(tolerance, results)
+
+
+def test_summary_shows_a_partial_sample(mock_args, mock_TrialTimes):
+    """The share of locations is a percentage with two decimals."""
+    text = cli.cli_summary_report(Path("src"), mock_args, 1, 3, mock_TrialTimes)
+    assert "Location sample coverage: 33.33 %" in text
+
+
+def test_timeout_factor_limits():
+    """The limits themselves are allowed."""
+    assert cli.cli_args(["--timeout_factor", "1"], search_config_files=False).timeout_factor == 1
+
+    parser = argparse.ArgumentParser()
+    action = cli.get_constrained_float_action(min_val=1, max_val=3)
+    parser.add_argument("--number", type=float, action=action)
+    for value in ["1", "2", "3"]:
+        assert parser.parse_args(["--number", value]).number == float(value)
+
+
+def test_config_files_can_be_ignored(tmp_path, monkeypatch):
+    """The config file is not read if it is turned off."""
+    (tmp_path / "mutatest.ini").write_text("[mutatest]\nparallel = yes\n")
+    monkeypatch.chdir(tmp_path)
+
+    assert cli.cli_args([]).parallel
+    assert not cli.cli_args([], search_config_files=False).parallel

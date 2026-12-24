@@ -38,14 +38,21 @@ def test_plain_pytest_with_empty_cache(benchmark: BenchmarkFixture, small_projec
     benchmark.pedantic(run, rounds=5)
 
 
-@pytest.mark.benchmark(group="6 trials")
+@pytest.mark.benchmark(group="8 trials at 8 locations")
 @pytest.mark.parametrize("command", [NOTHING, PYTEST], ids=["nothing", "pytest"])
 @pytest.mark.parametrize("mode", ["serial", "parallel"])
 def test_trials(
     benchmark: BenchmarkFixture, small_project: Path, command: list[str], mode: str
 ) -> None:
-    config = Config(n_locations=1, ignore_coverage=True, multi_processing=mode == "parallel")
+    # One trial per location, whatever the result, because locations are what runs in parallel.
+    config = Config(
+        n_locations=8,
+        ignore_coverage=True,
+        break_on_detected=True,
+        break_on_survival=True,
+        multi_processing=mode == "parallel",
+    )
     summary = benchmark.pedantic(
         run_mutation_trials, args=(small_project / "add.py", command, config), rounds=3
     )
-    assert len(summary.results) == 6
+    assert len(summary.results) == 8

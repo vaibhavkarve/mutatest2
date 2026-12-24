@@ -1,1 +1,68 @@
-# TODO
+# Benchmarks
+
+This page shows where the time goes when you run mutatest2, and which options save the most.
+
+**In short:** almost all of the time is spent running your tests. Finding and creating mutants takes
+milliseconds for ordinary files. For a very fast test suite, `--parallel` gains nothing on 4 processors,
+because each trial starts with an empty cache.
+
+## How these were measured
+
+- mutatest2 4.0.2 on Python 3.11 and a 4-core Intel Xeon cloud machine, on 24 December 2026.
+- The source files are generated. Each function in them has 9 lines and 11 places to mutate.
+- Each time is the fastest of several rounds, in milliseconds. This machine is shared, and times
+  varied by up to a factor of 2 between runs. Use them as a guide to scale.
+
+You can run the same benchmarks with `just bench`.
+
+## Whole trials
+
+Here the tests are a small file with 8 tests, and there are 8 trials at 8 locations.
+
+| | Time in ms |
+| --- | ---: |
+| The tests alone, once | 244 |
+| The tests alone, once, with an empty cache | 832 |
+| 8 trials, one by one | 2,310 |
+| 8 trials with `--parallel` | 2,329 |
+| 8 trials of a command that does nothing, one by one | 83 |
+
+- **A trial costs about as much as running your tests.** Without tests to run, mutatest2 needs about
+  10 ms for each trial, and most of that is starting a process.
+- **Parallel trials start slowly.** Each has an [empty cache](theory.md#running-trials-side-by-side), so
+  Python compiles pytest and everything else again. That made one run of these tests take
+  3.4 times as long. Here it used up all that 4 processors gained.
+- **The slower your tests, the more `--parallel` helps**, because the extra time per trial stays about the
+  same.
+
+## Finding what to mutate
+
+| Time in ms | 99 lines | 999 lines | 4,995 lines |
+| --- | ---: | ---: | ---: |
+| Parse a file and find its locations | 1.6 | 16.9 | 102 |
+| The same, and keep only covered lines | 2.4 | 23 | 208 |
+| Filter known locations by category | 1.0 | 10.8 | 55 |
+
+A folder of 50 files with 99 lines each takes 113 ms.
+
+## Creating a mutant
+
+| Time in ms | 99 lines | 999 lines | 4,995 lines |
+| --- | ---: | ---: | ---: |
+| Mutate one location and compile the file | 4.0 | 47 | 296 |
+
+This grows with the length of the file, because mutatest2 copies and compiles the whole file for each
+mutant. It only matters for files of several thousand lines with very fast tests.
+
+## For developers
+
+To see whether a change makes mutatest2 faster or slower, run:
+
+```shell
+just bench-compare           # your working tree against origin/main
+just bench-compare HEAD~3    # against another commit
+```
+
+It runs the same benchmarks on both versions and prints a table. The *Benchmarks* workflow does this
+for every pull request that changes the code. It only reports, because the machines are too noisy to
+fail a pull request on.

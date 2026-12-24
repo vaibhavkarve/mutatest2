@@ -13,6 +13,7 @@ from mutatest.report import (
     get_status_summary,
     write_report,
 )
+from mutatest.run import MutantTrialResult, colorize_output
 
 
 @pytest.mark.parametrize("status", ["SURVIVED", "DETECTED", "ERROR", "TIMEOUT", "UNKNOWN"])
@@ -101,3 +102,18 @@ def test_write_report(tmp_path):
 
     with open(rpt_location) as f:
         assert f.read() == rpt_content
+
+
+def test_display_colors_match_the_status(mock_Mutant):
+    """Each status has its own colored section, and a status without mutants has none."""
+    codes = {"SURVIVED": 0, "DETECTED": 1, "ERROR": 2, "TIMEOUT": 3, "UNKNOWN": 4}
+    fields = {"SURVIVED": "survived", "DETECTED": "detected", "TIMEOUT": "timedout"}
+    colors = {"SURVIVED": "red", "DETECTED": "green", "TIMEOUT": "yellow"}
+
+    for status, code in codes.items():
+        _, display = analyze_mutant_trials([MutantTrialResult(mock_Mutant, return_code=code)])
+        section = build_report_section(status, [mock_Mutant])
+
+        for other, field in fields.items():
+            expected = colorize_output(section, colors[other]) if other == status else ""
+            assert getattr(display, field) == expected

@@ -59,6 +59,7 @@ def add_five_to_mult_mutant(binop_file, stdoutIO, binop_Add_LocIdx):
 
 def test_capture_output():
     """Quick utility test on capturing output for DEBUG log level 10."""
+    assert run.capture_output(0) is True
     assert run.capture_output(10) is False
     assert run.capture_output(20) is True
     assert run.capture_output(30) is True
@@ -120,6 +121,22 @@ def test_constant_condition_is_only_swapped(condition, mutation, monkeypatch, tm
     assert [trial.mutant.mutation for trial in summary.results] == [mutation]
 
 
+@pytest.mark.parametrize("stop, trials", [(True, 1), (False, 6)])
+def test_location_is_left_after_a_survivor_if_asked(stop, trials, monkeypatch, tmp_path):
+    """An addition has 6 mutations. The first survivor ends them only if the config says so."""
+    monkeypatch.setattr(
+        subprocess, "run", lambda *args, **kwargs: CompletedProcess(args="pytest", returncode=0)
+    )
+    monkeypatch.chdir(tmp_path)
+    source = tmp_path / "source.py"
+    source.write_text("a = 1 + 2\n")
+
+    config = Config(n_locations=1, break_on_survival=stop)
+    summary = run.run_mutation_trials(source, ["pytest"], config)
+
+    assert len(summary.results) == trials
+
+
 def test_parallel_cache_folder_with_other_files_is_kept(binop_file, monkeypatch, change_to_tmp):
     """Only an empty cache folder is removed after the trials."""
     monkeypatch.setattr(
@@ -163,11 +180,12 @@ def test_create_mutation_and_run_trial(
     assert trial.status == expected_status
 
 
-def test_clean_trial_exception(binop_file, monkeypatch):
+@pytest.mark.parametrize("returncode", [1, -9])
+def test_clean_trial_exception(binop_file, monkeypatch, returncode):
     """Ensure clean trial raises a BaselineTestException on non-zero returncode"""
 
     def mock_subprocess_run(*args, **kwargs):
-        return CompletedProcess(args="pytest", returncode=1)
+        return CompletedProcess(args="pytest", returncode=returncode)
 
     monkeypatch.setattr(subprocess, "run", mock_subprocess_run)
 
@@ -222,7 +240,7 @@ def test_get_mutation_sample_locations_ValueError(nloc, mock_LocIdx):
     """Zero and negative integer sample sizes raise a value error."""
     ggt = [GenomeGroupTarget(Path("src.py"), mock_LocIdx)]
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="n_locations"):
         _ = run.get_mutation_sample_locations(ggt, nloc)
 
 
@@ -284,6 +302,18 @@ def test_break_on_check(return_code, config, mock_Mutant, mock_LocIdx):
     # using the default Config has no break-on settings
     result = run.trial_output_check_break(mtr, Config(), Path("file.py"), mock_LocIdx)
     assert not result
+
+
+@pytest.mark.parametrize("return_code", range(5))
+def test_break_only_on_the_status_of_the_trial(return_code, mock_Mutant, mock_LocIdx):
+    """The settings for the other statuses make no difference."""
+    settings = ["survival", "detected", "error", "timeout", "unknown"]
+    config = Config()
+    for i, name in enumerate(settings):
+        setattr(config, f"break_on_{name}", i != return_code)
+
+    trial = MutantTrialResult(mock_Mutant, return_code)
+    assert not run.trial_output_check_break(trial, config, Path("a.py"), mock_LocIdx)
 
 
 ####################################################################################################
@@ -359,6 +389,7 @@ def test_run_mutation_trials_good_binop(
     )
 
     assert len(results_summary.results) == exp_trials
+    assert not run.PARALLEL_PYCACHE_DIR.exists()
 
     # in all trials the status should be detected
     for mutant_trial in results_summary.results:
