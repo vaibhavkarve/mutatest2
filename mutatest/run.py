@@ -5,6 +5,7 @@ for other customized running requirements. The ``Config`` data-class defines the
 parameters for the full trial suite. Sampling functions are defined here as well.
 """
 
+import contextlib
 import importlib
 import itertools
 import logging
@@ -12,9 +13,11 @@ import multiprocessing
 import os
 import random
 import shutil
+import signal
 import subprocess
+import sys
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from operator import attrgetter
@@ -132,6 +135,52 @@ def capture_output(log_level: int) -> bool:
 ####################################################################################################
 # CLEAN TRIAL RUNNING FUNCTIONS
 ####################################################################################################
+
+
+def run_with_timeout(
+    cmds: list[str], timeout: float, env: Mapping[str, str] | None = None
+) -> int | None:
+    """Run a command, and if it takes too long stop it and everything that it started.
+
+    The command gets a process group of its own, to tell its processes from ours. That is also why
+    Ctrl+C in the terminal doesn't reach it, so the group is stopped here for that as well.
+
+    Args:
+        cmds: the command
+        timeout: seconds to wait for the command
+        env: environment variables for the command, or None for those of this process
+
+    Returns:
+        The return code, or None if the command took too long.
+    """
+    output = subprocess.DEVNULL if capture_output(LOGGER.getEffectiveLevel()) else None
+    process = subprocess.Popen(cmds, env=env, stdout=output, stderr=output, start_new_session=True)
+    try:
+        return process.wait(timeout)
+    except subprocess.TimeoutExpired:
+        return None
+    finally:
+        if process.returncode is None:
+            stop_process_group(process)
+
+
+def stop_process_group(process: subprocess.Popen[bytes]) -> None:
+    """Stop a process that leads a process group, and everything that it started.
+
+    Args:
+        process: the process, started with ``start_new_session=True``
+
+    Returns:
+        None, returns when the process has ended.
+    """
+    if sys.platform == "win32":
+        # Windows has no process groups in this sense. This command finds the child processes.
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True)
+    else:
+        # The group may end by itself just before this. macOS then gives a permission error.
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(process.pid, signal.SIGKILL)
+    process.wait()
 
 
 def clean_trial(src_loc: Path, test_cmds: list[str]) -> timedelta:
@@ -383,16 +432,8 @@ def create_mutation_run_trial(
 
     mutant = genome.mutate(target_idx, mutation_op, write_cache=True)
 
-    try:
-        mutant_trial = subprocess.run(
-            test_cmds,
-            capture_output=capture_output(LOGGER.getEffectiveLevel()),
-            timeout=max_runtime,
-            check=False,
-        )
-        return_code = mutant_trial.returncode
-
-    except subprocess.TimeoutExpired:
+    return_code = run_with_timeout(test_cmds, timeout=max_runtime)
+    if return_code is None:
         return_code = 3
 
     cache.remove_existing_cache_files(mutant.src_file)
@@ -449,17 +490,10 @@ def create_mutation_run_parallelcache_trial(
 
     copy_env = os.environ.copy()
     copy_env["PYTHONPYCACHEPREFIX"] = str(parallel_cache)
-    try:
-        mutant_trial = subprocess.run(
-            test_cmds,
-            env=copy_env,
-            capture_output=capture_output(LOGGER.getEffectiveLevel()),
-            timeout=max_runtime + MULTI_PROC_TIMEOUT_BUFFER,
-            check=False,
-        )
-        return_code = mutant_trial.returncode
-
-    except subprocess.TimeoutExpired:
+    return_code = run_with_timeout(
+        test_cmds, timeout=max_runtime + MULTI_PROC_TIMEOUT_BUFFER, env=copy_env
+    )
+    if return_code is None:
         return_code = 3
 
     LOGGER.debug("Removing parallel cache file: %s", parallel_cache.parts[-1])
