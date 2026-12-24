@@ -36,7 +36,6 @@ from collections.abc import (
     MutableMapping,
     ValuesView,
 )
-from copy import deepcopy
 from pathlib import Path
 from typing import (
     Any,
@@ -129,6 +128,7 @@ class Genome:
         # to be modified directly.
         # Related to source files, AST, targets
         self._source_file = None
+        self._source: bytes | None = None
         self._ast: ast.Module | None = None
         self._targets: set[LocIndex] | None = None
 
@@ -193,8 +193,26 @@ class Genome:
     def source_file(self, value: str | Path | None) -> None:
         """Setter for the source_file that clears the AST and targets for recalculation."""
         self._source_file = Path(value) if value else None
+        self._source = None
         self._ast = None
         self._targets = None
+
+    def _parse(self) -> ast.Module:
+        """Parse the source into a new tree, which the caller is free to change.
+
+        The source is read only once, so every tree matches the targets even if the file changes.
+
+        Returns:
+            A new AST for the source file.
+
+        Raises:
+            TypeError: if ``source_file`` is not set.
+        """
+        if self._source is None:
+            if not self.source_file:
+                raise TypeError("Source_file property is set to NoneType.")
+            self._source = self.source_file.read_bytes()
+        return ast.parse(self._source)
 
     @property
     def ast(self) -> ast.Module:
@@ -209,11 +227,7 @@ class Genome:
             TypeError: if ``source_file`` is not set.
         """
         if self._ast is None:
-            if not self.source_file:
-                raise TypeError("Source_file property is set to NoneType.")
-
-            with open(self.source_file, "rb") as src_stream:
-                self._ast = ast.parse(src_stream.read())
+            self._ast = self._parse()
         return self._ast
 
     @property
@@ -319,7 +333,7 @@ class Genome:
         mutant_ast = MutateAST(
             target_idx=target_idx, mutation=mutation_op, src_file=self.source_file, readonly=False
         ).visit(
-            deepcopy(self.ast)  # deepcopy to avoid in-place modification of AST
+            self._parse()  # a new tree, because the visit changes it; parsing beats copying
         )
 
         # generate cache file pyc machinery for writing the __pycache__ file
