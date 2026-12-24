@@ -5,6 +5,12 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 4.1.0 (2026-12-24)
+
+- Skip type hints when looking for mutations. Defaults, decorators and assigned values next to a hint
+  are still mutated. There are fewer locations than before, so the same `--rseed` picks other ones and
+  scores can change.
+
 ### 4.0.6 (2026-12-24)
 
 - Build log messages only when they are printed.
