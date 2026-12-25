@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.1.9 (2026-12-25)
+
+- Count broken imports and crashes as detected.
+
 ### 5.1.8 (2026-12-25)
 
 - Skip conftest.py and test folders, and let --exclude take folders.
