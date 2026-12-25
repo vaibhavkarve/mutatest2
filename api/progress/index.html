@@ -55,6 +55,8 @@
     
       <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
     
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
@@ -80,7 +82,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#mutatest.progress" class="md-skip">
+        <a href="#mutatest2.progress" class="md-skip">
           Skip to content
         </a>
       
@@ -728,7 +730,7 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#mutatest.progress.ProgressBar" class="md-nav__link">
+  <a href="#mutatest2.progress.ProgressBar" class="md-nav__link">
     <span class="md-ellipsis">
       
         ProgressBar
@@ -739,7 +741,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#mutatest.progress.progress_bar" class="md-nav__link">
+  <a href="#mutatest2.progress.progress_bar" class="md-nav__link">
     <span class="md-ellipsis">
       
         progress_bar
@@ -847,7 +849,7 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#mutatest.progress.ProgressBar" class="md-nav__link">
+  <a href="#mutatest2.progress.ProgressBar" class="md-nav__link">
     <span class="md-ellipsis">
       
         ProgressBar
@@ -858,7 +860,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#mutatest.progress.progress_bar" class="md-nav__link">
+  <a href="#mutatest2.progress.progress_bar" class="md-nav__link">
     <span class="md-ellipsis">
       
         progress_bar
@@ -892,11 +894,11 @@
 
 
 
-<h1 id="mutatest.progress" class="doc doc-heading">
-            <span class="doc doc-object-name doc-module-name">mutatest.progress</span>
+<h1 id="mutatest2.progress" class="doc doc-heading">
+            <span class="doc doc-object-name doc-module-name">mutatest2.progress</span>
 
 
-<a href="#mutatest.progress" class="headerlink" title="Permanent link">&para;</a></h1>
+<a href="#mutatest2.progress" class="headerlink" title="Permanent link">&para;</a></h1>
 
     <div class="doc doc-contents first">
 
@@ -925,16 +927,16 @@
 
 
 
-<h2 id="mutatest.progress.ProgressBar" class="doc doc-heading">
+<h2 id="mutatest2.progress.ProgressBar" class="doc doc-heading">
             <span class="doc doc-object-name doc-class-name">ProgressBar</span>
 
 
-<a href="#mutatest.progress.ProgressBar" class="headerlink" title="Permanent link">&para;</a></h2>
+<a href="#mutatest2.progress.ProgressBar" class="headerlink" title="Permanent link">&para;</a></h2>
 
 
     <div class="doc doc-contents ">
             <p class="doc doc-class-bases">
-              Bases: <code><span title="mutatest.progress.BaseBar">BaseBar</span></code></p>
+              Bases: <code><span title="mutatest2.progress.BaseBar">BaseBar</span></code></p>
 
 
 
@@ -951,26 +953,26 @@ it needs neither.</p>
 
 
               <details class="mkdocstrings-source">
-                <summary>Source code in <code>mutatest/progress.py</code></summary>
-                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest.progress.ProgressBar--source--__codelineno-0-19">19</a></span>
-<span class="normal"><a href="#mutatest.progress.ProgressBar--source--__codelineno-0-20">20</a></span>
-<span class="normal"><a href="#mutatest.progress.ProgressBar--source--__codelineno-0-21">21</a></span>
-<span class="normal"><a href="#mutatest.progress.ProgressBar--source--__codelineno-0-22">22</a></span>
-<span class="normal"><a href="#mutatest.progress.ProgressBar--source--__codelineno-0-23">23</a></span>
-<span class="normal"><a href="#mutatest.progress.ProgressBar--source--__codelineno-0-24">24</a></span>
-<span class="normal"><a href="#mutatest.progress.ProgressBar--source--__codelineno-0-25">25</a></span>
-<span class="normal"><a href="#mutatest.progress.ProgressBar--source--__codelineno-0-26">26</a></span>
-<span class="normal"><a href="#mutatest.progress.ProgressBar--source--__codelineno-0-27">27</a></span>
-<span class="normal"><a href="#mutatest.progress.ProgressBar--source--__codelineno-0-28">28</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest.progress.ProgressBar--source--__codelineno-0-19" name="mutatest.progress.ProgressBar--source--__codelineno-0-19"></a><span class="k">class</span><span class="w"> </span><span class="nc">ProgressBar</span><span class="p">(</span><span class="n">BaseBar</span><span class="p">):</span>
-<a id="mutatest.progress.ProgressBar--source--__codelineno-0-20" name="mutatest.progress.ProgressBar--source--__codelineno-0-20"></a><span class="w">    </span><span class="sd">"""A progress bar that can't make a run hang when the run is stopped.</span>
-<a id="mutatest.progress.ProgressBar--source--__codelineno-0-21" name="mutatest.progress.ProgressBar--source--__codelineno-0-21"></a>
-<a id="mutatest.progress.ProgressBar--source--__codelineno-0-22" name="mutatest.progress.ProgressBar--source--__codelineno-0-22"></a><span class="sd">    By default tqdm starts a thread that refreshes the bar, and shares a lock with other processes.</span>
-<a id="mutatest.progress.ProgressBar--source--__codelineno-0-23" name="mutatest.progress.ProgressBar--source--__codelineno-0-23"></a><span class="sd">    A signal at the wrong moment could leave that lock taken. The bar changes once per location, so</span>
-<a id="mutatest.progress.ProgressBar--source--__codelineno-0-24" name="mutatest.progress.ProgressBar--source--__codelineno-0-24"></a><span class="sd">    it needs neither.</span>
-<a id="mutatest.progress.ProgressBar--source--__codelineno-0-25" name="mutatest.progress.ProgressBar--source--__codelineno-0-25"></a><span class="sd">    """</span>
-<a id="mutatest.progress.ProgressBar--source--__codelineno-0-26" name="mutatest.progress.ProgressBar--source--__codelineno-0-26"></a>
-<a id="mutatest.progress.ProgressBar--source--__codelineno-0-27" name="mutatest.progress.ProgressBar--source--__codelineno-0-27"></a>    <span class="n">monitor_interval</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
-<a id="mutatest.progress.ProgressBar--source--__codelineno-0-28" name="mutatest.progress.ProgressBar--source--__codelineno-0-28"></a>    <span class="n">_lock</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">RLock</span><span class="p">()</span>
+                <summary>Source code in <code>mutatest2/progress.py</code></summary>
+                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2.progress.ProgressBar--source--__codelineno-0-19">19</a></span>
+<span class="normal"><a href="#mutatest2.progress.ProgressBar--source--__codelineno-0-20">20</a></span>
+<span class="normal"><a href="#mutatest2.progress.ProgressBar--source--__codelineno-0-21">21</a></span>
+<span class="normal"><a href="#mutatest2.progress.ProgressBar--source--__codelineno-0-22">22</a></span>
+<span class="normal"><a href="#mutatest2.progress.ProgressBar--source--__codelineno-0-23">23</a></span>
+<span class="normal"><a href="#mutatest2.progress.ProgressBar--source--__codelineno-0-24">24</a></span>
+<span class="normal"><a href="#mutatest2.progress.ProgressBar--source--__codelineno-0-25">25</a></span>
+<span class="normal"><a href="#mutatest2.progress.ProgressBar--source--__codelineno-0-26">26</a></span>
+<span class="normal"><a href="#mutatest2.progress.ProgressBar--source--__codelineno-0-27">27</a></span>
+<span class="normal"><a href="#mutatest2.progress.ProgressBar--source--__codelineno-0-28">28</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2.progress.ProgressBar--source--__codelineno-0-19" name="mutatest2.progress.ProgressBar--source--__codelineno-0-19"></a><span class="k">class</span><span class="w"> </span><span class="nc">ProgressBar</span><span class="p">(</span><span class="n">BaseBar</span><span class="p">):</span>
+<a id="mutatest2.progress.ProgressBar--source--__codelineno-0-20" name="mutatest2.progress.ProgressBar--source--__codelineno-0-20"></a><span class="w">    </span><span class="sd">"""A progress bar that can't make a run hang when the run is stopped.</span>
+<a id="mutatest2.progress.ProgressBar--source--__codelineno-0-21" name="mutatest2.progress.ProgressBar--source--__codelineno-0-21"></a>
+<a id="mutatest2.progress.ProgressBar--source--__codelineno-0-22" name="mutatest2.progress.ProgressBar--source--__codelineno-0-22"></a><span class="sd">    By default tqdm starts a thread that refreshes the bar, and shares a lock with other processes.</span>
+<a id="mutatest2.progress.ProgressBar--source--__codelineno-0-23" name="mutatest2.progress.ProgressBar--source--__codelineno-0-23"></a><span class="sd">    A signal at the wrong moment could leave that lock taken. The bar changes once per location, so</span>
+<a id="mutatest2.progress.ProgressBar--source--__codelineno-0-24" name="mutatest2.progress.ProgressBar--source--__codelineno-0-24"></a><span class="sd">    it needs neither.</span>
+<a id="mutatest2.progress.ProgressBar--source--__codelineno-0-25" name="mutatest2.progress.ProgressBar--source--__codelineno-0-25"></a><span class="sd">    """</span>
+<a id="mutatest2.progress.ProgressBar--source--__codelineno-0-26" name="mutatest2.progress.ProgressBar--source--__codelineno-0-26"></a>
+<a id="mutatest2.progress.ProgressBar--source--__codelineno-0-27" name="mutatest2.progress.ProgressBar--source--__codelineno-0-27"></a>    <span class="n">monitor_interval</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
+<a id="mutatest2.progress.ProgressBar--source--__codelineno-0-28" name="mutatest2.progress.ProgressBar--source--__codelineno-0-28"></a>    <span class="n">_lock</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">RLock</span><span class="p">()</span>
 </code></pre></div></td></tr></table></div>
               </details>
 
@@ -999,11 +1001,11 @@ it needs neither.</p>
 <div class="doc doc-object doc-function">
 
 
-<h2 id="mutatest.progress.progress_bar" class="doc doc-heading">
+<h2 id="mutatest2.progress.progress_bar" class="doc doc-heading">
             <span class="doc doc-object-name doc-function-name">progress_bar</span>
 
 
-<a href="#mutatest.progress.progress_bar" class="headerlink" title="Permanent link">&para;</a></h2>
+<a href="#mutatest2.progress.progress_bar" class="headerlink" title="Permanent link">&para;</a></h2>
 <div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">progress_bar</span><span class="p">(</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">total</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">show</span><span class="p">:</span> <span class="nb">bool</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Generator</span><span class="p">[</span><span class="n">ProgressBar</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span>
@@ -1074,7 +1076,7 @@ stderr is not a terminal, as in continuous integration.</p>
       <tbody>
           <tr class="doc-section-item">
             <td>
-                  <code><a class="autorefs autorefs-internal" title="ProgressBar (mutatest.progress.ProgressBar)" href="#mutatest.progress.ProgressBar">ProgressBar</a></code>
+                  <code><a class="autorefs autorefs-internal" title="ProgressBar (mutatest2.progress.ProgressBar)" href="#mutatest2.progress.ProgressBar">ProgressBar</a></code>
             </td>
             <td>
               <div class="doc-md-description">
@@ -1087,64 +1089,64 @@ stderr is not a terminal, as in continuous integration.</p>
 
 
             <details class="mkdocstrings-source">
-              <summary>Source code in <code>mutatest/progress.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-31">31</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-32">32</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-33">33</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-34">34</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-35">35</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-36">36</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-37">37</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-38">38</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-39">39</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-40">40</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-41">41</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-42">42</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-43">43</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-44">44</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-45">45</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-46">46</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-47">47</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-48">48</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-49">49</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-50">50</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-51">51</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-52">52</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-53">53</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-54">54</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-55">55</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-56">56</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-57">57</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-58">58</a></span>
-<span class="normal"><a href="#mutatest.progress.progress_bar--source--__codelineno-0-59">59</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest.progress.progress_bar--source--__codelineno-0-31" name="mutatest.progress.progress_bar--source--__codelineno-0-31"></a><span class="nd">@contextlib</span><span class="o">.</span><span class="n">contextmanager</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-32" name="mutatest.progress.progress_bar--source--__codelineno-0-32"></a><span class="k">def</span><span class="w"> </span><span class="nf">progress_bar</span><span class="p">(</span><span class="n">total</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">show</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Generator</span><span class="p">[</span><span class="n">ProgressBar</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">]:</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-33" name="mutatest.progress.progress_bar--source--__codelineno-0-33"></a><span class="w">    </span><span class="sd">"""Show a progress bar below the log messages, until the end of the block.</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-34" name="mutatest.progress.progress_bar--source--__codelineno-0-34"></a>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-35" name="mutatest.progress.progress_bar--source--__codelineno-0-35"></a><span class="sd">    The bar goes to stderr, so it isn't part of a log that is saved from stdout. There is none if</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-36" name="mutatest.progress.progress_bar--source--__codelineno-0-36"></a><span class="sd">    stderr is not a terminal, as in continuous integration.</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-37" name="mutatest.progress.progress_bar--source--__codelineno-0-37"></a>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-38" name="mutatest.progress.progress_bar--source--__codelineno-0-38"></a><span class="sd">    Args:</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-39" name="mutatest.progress.progress_bar--source--__codelineno-0-39"></a><span class="sd">        total: the number of locations</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-40" name="mutatest.progress.progress_bar--source--__codelineno-0-40"></a><span class="sd">        show: whether to show the bar at all</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-41" name="mutatest.progress.progress_bar--source--__codelineno-0-41"></a>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-42" name="mutatest.progress.progress_bar--source--__codelineno-0-42"></a><span class="sd">    Yields:</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-43" name="mutatest.progress.progress_bar--source--__codelineno-0-43"></a><span class="sd">        The bar. Call its ``update`` method for each location that is finished.</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-44" name="mutatest.progress.progress_bar--source--__codelineno-0-44"></a><span class="sd">    """</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-45" name="mutatest.progress.progress_bar--source--__codelineno-0-45"></a>    <span class="n">bar</span><span class="p">:</span> <span class="n">ProgressBar</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-46" name="mutatest.progress.progress_bar--source--__codelineno-0-46"></a>    <span class="k">with</span> <span class="n">ProgressBar</span><span class="p">(</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-47" name="mutatest.progress.progress_bar--source--__codelineno-0-47"></a>        <span class="n">total</span><span class="o">=</span><span class="n">total</span><span class="p">,</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-48" name="mutatest.progress.progress_bar--source--__codelineno-0-48"></a>        <span class="n">desc</span><span class="o">=</span><span class="s2">"Mutating"</span><span class="p">,</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-49" name="mutatest.progress.progress_bar--source--__codelineno-0-49"></a>        <span class="n">unit</span><span class="o">=</span><span class="s2">"location"</span><span class="p">,</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-50" name="mutatest.progress.progress_bar--source--__codelineno-0-50"></a>        <span class="n">dynamic_ncols</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-51" name="mutatest.progress.progress_bar--source--__codelineno-0-51"></a>        <span class="n">disable</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">show</span> <span class="k">else</span> <span class="kc">True</span><span class="p">,</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-52" name="mutatest.progress.progress_bar--source--__codelineno-0-52"></a>    <span class="p">)</span> <span class="k">as</span> <span class="n">bar</span><span class="p">:</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-53" name="mutatest.progress.progress_bar--source--__codelineno-0-53"></a>        <span class="c1"># Otherwise a log message would end up in the middle of the bar.</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-54" name="mutatest.progress.progress_bar--source--__codelineno-0-54"></a>        <span class="k">with</span> <span class="p">(</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-55" name="mutatest.progress.progress_bar--source--__codelineno-0-55"></a>            <span class="n">contextlib</span><span class="o">.</span><span class="n">nullcontext</span><span class="p">()</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-56" name="mutatest.progress.progress_bar--source--__codelineno-0-56"></a>            <span class="k">if</span> <span class="n">bar</span><span class="o">.</span><span class="n">disable</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-57" name="mutatest.progress.progress_bar--source--__codelineno-0-57"></a>            <span class="k">else</span> <span class="n">logging_redirect_tqdm</span><span class="p">([</span><span class="n">logging</span><span class="o">.</span><span class="n">root</span><span class="p">],</span> <span class="n">tqdm_class</span><span class="o">=</span><span class="n">ProgressBar</span><span class="p">)</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-58" name="mutatest.progress.progress_bar--source--__codelineno-0-58"></a>        <span class="p">):</span>
-<a id="mutatest.progress.progress_bar--source--__codelineno-0-59" name="mutatest.progress.progress_bar--source--__codelineno-0-59"></a>            <span class="k">yield</span> <span class="n">bar</span>
+              <summary>Source code in <code>mutatest2/progress.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-31">31</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-32">32</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-33">33</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-34">34</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-35">35</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-36">36</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-37">37</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-38">38</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-39">39</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-40">40</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-41">41</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-42">42</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-43">43</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-44">44</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-45">45</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-46">46</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-47">47</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-48">48</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-49">49</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-50">50</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-51">51</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-52">52</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-53">53</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-54">54</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-55">55</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-56">56</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-57">57</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-58">58</a></span>
+<span class="normal"><a href="#mutatest2.progress.progress_bar--source--__codelineno-0-59">59</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2.progress.progress_bar--source--__codelineno-0-31" name="mutatest2.progress.progress_bar--source--__codelineno-0-31"></a><span class="nd">@contextlib</span><span class="o">.</span><span class="n">contextmanager</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-32" name="mutatest2.progress.progress_bar--source--__codelineno-0-32"></a><span class="k">def</span><span class="w"> </span><span class="nf">progress_bar</span><span class="p">(</span><span class="n">total</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">show</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Generator</span><span class="p">[</span><span class="n">ProgressBar</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">]:</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-33" name="mutatest2.progress.progress_bar--source--__codelineno-0-33"></a><span class="w">    </span><span class="sd">"""Show a progress bar below the log messages, until the end of the block.</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-34" name="mutatest2.progress.progress_bar--source--__codelineno-0-34"></a>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-35" name="mutatest2.progress.progress_bar--source--__codelineno-0-35"></a><span class="sd">    The bar goes to stderr, so it isn't part of a log that is saved from stdout. There is none if</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-36" name="mutatest2.progress.progress_bar--source--__codelineno-0-36"></a><span class="sd">    stderr is not a terminal, as in continuous integration.</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-37" name="mutatest2.progress.progress_bar--source--__codelineno-0-37"></a>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-38" name="mutatest2.progress.progress_bar--source--__codelineno-0-38"></a><span class="sd">    Args:</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-39" name="mutatest2.progress.progress_bar--source--__codelineno-0-39"></a><span class="sd">        total: the number of locations</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-40" name="mutatest2.progress.progress_bar--source--__codelineno-0-40"></a><span class="sd">        show: whether to show the bar at all</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-41" name="mutatest2.progress.progress_bar--source--__codelineno-0-41"></a>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-42" name="mutatest2.progress.progress_bar--source--__codelineno-0-42"></a><span class="sd">    Yields:</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-43" name="mutatest2.progress.progress_bar--source--__codelineno-0-43"></a><span class="sd">        The bar. Call its ``update`` method for each location that is finished.</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-44" name="mutatest2.progress.progress_bar--source--__codelineno-0-44"></a><span class="sd">    """</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-45" name="mutatest2.progress.progress_bar--source--__codelineno-0-45"></a>    <span class="n">bar</span><span class="p">:</span> <span class="n">ProgressBar</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-46" name="mutatest2.progress.progress_bar--source--__codelineno-0-46"></a>    <span class="k">with</span> <span class="n">ProgressBar</span><span class="p">(</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-47" name="mutatest2.progress.progress_bar--source--__codelineno-0-47"></a>        <span class="n">total</span><span class="o">=</span><span class="n">total</span><span class="p">,</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-48" name="mutatest2.progress.progress_bar--source--__codelineno-0-48"></a>        <span class="n">desc</span><span class="o">=</span><span class="s2">"Mutating"</span><span class="p">,</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-49" name="mutatest2.progress.progress_bar--source--__codelineno-0-49"></a>        <span class="n">unit</span><span class="o">=</span><span class="s2">"location"</span><span class="p">,</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-50" name="mutatest2.progress.progress_bar--source--__codelineno-0-50"></a>        <span class="n">dynamic_ncols</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-51" name="mutatest2.progress.progress_bar--source--__codelineno-0-51"></a>        <span class="n">disable</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">show</span> <span class="k">else</span> <span class="kc">True</span><span class="p">,</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-52" name="mutatest2.progress.progress_bar--source--__codelineno-0-52"></a>    <span class="p">)</span> <span class="k">as</span> <span class="n">bar</span><span class="p">:</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-53" name="mutatest2.progress.progress_bar--source--__codelineno-0-53"></a>        <span class="c1"># Otherwise a log message would end up in the middle of the bar.</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-54" name="mutatest2.progress.progress_bar--source--__codelineno-0-54"></a>        <span class="k">with</span> <span class="p">(</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-55" name="mutatest2.progress.progress_bar--source--__codelineno-0-55"></a>            <span class="n">contextlib</span><span class="o">.</span><span class="n">nullcontext</span><span class="p">()</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-56" name="mutatest2.progress.progress_bar--source--__codelineno-0-56"></a>            <span class="k">if</span> <span class="n">bar</span><span class="o">.</span><span class="n">disable</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-57" name="mutatest2.progress.progress_bar--source--__codelineno-0-57"></a>            <span class="k">else</span> <span class="n">logging_redirect_tqdm</span><span class="p">([</span><span class="n">logging</span><span class="o">.</span><span class="n">root</span><span class="p">],</span> <span class="n">tqdm_class</span><span class="o">=</span><span class="n">ProgressBar</span><span class="p">)</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-58" name="mutatest2.progress.progress_bar--source--__codelineno-0-58"></a>        <span class="p">):</span>
+<a id="mutatest2.progress.progress_bar--source--__codelineno-0-59" name="mutatest2.progress.progress_bar--source--__codelineno-0-59"></a>            <span class="k">yield</span> <span class="n">bar</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>

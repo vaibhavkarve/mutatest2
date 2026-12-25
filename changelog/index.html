@@ -53,6 +53,8 @@
     
       <link rel="stylesheet" href="../assets/_mkdocstrings.css">
     
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
     <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
@@ -801,6 +803,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#500" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.0.0
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#4113-2026-12-25" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1508,6 +1521,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#500" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.0.0
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#4113-2026-12-25" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2192,6 +2216,19 @@
 <p>Releases from 4.0.0 on are of <code>mutatest2</code>, the fork that Vaibhav Karve maintains. Earlier
 releases are of the original <a href="https://github.com/EvanKepner/mutatest"><code>mutatest</code></a> by Evan Kepner.</p>
 <h2 id="fork-releases">Fork releases<a class="headerlink" href="#fork-releases" title="Permanent link">&para;</a></h2>
+<h3 id="500">5.0.0<a class="headerlink" href="#500" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Breaking:</strong> use the name <code>mutatest2</code> everywhere, so that <code>mutatest</code> only means the original
+  library by Evan Kepner. To upgrade:<ul>
+<li>Run the <code>mutatest2</code> command instead of <code>mutatest</code>.</li>
+<li>Import from <code>mutatest2</code> instead of <code>mutatest</code>.</li>
+<li>Rename <code>mutatest.ini</code> to <code>mutatest2.ini</code>, and its <code>[mutatest]</code> section to <code>[mutatest2]</code>. In
+  <code>setup.cfg</code>, use <code>[mutatest2]</code> or <code>[tool:mutatest2]</code>. The old names are ignored.</li>
+<li>The cache folder of <code>--parallel</code> is now <code>.mutatest2_cache</code>. Update your <code>.gitignore</code>.</li>
+</ul>
+</li>
+<li>The logo of the docs site spells out the name.</li>
+</ul>
 <h3 id="4113-2026-12-25">4.1.13 (2026-12-25)<a class="headerlink" href="#4113-2026-12-25" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Annotate every variable and check it in CI.</li>

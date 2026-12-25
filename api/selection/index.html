@@ -55,6 +55,8 @@
     
       <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
     
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
     <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
@@ -80,7 +82,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#mutatest.selection" class="md-skip">
+        <a href="#mutatest2.selection" class="md-skip">
           Skip to content
         </a>
       
@@ -644,7 +646,7 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#mutatest.selection.find_tests" class="md-nav__link">
+  <a href="#mutatest2.selection.find_tests" class="md-nav__link">
     <span class="md-ellipsis">
       
         find_tests
@@ -655,7 +657,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#mutatest.selection.lines_in_functions" class="md-nav__link">
+  <a href="#mutatest2.selection.lines_in_functions" class="md-nav__link">
     <span class="md-ellipsis">
       
         lines_in_functions
@@ -666,7 +668,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#mutatest.selection.only_run" class="md-nav__link">
+  <a href="#mutatest2.selection.only_run" class="md-nav__link">
     <span class="md-ellipsis">
       
         only_run
@@ -677,7 +679,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#mutatest.selection.run_selected_tests" class="md-nav__link">
+  <a href="#mutatest2.selection.run_selected_tests" class="md-nav__link">
     <span class="md-ellipsis">
       
         run_selected_tests
@@ -688,7 +690,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#mutatest.selection.tests_of_contexts" class="md-nav__link">
+  <a href="#mutatest2.selection.tests_of_contexts" class="md-nav__link">
     <span class="md-ellipsis">
       
         tests_of_contexts
@@ -699,7 +701,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#mutatest.selection.trial_environment" class="md-nav__link">
+  <a href="#mutatest2.selection.trial_environment" class="md-nav__link">
     <span class="md-ellipsis">
       
         trial_environment
@@ -891,7 +893,7 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#mutatest.selection.find_tests" class="md-nav__link">
+  <a href="#mutatest2.selection.find_tests" class="md-nav__link">
     <span class="md-ellipsis">
       
         find_tests
@@ -902,7 +904,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#mutatest.selection.lines_in_functions" class="md-nav__link">
+  <a href="#mutatest2.selection.lines_in_functions" class="md-nav__link">
     <span class="md-ellipsis">
       
         lines_in_functions
@@ -913,7 +915,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#mutatest.selection.only_run" class="md-nav__link">
+  <a href="#mutatest2.selection.only_run" class="md-nav__link">
     <span class="md-ellipsis">
       
         only_run
@@ -924,7 +926,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#mutatest.selection.run_selected_tests" class="md-nav__link">
+  <a href="#mutatest2.selection.run_selected_tests" class="md-nav__link">
     <span class="md-ellipsis">
       
         run_selected_tests
@@ -935,7 +937,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#mutatest.selection.tests_of_contexts" class="md-nav__link">
+  <a href="#mutatest2.selection.tests_of_contexts" class="md-nav__link">
     <span class="md-ellipsis">
       
         tests_of_contexts
@@ -946,7 +948,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#mutatest.selection.trial_environment" class="md-nav__link">
+  <a href="#mutatest2.selection.trial_environment" class="md-nav__link">
     <span class="md-ellipsis">
       
         trial_environment
@@ -980,18 +982,18 @@
 
 
 
-<h1 id="mutatest.selection" class="doc doc-heading">
-            <span class="doc doc-object-name doc-module-name">mutatest.selection</span>
+<h1 id="mutatest2.selection" class="doc doc-heading">
+            <span class="doc doc-object-name doc-module-name">mutatest2.selection</span>
 
 
-<a href="#mutatest.selection" class="headerlink" title="Permanent link">&para;</a></h1>
+<a href="#mutatest2.selection" class="headerlink" title="Permanent link">&para;</a></h1>
 
     <div class="doc doc-contents first">
 
         <p>Choose the tests that reach a mutated line, so that a trial can leave out the others.</p>
 <p>Coverage can record which test ran which line, in what it calls contexts. <code>pytest --cov
 --cov-context=test</code> does this. <code>find_tests</code> reads them and <code>run_selected_tests</code> passes them on
-to pytest, through the plugin in <code>mutatest.pytest_plugin</code>.</p>
+to pytest, through the plugin in <code>mutatest2.pytest_plugin</code>.</p>
 <p>A test that is left out by mistake would make a mutant look like a survivor. So whenever it is not
 certain which tests reach a line, all of them run.</p>
 
@@ -1018,11 +1020,11 @@ certain which tests reach a line, all of them run.</p>
 <div class="doc doc-object doc-function">
 
 
-<h2 id="mutatest.selection.find_tests" class="doc doc-heading">
+<h2 id="mutatest2.selection.find_tests" class="doc doc-heading">
             <span class="doc doc-object-name doc-function-name">find_tests</span>
 
 
-<a href="#mutatest.selection.find_tests" class="headerlink" title="Permanent link">&para;</a></h2>
+<a href="#mutatest2.selection.find_tests" class="headerlink" title="Permanent link">&para;</a></h2>
 <div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">find_tests</span><span class="p">(</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">targets</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">GenomeGroupTarget</span><span class="p">],</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">genomes</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">Genome</span><span class="p">],</span>
@@ -1050,7 +1052,7 @@ certain which tests reach a line, all of them run.</p>
                 <code>targets</code>
             </td>
             <td>
-                  <code><span title="list">list</span>[<a class="autorefs autorefs-internal" title="GenomeGroupTarget (mutatest.api.GenomeGroupTarget)" href="../api/#mutatest.api.GenomeGroupTarget">GenomeGroupTarget</a>]</code>
+                  <code><span title="list">list</span>[<a class="autorefs autorefs-internal" title="GenomeGroupTarget (mutatest2.api.GenomeGroupTarget)" href="../api/#mutatest2.api.GenomeGroupTarget">GenomeGroupTarget</a>]</code>
             </td>
             <td>
               <div class="doc-md-description">
@@ -1066,7 +1068,7 @@ certain which tests reach a line, all of them run.</p>
                 <code>genomes</code>
             </td>
             <td>
-                  <code><span title="collections.abc.Mapping">Mapping</span>[<span title="pathlib.Path">Path</span>, <a class="autorefs autorefs-internal" title="Genome (mutatest.api.Genome)" href="../api/#mutatest.api.Genome">Genome</a>]</code>
+                  <code><span title="collections.abc.Mapping">Mapping</span>[<span title="pathlib.Path">Path</span>, <a class="autorefs autorefs-internal" title="Genome (mutatest2.api.Genome)" href="../api/#mutatest2.api.Genome">Genome</a>]</code>
             </td>
             <td>
               <div class="doc-md-description">
@@ -1092,7 +1094,7 @@ certain which tests reach a line, all of them run.</p>
       <tbody>
           <tr class="doc-section-item">
             <td>
-                  <code><span title="dict">dict</span>[<span title="tuple">tuple</span>[<span title="pathlib.Path">Path</span>, <a class="autorefs autorefs-internal" title="LocIndex (mutatest.transformers.LocIndex)" href="../transformers/#mutatest.transformers.LocIndex">LocIndex</a>], <span title="frozenset">frozenset</span>[<span title="str">str</span>]]</code>
+                  <code><span title="dict">dict</span>[<span title="tuple">tuple</span>[<span title="pathlib.Path">Path</span>, <a class="autorefs autorefs-internal" title="LocIndex (mutatest2.transformers.LocIndex)" href="../transformers/#mutatest2.transformers.LocIndex">LocIndex</a>], <span title="frozenset">frozenset</span>[<span title="str">str</span>]]</code>
             </td>
             <td>
               <div class="doc-md-description">
@@ -1105,86 +1107,86 @@ certain which tests reach a line, all of them run.</p>
 
 
             <details class="mkdocstrings-source">
-              <summary>Source code in <code>mutatest/selection.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-88"> 88</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-89"> 89</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-90"> 90</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-91"> 91</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-92"> 92</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-93"> 93</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-94"> 94</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-95"> 95</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-96"> 96</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-97"> 97</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-98"> 98</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-99"> 99</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-100">100</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-101">101</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-102">102</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-103">103</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-104">104</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-105">105</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-106">106</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-107">107</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-108">108</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-109">109</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-110">110</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-111">111</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-112">112</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-113">113</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-114">114</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-115">115</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-116">116</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-117">117</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-118">118</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-119">119</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-120">120</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-121">121</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-122">122</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-123">123</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-124">124</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-125">125</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-126">126</a></span>
-<span class="normal"><a href="#mutatest.selection.find_tests--source--__codelineno-0-127">127</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest.selection.find_tests--source--__codelineno-0-88" name="mutatest.selection.find_tests--source--__codelineno-0-88"></a><span class="k">def</span><span class="w"> </span><span class="nf">find_tests</span><span class="p">(</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-89" name="mutatest.selection.find_tests--source--__codelineno-0-89"></a>    <span class="n">targets</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">GenomeGroupTarget</span><span class="p">],</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">Genome</span><span class="p">]</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-90" name="mutatest.selection.find_tests--source--__codelineno-0-90"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">LocIndex</span><span class="p">],</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-91" name="mutatest.selection.find_tests--source--__codelineno-0-91"></a><span class="w">    </span><span class="sd">"""Find the tests that reach each of the targets.</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-92" name="mutatest.selection.find_tests--source--__codelineno-0-92"></a>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-93" name="mutatest.selection.find_tests--source--__codelineno-0-93"></a><span class="sd">    Args:</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-94" name="mutatest.selection.find_tests--source--__codelineno-0-94"></a><span class="sd">        targets: the locations to mutate</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-95" name="mutatest.selection.find_tests--source--__codelineno-0-95"></a><span class="sd">        genomes: the Genomes of the source files, whose coverage files hold the contexts</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-96" name="mutatest.selection.find_tests--source--__codelineno-0-96"></a>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-97" name="mutatest.selection.find_tests--source--__codelineno-0-97"></a><span class="sd">    Returns:</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-98" name="mutatest.selection.find_tests--source--__codelineno-0-98"></a><span class="sd">        The names of the tests for each target. Targets for which all tests must run are left out.</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-99" name="mutatest.selection.find_tests--source--__codelineno-0-99"></a><span class="sd">    """</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-100" name="mutatest.selection.find_tests--source--__codelineno-0-100"></a>    <span class="n">tests</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">LocIndex</span><span class="p">],</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-101" name="mutatest.selection.find_tests--source--__codelineno-0-101"></a>    <span class="n">readers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">CoverageData</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-102" name="mutatest.selection.find_tests--source--__codelineno-0-102"></a>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-103" name="mutatest.selection.find_tests--source--__codelineno-0-103"></a>    <span class="n">path</span><span class="p">:</span> <span class="n">Path</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-104" name="mutatest.selection.find_tests--source--__codelineno-0-104"></a>    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="p">{</span><span class="n">target</span><span class="o">.</span><span class="n">source_path</span> <span class="k">for</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">targets</span><span class="p">}:</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-105" name="mutatest.selection.find_tests--source--__codelineno-0-105"></a>        <span class="n">genome</span><span class="p">:</span> <span class="n">Genome</span> <span class="o">=</span> <span class="n">genomes</span><span class="p">[</span><span class="n">path</span><span class="p">]</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-106" name="mutatest.selection.find_tests--source--__codelineno-0-106"></a>        <span class="k">if</span> <span class="ow">not</span> <span class="n">genome</span><span class="o">.</span><span class="n">coverage_file</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">genome</span><span class="o">.</span><span class="n">coverage_file</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-107" name="mutatest.selection.find_tests--source--__codelineno-0-107"></a>            <span class="k">continue</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-108" name="mutatest.selection.find_tests--source--__codelineno-0-108"></a>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-109" name="mutatest.selection.find_tests--source--__codelineno-0-109"></a>        <span class="k">if</span> <span class="n">genome</span><span class="o">.</span><span class="n">coverage_file</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">readers</span><span class="p">:</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-110" name="mutatest.selection.find_tests--source--__codelineno-0-110"></a>            <span class="n">reader</span><span class="p">:</span> <span class="n">CoverageData</span> <span class="o">=</span> <span class="n">CoverageData</span><span class="p">(</span><span class="n">basename</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">genome</span><span class="o">.</span><span class="n">coverage_file</span><span class="o">.</span><span class="n">resolve</span><span class="p">()))</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-111" name="mutatest.selection.find_tests--source--__codelineno-0-111"></a>            <span class="n">reader</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-112" name="mutatest.selection.find_tests--source--__codelineno-0-112"></a>            <span class="n">readers</span><span class="p">[</span><span class="n">genome</span><span class="o">.</span><span class="n">coverage_file</span><span class="p">]</span> <span class="o">=</span> <span class="n">reader</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-113" name="mutatest.selection.find_tests--source--__codelineno-0-113"></a>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-114" name="mutatest.selection.find_tests--source--__codelineno-0-114"></a>        <span class="n">contexts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">readers</span><span class="p">[</span><span class="n">genome</span><span class="o">.</span><span class="n">coverage_file</span><span class="p">]</span><span class="o">.</span><span class="n">contexts_by_lineno</span><span class="p">(</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-115" name="mutatest.selection.find_tests--source--__codelineno-0-115"></a>            <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-116" name="mutatest.selection.find_tests--source--__codelineno-0-116"></a>        <span class="p">)</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-117" name="mutatest.selection.find_tests--source--__codelineno-0-117"></a>        <span class="n">in_functions</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="n">lines_in_functions</span><span class="p">(</span><span class="n">genome</span><span class="o">.</span><span class="n">ast</span><span class="p">)</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-118" name="mutatest.selection.find_tests--source--__codelineno-0-118"></a>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-119" name="mutatest.selection.find_tests--source--__codelineno-0-119"></a>        <span class="n">target</span><span class="p">:</span> <span class="n">GenomeGroupTarget</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-120" name="mutatest.selection.find_tests--source--__codelineno-0-120"></a>        <span class="k">for</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">targets</span><span class="p">:</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-121" name="mutatest.selection.find_tests--source--__codelineno-0-121"></a>            <span class="n">line</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">target</span><span class="o">.</span><span class="n">loc_idx</span><span class="o">.</span><span class="n">lineno</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-122" name="mutatest.selection.find_tests--source--__codelineno-0-122"></a>            <span class="k">if</span> <span class="n">target</span><span class="o">.</span><span class="n">source_path</span> <span class="o">==</span> <span class="n">path</span> <span class="ow">and</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">in_functions</span><span class="p">:</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-123" name="mutatest.selection.find_tests--source--__codelineno-0-123"></a>                <span class="n">found</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">tests_of_contexts</span><span class="p">(</span><span class="n">contexts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">line</span><span class="p">,</span> <span class="p">[]))</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-124" name="mutatest.selection.find_tests--source--__codelineno-0-124"></a>                <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-125" name="mutatest.selection.find_tests--source--__codelineno-0-125"></a>                    <span class="n">tests</span><span class="p">[</span><span class="n">path</span><span class="p">,</span> <span class="n">target</span><span class="o">.</span><span class="n">loc_idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">found</span>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-126" name="mutatest.selection.find_tests--source--__codelineno-0-126"></a>
-<a id="mutatest.selection.find_tests--source--__codelineno-0-127" name="mutatest.selection.find_tests--source--__codelineno-0-127"></a>    <span class="k">return</span> <span class="n">tests</span>
+              <summary>Source code in <code>mutatest2/selection.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-88"> 88</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-89"> 89</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-90"> 90</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-91"> 91</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-92"> 92</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-93"> 93</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-94"> 94</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-95"> 95</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-96"> 96</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-97"> 97</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-98"> 98</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-99"> 99</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-100">100</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-101">101</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-102">102</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-103">103</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-104">104</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-105">105</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-106">106</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-107">107</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-108">108</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-109">109</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-110">110</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-111">111</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-112">112</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-113">113</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-114">114</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-115">115</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-116">116</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-117">117</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-118">118</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-119">119</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-120">120</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-121">121</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-122">122</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-123">123</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-124">124</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-125">125</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-126">126</a></span>
+<span class="normal"><a href="#mutatest2.selection.find_tests--source--__codelineno-0-127">127</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2.selection.find_tests--source--__codelineno-0-88" name="mutatest2.selection.find_tests--source--__codelineno-0-88"></a><span class="k">def</span><span class="w"> </span><span class="nf">find_tests</span><span class="p">(</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-89" name="mutatest2.selection.find_tests--source--__codelineno-0-89"></a>    <span class="n">targets</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">GenomeGroupTarget</span><span class="p">],</span> <span class="n">genomes</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">Genome</span><span class="p">]</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-90" name="mutatest2.selection.find_tests--source--__codelineno-0-90"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">LocIndex</span><span class="p">],</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-91" name="mutatest2.selection.find_tests--source--__codelineno-0-91"></a><span class="w">    </span><span class="sd">"""Find the tests that reach each of the targets.</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-92" name="mutatest2.selection.find_tests--source--__codelineno-0-92"></a>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-93" name="mutatest2.selection.find_tests--source--__codelineno-0-93"></a><span class="sd">    Args:</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-94" name="mutatest2.selection.find_tests--source--__codelineno-0-94"></a><span class="sd">        targets: the locations to mutate</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-95" name="mutatest2.selection.find_tests--source--__codelineno-0-95"></a><span class="sd">        genomes: the Genomes of the source files, whose coverage files hold the contexts</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-96" name="mutatest2.selection.find_tests--source--__codelineno-0-96"></a>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-97" name="mutatest2.selection.find_tests--source--__codelineno-0-97"></a><span class="sd">    Returns:</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-98" name="mutatest2.selection.find_tests--source--__codelineno-0-98"></a><span class="sd">        The names of the tests for each target. Targets for which all tests must run are left out.</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-99" name="mutatest2.selection.find_tests--source--__codelineno-0-99"></a><span class="sd">    """</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-100" name="mutatest2.selection.find_tests--source--__codelineno-0-100"></a>    <span class="n">tests</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">LocIndex</span><span class="p">],</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-101" name="mutatest2.selection.find_tests--source--__codelineno-0-101"></a>    <span class="n">readers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">CoverageData</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-102" name="mutatest2.selection.find_tests--source--__codelineno-0-102"></a>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-103" name="mutatest2.selection.find_tests--source--__codelineno-0-103"></a>    <span class="n">path</span><span class="p">:</span> <span class="n">Path</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-104" name="mutatest2.selection.find_tests--source--__codelineno-0-104"></a>    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="p">{</span><span class="n">target</span><span class="o">.</span><span class="n">source_path</span> <span class="k">for</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">targets</span><span class="p">}:</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-105" name="mutatest2.selection.find_tests--source--__codelineno-0-105"></a>        <span class="n">genome</span><span class="p">:</span> <span class="n">Genome</span> <span class="o">=</span> <span class="n">genomes</span><span class="p">[</span><span class="n">path</span><span class="p">]</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-106" name="mutatest2.selection.find_tests--source--__codelineno-0-106"></a>        <span class="k">if</span> <span class="ow">not</span> <span class="n">genome</span><span class="o">.</span><span class="n">coverage_file</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">genome</span><span class="o">.</span><span class="n">coverage_file</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-107" name="mutatest2.selection.find_tests--source--__codelineno-0-107"></a>            <span class="k">continue</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-108" name="mutatest2.selection.find_tests--source--__codelineno-0-108"></a>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-109" name="mutatest2.selection.find_tests--source--__codelineno-0-109"></a>        <span class="k">if</span> <span class="n">genome</span><span class="o">.</span><span class="n">coverage_file</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">readers</span><span class="p">:</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-110" name="mutatest2.selection.find_tests--source--__codelineno-0-110"></a>            <span class="n">reader</span><span class="p">:</span> <span class="n">CoverageData</span> <span class="o">=</span> <span class="n">CoverageData</span><span class="p">(</span><span class="n">basename</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">genome</span><span class="o">.</span><span class="n">coverage_file</span><span class="o">.</span><span class="n">resolve</span><span class="p">()))</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-111" name="mutatest2.selection.find_tests--source--__codelineno-0-111"></a>            <span class="n">reader</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-112" name="mutatest2.selection.find_tests--source--__codelineno-0-112"></a>            <span class="n">readers</span><span class="p">[</span><span class="n">genome</span><span class="o">.</span><span class="n">coverage_file</span><span class="p">]</span> <span class="o">=</span> <span class="n">reader</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-113" name="mutatest2.selection.find_tests--source--__codelineno-0-113"></a>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-114" name="mutatest2.selection.find_tests--source--__codelineno-0-114"></a>        <span class="n">contexts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">readers</span><span class="p">[</span><span class="n">genome</span><span class="o">.</span><span class="n">coverage_file</span><span class="p">]</span><span class="o">.</span><span class="n">contexts_by_lineno</span><span class="p">(</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-115" name="mutatest2.selection.find_tests--source--__codelineno-0-115"></a>            <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">resolve</span><span class="p">())</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-116" name="mutatest2.selection.find_tests--source--__codelineno-0-116"></a>        <span class="p">)</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-117" name="mutatest2.selection.find_tests--source--__codelineno-0-117"></a>        <span class="n">in_functions</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="n">lines_in_functions</span><span class="p">(</span><span class="n">genome</span><span class="o">.</span><span class="n">ast</span><span class="p">)</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-118" name="mutatest2.selection.find_tests--source--__codelineno-0-118"></a>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-119" name="mutatest2.selection.find_tests--source--__codelineno-0-119"></a>        <span class="n">target</span><span class="p">:</span> <span class="n">GenomeGroupTarget</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-120" name="mutatest2.selection.find_tests--source--__codelineno-0-120"></a>        <span class="k">for</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">targets</span><span class="p">:</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-121" name="mutatest2.selection.find_tests--source--__codelineno-0-121"></a>            <span class="n">line</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">target</span><span class="o">.</span><span class="n">loc_idx</span><span class="o">.</span><span class="n">lineno</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-122" name="mutatest2.selection.find_tests--source--__codelineno-0-122"></a>            <span class="k">if</span> <span class="n">target</span><span class="o">.</span><span class="n">source_path</span> <span class="o">==</span> <span class="n">path</span> <span class="ow">and</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">in_functions</span><span class="p">:</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-123" name="mutatest2.selection.find_tests--source--__codelineno-0-123"></a>                <span class="n">found</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">tests_of_contexts</span><span class="p">(</span><span class="n">contexts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">line</span><span class="p">,</span> <span class="p">[]))</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-124" name="mutatest2.selection.find_tests--source--__codelineno-0-124"></a>                <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-125" name="mutatest2.selection.find_tests--source--__codelineno-0-125"></a>                    <span class="n">tests</span><span class="p">[</span><span class="n">path</span><span class="p">,</span> <span class="n">target</span><span class="o">.</span><span class="n">loc_idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">found</span>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-126" name="mutatest2.selection.find_tests--source--__codelineno-0-126"></a>
+<a id="mutatest2.selection.find_tests--source--__codelineno-0-127" name="mutatest2.selection.find_tests--source--__codelineno-0-127"></a>    <span class="k">return</span> <span class="n">tests</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -1194,11 +1196,11 @@ certain which tests reach a line, all of them run.</p>
 <div class="doc doc-object doc-function">
 
 
-<h2 id="mutatest.selection.lines_in_functions" class="doc doc-heading">
+<h2 id="mutatest2.selection.lines_in_functions" class="doc doc-heading">
             <span class="doc doc-object-name doc-function-name">lines_in_functions</span>
 
 
-<a href="#mutatest.selection.lines_in_functions" class="headerlink" title="Permanent link">&para;</a></h2>
+<a href="#mutatest2.selection.lines_in_functions" class="headerlink" title="Permanent link">&para;</a></h2>
 <div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">lines_in_functions</span><span class="p">(</span><span class="n">tree</span><span class="p">:</span> <span class="n">Module</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
 </code></pre></div>
 
@@ -1264,52 +1266,52 @@ that imports the module, although all later ones depend on that line too.</p>
 
 
             <details class="mkdocstrings-source">
-              <summary>Source code in <code>mutatest/selection.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-47">47</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-48">48</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-49">49</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-50">50</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-51">51</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-52">52</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-53">53</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-54">54</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-55">55</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-56">56</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-57">57</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-58">58</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-59">59</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-60">60</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-61">61</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-62">62</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-63">63</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-64">64</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-65">65</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-66">66</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-67">67</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-68">68</a></span>
-<span class="normal"><a href="#mutatest.selection.lines_in_functions--source--__codelineno-0-69">69</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest.selection.lines_in_functions--source--__codelineno-0-47" name="mutatest.selection.lines_in_functions--source--__codelineno-0-47"></a><span class="k">def</span><span class="w"> </span><span class="nf">lines_in_functions</span><span class="p">(</span><span class="n">tree</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">Module</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-48" name="mutatest.selection.lines_in_functions--source--__codelineno-0-48"></a><span class="w">    </span><span class="sd">"""Find the lines that only run when a function is called.</span>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-49" name="mutatest.selection.lines_in_functions--source--__codelineno-0-49"></a>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-50" name="mutatest.selection.lines_in_functions--source--__codelineno-0-50"></a><span class="sd">    Any other line runs once, when its module is imported. Coverage then only knows the first test</span>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-51" name="mutatest.selection.lines_in_functions--source--__codelineno-0-51"></a><span class="sd">    that imports the module, although all later ones depend on that line too.</span>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-52" name="mutatest.selection.lines_in_functions--source--__codelineno-0-52"></a>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-53" name="mutatest.selection.lines_in_functions--source--__codelineno-0-53"></a><span class="sd">    Args:</span>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-54" name="mutatest.selection.lines_in_functions--source--__codelineno-0-54"></a><span class="sd">        tree: the syntax tree of a source file</span>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-55" name="mutatest.selection.lines_in_functions--source--__codelineno-0-55"></a>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-56" name="mutatest.selection.lines_in_functions--source--__codelineno-0-56"></a><span class="sd">    Returns:</span>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-57" name="mutatest.selection.lines_in_functions--source--__codelineno-0-57"></a><span class="sd">        The line numbers in the bodies of functions</span>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-58" name="mutatest.selection.lines_in_functions--source--__codelineno-0-58"></a><span class="sd">    """</span>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-59" name="mutatest.selection.lines_in_functions--source--__codelineno-0-59"></a>    <span class="n">lines</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-60" name="mutatest.selection.lines_in_functions--source--__codelineno-0-60"></a>    <span class="n">node</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">AST</span>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-61" name="mutatest.selection.lines_in_functions--source--__codelineno-0-61"></a>    <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">ast</span><span class="o">.</span><span class="n">walk</span><span class="p">(</span><span class="n">tree</span><span class="p">):</span>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-62" name="mutatest.selection.lines_in_functions--source--__codelineno-0-62"></a>        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">FunctionDef</span> <span class="o">|</span> <span class="n">ast</span><span class="o">.</span><span class="n">AsyncFunctionDef</span><span class="p">):</span>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-63" name="mutatest.selection.lines_in_functions--source--__codelineno-0-63"></a>            <span class="n">first</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">stmt</span>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-64" name="mutatest.selection.lines_in_functions--source--__codelineno-0-64"></a>            <span class="n">last</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">stmt</span>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-65" name="mutatest.selection.lines_in_functions--source--__codelineno-0-65"></a>            <span class="n">first</span><span class="p">,</span> <span class="n">last</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">body</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">node</span><span class="o">.</span><span class="n">body</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-66" name="mutatest.selection.lines_in_functions--source--__codelineno-0-66"></a>            <span class="c1"># A body on the same line as the `def` shares it with code that runs on import.</span>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-67" name="mutatest.selection.lines_in_functions--source--__codelineno-0-67"></a>            <span class="n">start</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">lineno</span><span class="p">,</span> <span class="n">node</span><span class="o">.</span><span class="n">lineno</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-68" name="mutatest.selection.lines_in_functions--source--__codelineno-0-68"></a>            <span class="n">lines</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="p">(</span><span class="n">last</span><span class="o">.</span><span class="n">end_lineno</span> <span class="ow">or</span> <span class="n">last</span><span class="o">.</span><span class="n">lineno</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span>
-<a id="mutatest.selection.lines_in_functions--source--__codelineno-0-69" name="mutatest.selection.lines_in_functions--source--__codelineno-0-69"></a>    <span class="k">return</span> <span class="n">lines</span>
+              <summary>Source code in <code>mutatest2/selection.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-47">47</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-48">48</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-49">49</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-50">50</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-51">51</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-52">52</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-53">53</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-54">54</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-55">55</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-56">56</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-57">57</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-58">58</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-59">59</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-60">60</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-61">61</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-62">62</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-63">63</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-64">64</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-65">65</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-66">66</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-67">67</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-68">68</a></span>
+<span class="normal"><a href="#mutatest2.selection.lines_in_functions--source--__codelineno-0-69">69</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-47" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-47"></a><span class="k">def</span><span class="w"> </span><span class="nf">lines_in_functions</span><span class="p">(</span><span class="n">tree</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">Module</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-48" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-48"></a><span class="w">    </span><span class="sd">"""Find the lines that only run when a function is called.</span>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-49" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-49"></a>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-50" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-50"></a><span class="sd">    Any other line runs once, when its module is imported. Coverage then only knows the first test</span>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-51" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-51"></a><span class="sd">    that imports the module, although all later ones depend on that line too.</span>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-52" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-52"></a>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-53" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-53"></a><span class="sd">    Args:</span>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-54" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-54"></a><span class="sd">        tree: the syntax tree of a source file</span>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-55" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-55"></a>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-56" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-56"></a><span class="sd">    Returns:</span>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-57" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-57"></a><span class="sd">        The line numbers in the bodies of functions</span>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-58" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-58"></a><span class="sd">    """</span>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-59" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-59"></a>    <span class="n">lines</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-60" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-60"></a>    <span class="n">node</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">AST</span>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-61" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-61"></a>    <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">ast</span><span class="o">.</span><span class="n">walk</span><span class="p">(</span><span class="n">tree</span><span class="p">):</span>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-62" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-62"></a>        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">FunctionDef</span> <span class="o">|</span> <span class="n">ast</span><span class="o">.</span><span class="n">AsyncFunctionDef</span><span class="p">):</span>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-63" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-63"></a>            <span class="n">first</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">stmt</span>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-64" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-64"></a>            <span class="n">last</span><span class="p">:</span> <span class="n">ast</span><span class="o">.</span><span class="n">stmt</span>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-65" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-65"></a>            <span class="n">first</span><span class="p">,</span> <span class="n">last</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">body</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">node</span><span class="o">.</span><span class="n">body</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-66" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-66"></a>            <span class="c1"># A body on the same line as the `def` shares it with code that runs on import.</span>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-67" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-67"></a>            <span class="n">start</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">lineno</span><span class="p">,</span> <span class="n">node</span><span class="o">.</span><span class="n">lineno</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-68" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-68"></a>            <span class="n">lines</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="p">(</span><span class="n">last</span><span class="o">.</span><span class="n">end_lineno</span> <span class="ow">or</span> <span class="n">last</span><span class="o">.</span><span class="n">lineno</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span>
+<a id="mutatest2.selection.lines_in_functions--source--__codelineno-0-69" name="mutatest2.selection.lines_in_functions--source--__codelineno-0-69"></a>    <span class="k">return</span> <span class="n">lines</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -1319,11 +1321,11 @@ that imports the module, although all later ones depend on that line too.</p>
 <div class="doc doc-object doc-function">
 
 
-<h2 id="mutatest.selection.only_run" class="doc doc-heading">
+<h2 id="mutatest2.selection.only_run" class="doc doc-heading">
             <span class="doc doc-object-name doc-function-name">only_run</span>
 
 
-<a href="#mutatest.selection.only_run" class="headerlink" title="Permanent link">&para;</a></h2>
+<a href="#mutatest2.selection.only_run" class="headerlink" title="Permanent link">&para;</a></h2>
 <div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">only_run</span><span class="p">(</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">tests</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Generator</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span>
@@ -1389,52 +1391,52 @@ that imports the module, although all later ones depend on that line too.</p>
 
 
             <details class="mkdocstrings-source">
-              <summary>Source code in <code>mutatest/selection.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-130">130</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-131">131</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-132">132</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-133">133</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-134">134</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-135">135</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-136">136</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-137">137</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-138">138</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-139">139</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-140">140</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-141">141</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-142">142</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-143">143</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-144">144</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-145">145</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-146">146</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-147">147</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-148">148</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-149">149</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-150">150</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-151">151</a></span>
-<span class="normal"><a href="#mutatest.selection.only_run--source--__codelineno-0-152">152</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest.selection.only_run--source--__codelineno-0-130" name="mutatest.selection.only_run--source--__codelineno-0-130"></a><span class="nd">@contextlib</span><span class="o">.</span><span class="n">contextmanager</span>
-<a id="mutatest.selection.only_run--source--__codelineno-0-131" name="mutatest.selection.only_run--source--__codelineno-0-131"></a><span class="k">def</span><span class="w"> </span><span class="nf">only_run</span><span class="p">(</span><span class="n">tests</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Generator</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">]:</span>
-<a id="mutatest.selection.only_run--source--__codelineno-0-132" name="mutatest.selection.only_run--source--__codelineno-0-132"></a><span class="w">    </span><span class="sd">"""Make the test command of a trial in this block run only some tests, and stop at a failure.</span>
-<a id="mutatest.selection.only_run--source--__codelineno-0-133" name="mutatest.selection.only_run--source--__codelineno-0-133"></a>
-<a id="mutatest.selection.only_run--source--__codelineno-0-134" name="mutatest.selection.only_run--source--__codelineno-0-134"></a><span class="sd">    Args:</span>
-<a id="mutatest.selection.only_run--source--__codelineno-0-135" name="mutatest.selection.only_run--source--__codelineno-0-135"></a><span class="sd">        tests: the names of the tests in the form that pytest uses</span>
-<a id="mutatest.selection.only_run--source--__codelineno-0-136" name="mutatest.selection.only_run--source--__codelineno-0-136"></a>
-<a id="mutatest.selection.only_run--source--__codelineno-0-137" name="mutatest.selection.only_run--source--__codelineno-0-137"></a><span class="sd">    Yields:</span>
-<a id="mutatest.selection.only_run--source--__codelineno-0-138" name="mutatest.selection.only_run--source--__codelineno-0-138"></a><span class="sd">        None, while ``trial_environment`` includes the settings</span>
-<a id="mutatest.selection.only_run--source--__codelineno-0-139" name="mutatest.selection.only_run--source--__codelineno-0-139"></a><span class="sd">    """</span>
-<a id="mutatest.selection.only_run--source--__codelineno-0-140" name="mutatest.selection.only_run--source--__codelineno-0-140"></a>    <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span>
-<a id="mutatest.selection.only_run--source--__codelineno-0-141" name="mutatest.selection.only_run--source--__codelineno-0-141"></a>    <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">"mutatest-"</span><span class="p">)</span> <span class="k">as</span> <span class="n">folder</span><span class="p">:</span>
-<a id="mutatest.selection.only_run--source--__codelineno-0-142" name="mutatest.selection.only_run--source--__codelineno-0-142"></a>        <span class="n">file</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"tests.json"</span>
-<a id="mutatest.selection.only_run--source--__codelineno-0-143" name="mutatest.selection.only_run--source--__codelineno-0-143"></a>        <span class="n">file</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">tests</span><span class="p">)),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
-<a id="mutatest.selection.only_run--source--__codelineno-0-144" name="mutatest.selection.only_run--source--__codelineno-0-144"></a>
-<a id="mutatest.selection.only_run--source--__codelineno-0-145" name="mutatest.selection.only_run--source--__codelineno-0-145"></a>        <span class="n">options</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'PYTEST_ADDOPTS'</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">)</span><span class="si">}</span><span class="s2"> -x -p </span><span class="si">{</span><span class="n">pytest_plugin</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span>
-<a id="mutatest.selection.only_run--source--__codelineno-0-146" name="mutatest.selection.only_run--source--__codelineno-0-146"></a>        <span class="n">token</span><span class="p">:</span> <span class="n">Token</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="n">EXTRA_VARIABLES</span><span class="o">.</span><span class="n">set</span><span class="p">(</span>
-<a id="mutatest.selection.only_run--source--__codelineno-0-147" name="mutatest.selection.only_run--source--__codelineno-0-147"></a>            <span class="p">{</span><span class="s2">"PYTEST_ADDOPTS"</span><span class="p">:</span> <span class="n">options</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">pytest_plugin</span><span class="o">.</span><span class="n">FILE</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">file</span><span class="p">)}</span>
-<a id="mutatest.selection.only_run--source--__codelineno-0-148" name="mutatest.selection.only_run--source--__codelineno-0-148"></a>        <span class="p">)</span>
-<a id="mutatest.selection.only_run--source--__codelineno-0-149" name="mutatest.selection.only_run--source--__codelineno-0-149"></a>        <span class="k">try</span><span class="p">:</span>
-<a id="mutatest.selection.only_run--source--__codelineno-0-150" name="mutatest.selection.only_run--source--__codelineno-0-150"></a>            <span class="k">yield</span>
-<a id="mutatest.selection.only_run--source--__codelineno-0-151" name="mutatest.selection.only_run--source--__codelineno-0-151"></a>        <span class="k">finally</span><span class="p">:</span>
-<a id="mutatest.selection.only_run--source--__codelineno-0-152" name="mutatest.selection.only_run--source--__codelineno-0-152"></a>            <span class="n">EXTRA_VARIABLES</span><span class="o">.</span><span class="n">reset</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+              <summary>Source code in <code>mutatest2/selection.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-130">130</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-131">131</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-132">132</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-133">133</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-134">134</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-135">135</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-136">136</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-137">137</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-138">138</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-139">139</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-140">140</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-141">141</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-142">142</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-143">143</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-144">144</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-145">145</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-146">146</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-147">147</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-148">148</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-149">149</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-150">150</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-151">151</a></span>
+<span class="normal"><a href="#mutatest2.selection.only_run--source--__codelineno-0-152">152</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2.selection.only_run--source--__codelineno-0-130" name="mutatest2.selection.only_run--source--__codelineno-0-130"></a><span class="nd">@contextlib</span><span class="o">.</span><span class="n">contextmanager</span>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-131" name="mutatest2.selection.only_run--source--__codelineno-0-131"></a><span class="k">def</span><span class="w"> </span><span class="nf">only_run</span><span class="p">(</span><span class="n">tests</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Generator</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">]:</span>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-132" name="mutatest2.selection.only_run--source--__codelineno-0-132"></a><span class="w">    </span><span class="sd">"""Make the test command of a trial in this block run only some tests, and stop at a failure.</span>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-133" name="mutatest2.selection.only_run--source--__codelineno-0-133"></a>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-134" name="mutatest2.selection.only_run--source--__codelineno-0-134"></a><span class="sd">    Args:</span>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-135" name="mutatest2.selection.only_run--source--__codelineno-0-135"></a><span class="sd">        tests: the names of the tests in the form that pytest uses</span>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-136" name="mutatest2.selection.only_run--source--__codelineno-0-136"></a>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-137" name="mutatest2.selection.only_run--source--__codelineno-0-137"></a><span class="sd">    Yields:</span>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-138" name="mutatest2.selection.only_run--source--__codelineno-0-138"></a><span class="sd">        None, while ``trial_environment`` includes the settings</span>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-139" name="mutatest2.selection.only_run--source--__codelineno-0-139"></a><span class="sd">    """</span>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-140" name="mutatest2.selection.only_run--source--__codelineno-0-140"></a>    <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-141" name="mutatest2.selection.only_run--source--__codelineno-0-141"></a>    <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">"mutatest2-"</span><span class="p">)</span> <span class="k">as</span> <span class="n">folder</span><span class="p">:</span>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-142" name="mutatest2.selection.only_run--source--__codelineno-0-142"></a>        <span class="n">file</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"tests.json"</span>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-143" name="mutatest2.selection.only_run--source--__codelineno-0-143"></a>        <span class="n">file</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">tests</span><span class="p">)),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-144" name="mutatest2.selection.only_run--source--__codelineno-0-144"></a>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-145" name="mutatest2.selection.only_run--source--__codelineno-0-145"></a>        <span class="n">options</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'PYTEST_ADDOPTS'</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">)</span><span class="si">}</span><span class="s2"> -x -p </span><span class="si">{</span><span class="n">pytest_plugin</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-146" name="mutatest2.selection.only_run--source--__codelineno-0-146"></a>        <span class="n">token</span><span class="p">:</span> <span class="n">Token</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="n">EXTRA_VARIABLES</span><span class="o">.</span><span class="n">set</span><span class="p">(</span>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-147" name="mutatest2.selection.only_run--source--__codelineno-0-147"></a>            <span class="p">{</span><span class="s2">"PYTEST_ADDOPTS"</span><span class="p">:</span> <span class="n">options</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">pytest_plugin</span><span class="o">.</span><span class="n">FILE</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">file</span><span class="p">)}</span>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-148" name="mutatest2.selection.only_run--source--__codelineno-0-148"></a>        <span class="p">)</span>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-149" name="mutatest2.selection.only_run--source--__codelineno-0-149"></a>        <span class="k">try</span><span class="p">:</span>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-150" name="mutatest2.selection.only_run--source--__codelineno-0-150"></a>            <span class="k">yield</span>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-151" name="mutatest2.selection.only_run--source--__codelineno-0-151"></a>        <span class="k">finally</span><span class="p">:</span>
+<a id="mutatest2.selection.only_run--source--__codelineno-0-152" name="mutatest2.selection.only_run--source--__codelineno-0-152"></a>            <span class="n">EXTRA_VARIABLES</span><span class="o">.</span><span class="n">reset</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -1444,11 +1446,11 @@ that imports the module, although all later ones depend on that line too.</p>
 <div class="doc doc-object doc-function">
 
 
-<h2 id="mutatest.selection.run_selected_tests" class="doc doc-heading">
+<h2 id="mutatest2.selection.run_selected_tests" class="doc doc-heading">
             <span class="doc doc-object-name doc-function-name">run_selected_tests</span>
 
 
-<a href="#mutatest.selection.run_selected_tests" class="headerlink" title="Permanent link">&para;</a></h2>
+<a href="#mutatest2.selection.run_selected_tests" class="headerlink" title="Permanent link">&para;</a></h2>
 <div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">run_selected_tests</span><span class="p">(</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">trial_runner</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">tests</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">LocIndex</span><span class="p">],</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span>
@@ -1496,7 +1498,7 @@ that imports the module, although all later ones depend on that line too.</p>
                 <code>tests</code>
             </td>
             <td>
-                  <code><span title="collections.abc.Mapping">Mapping</span>[<span title="tuple">tuple</span>[<span title="pathlib.Path">Path</span>, <a class="autorefs autorefs-internal" title="LocIndex (mutatest.transformers.LocIndex)" href="../transformers/#mutatest.transformers.LocIndex">LocIndex</a>], <span title="frozenset">frozenset</span>[<span title="str">str</span>]]</code>
+                  <code><span title="collections.abc.Mapping">Mapping</span>[<span title="tuple">tuple</span>[<span title="pathlib.Path">Path</span>, <a class="autorefs autorefs-internal" title="LocIndex (mutatest2.transformers.LocIndex)" href="../transformers/#mutatest2.transformers.LocIndex">LocIndex</a>], <span title="frozenset">frozenset</span>[<span title="str">str</span>]]</code>
             </td>
             <td>
               <div class="doc-md-description">
@@ -1512,7 +1514,7 @@ that imports the module, although all later ones depend on that line too.</p>
                 <code>genome</code>
             </td>
             <td>
-                  <code><a class="autorefs autorefs-internal" title="Genome (mutatest.api.Genome)" href="../api/#mutatest.api.Genome">Genome</a></code>
+                  <code><a class="autorefs autorefs-internal" title="Genome (mutatest2.api.Genome)" href="../api/#mutatest2.api.Genome">Genome</a></code>
             </td>
             <td>
               <div class="doc-md-description">
@@ -1528,7 +1530,7 @@ that imports the module, although all later ones depend on that line too.</p>
                 <code>target_idx</code>
             </td>
             <td>
-                  <code><a class="autorefs autorefs-internal" title="LocIndex (mutatest.transformers.LocIndex)" href="../transformers/#mutatest.transformers.LocIndex">LocIndex</a></code>
+                  <code><a class="autorefs autorefs-internal" title="LocIndex (mutatest2.transformers.LocIndex)" href="../transformers/#mutatest2.transformers.LocIndex">LocIndex</a></code>
             </td>
             <td>
               <div class="doc-md-description">
@@ -1583,66 +1585,66 @@ that imports the module, although all later ones depend on that line too.</p>
 
 
             <details class="mkdocstrings-source">
-              <summary>Source code in <code>mutatest/selection.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-155">155</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-156">156</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-157">157</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-158">158</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-159">159</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-160">160</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-161">161</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-162">162</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-163">163</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-164">164</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-165">165</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-166">166</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-167">167</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-168">168</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-169">169</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-170">170</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-171">171</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-172">172</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-173">173</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-174">174</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-175">175</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-176">176</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-177">177</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-178">178</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-179">179</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-180">180</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-181">181</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-182">182</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-183">183</a></span>
-<span class="normal"><a href="#mutatest.selection.run_selected_tests--source--__codelineno-0-184">184</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest.selection.run_selected_tests--source--__codelineno-0-155" name="mutatest.selection.run_selected_tests--source--__codelineno-0-155"></a><span class="k">def</span><span class="w"> </span><span class="nf">run_selected_tests</span><span class="p">(</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-156" name="mutatest.selection.run_selected_tests--source--__codelineno-0-156"></a>    <span class="n">trial_runner</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-157" name="mutatest.selection.run_selected_tests--source--__codelineno-0-157"></a>    <span class="n">tests</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">LocIndex</span><span class="p">],</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-158" name="mutatest.selection.run_selected_tests--source--__codelineno-0-158"></a>    <span class="n">genome</span><span class="p">:</span> <span class="n">Genome</span><span class="p">,</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-159" name="mutatest.selection.run_selected_tests--source--__codelineno-0-159"></a>    <span class="n">target_idx</span><span class="p">:</span> <span class="n">LocIndex</span><span class="p">,</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-160" name="mutatest.selection.run_selected_tests--source--__codelineno-0-160"></a>    <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-161" name="mutatest.selection.run_selected_tests--source--__codelineno-0-161"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-162" name="mutatest.selection.run_selected_tests--source--__codelineno-0-162"></a><span class="w">    </span><span class="sd">"""Run a trial with only the tests that reach its location, if they are known.</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-163" name="mutatest.selection.run_selected_tests--source--__codelineno-0-163"></a>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-164" name="mutatest.selection.run_selected_tests--source--__codelineno-0-164"></a><span class="sd">    With the first two arguments set, this takes the place of the trial runner.</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-165" name="mutatest.selection.run_selected_tests--source--__codelineno-0-165"></a>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-166" name="mutatest.selection.run_selected_tests--source--__codelineno-0-166"></a><span class="sd">    Args:</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-167" name="mutatest.selection.run_selected_tests--source--__codelineno-0-167"></a><span class="sd">        trial_runner: the function that runs the trial</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-168" name="mutatest.selection.run_selected_tests--source--__codelineno-0-168"></a><span class="sd">        tests: the result of ``find_tests``</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-169" name="mutatest.selection.run_selected_tests--source--__codelineno-0-169"></a><span class="sd">        genome: the genome to mutate</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-170" name="mutatest.selection.run_selected_tests--source--__codelineno-0-170"></a><span class="sd">        target_idx: the mutation location</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-171" name="mutatest.selection.run_selected_tests--source--__codelineno-0-171"></a><span class="sd">        args: the other arguments of the trial runner</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-172" name="mutatest.selection.run_selected_tests--source--__codelineno-0-172"></a>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-173" name="mutatest.selection.run_selected_tests--source--__codelineno-0-173"></a><span class="sd">    Returns:</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-174" name="mutatest.selection.run_selected_tests--source--__codelineno-0-174"></a><span class="sd">        The result of the trial runner</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-175" name="mutatest.selection.run_selected_tests--source--__codelineno-0-175"></a><span class="sd">    """</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-176" name="mutatest.selection.run_selected_tests--source--__codelineno-0-176"></a>    <span class="n">selected</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="p">(</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-177" name="mutatest.selection.run_selected_tests--source--__codelineno-0-177"></a>        <span class="n">tests</span><span class="o">.</span><span class="n">get</span><span class="p">((</span><span class="n">genome</span><span class="o">.</span><span class="n">source_file</span><span class="p">,</span> <span class="n">target_idx</span><span class="p">))</span> <span class="k">if</span> <span class="n">genome</span><span class="o">.</span><span class="n">source_file</span> <span class="k">else</span> <span class="kc">None</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-178" name="mutatest.selection.run_selected_tests--source--__codelineno-0-178"></a>    <span class="p">)</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-179" name="mutatest.selection.run_selected_tests--source--__codelineno-0-179"></a>    <span class="k">if</span> <span class="n">selected</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-180" name="mutatest.selection.run_selected_tests--source--__codelineno-0-180"></a>        <span class="k">return</span> <span class="n">trial_runner</span><span class="p">(</span><span class="n">genome</span><span class="p">,</span> <span class="n">target_idx</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">)</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-181" name="mutatest.selection.run_selected_tests--source--__codelineno-0-181"></a>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-182" name="mutatest.selection.run_selected_tests--source--__codelineno-0-182"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Running </span><span class="si">%s</span><span class="s2"> tests for </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">selected</span><span class="p">),</span> <span class="n">target_idx</span><span class="p">)</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-183" name="mutatest.selection.run_selected_tests--source--__codelineno-0-183"></a>    <span class="k">with</span> <span class="n">only_run</span><span class="p">(</span><span class="n">selected</span><span class="p">):</span>
-<a id="mutatest.selection.run_selected_tests--source--__codelineno-0-184" name="mutatest.selection.run_selected_tests--source--__codelineno-0-184"></a>        <span class="k">return</span> <span class="n">trial_runner</span><span class="p">(</span><span class="n">genome</span><span class="p">,</span> <span class="n">target_idx</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">)</span>
+              <summary>Source code in <code>mutatest2/selection.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-155">155</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-156">156</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-157">157</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-158">158</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-159">159</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-160">160</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-161">161</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-162">162</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-163">163</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-164">164</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-165">165</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-166">166</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-167">167</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-168">168</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-169">169</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-170">170</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-171">171</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-172">172</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-173">173</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-174">174</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-175">175</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-176">176</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-177">177</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-178">178</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-179">179</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-180">180</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-181">181</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-182">182</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-183">183</a></span>
+<span class="normal"><a href="#mutatest2.selection.run_selected_tests--source--__codelineno-0-184">184</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-155" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-155"></a><span class="k">def</span><span class="w"> </span><span class="nf">run_selected_tests</span><span class="p">(</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-156" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-156"></a>    <span class="n">trial_runner</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-157" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-157"></a>    <span class="n">tests</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">LocIndex</span><span class="p">],</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-158" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-158"></a>    <span class="n">genome</span><span class="p">:</span> <span class="n">Genome</span><span class="p">,</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-159" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-159"></a>    <span class="n">target_idx</span><span class="p">:</span> <span class="n">LocIndex</span><span class="p">,</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-160" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-160"></a>    <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-161" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-161"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-162" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-162"></a><span class="w">    </span><span class="sd">"""Run a trial with only the tests that reach its location, if they are known.</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-163" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-163"></a>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-164" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-164"></a><span class="sd">    With the first two arguments set, this takes the place of the trial runner.</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-165" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-165"></a>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-166" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-166"></a><span class="sd">    Args:</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-167" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-167"></a><span class="sd">        trial_runner: the function that runs the trial</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-168" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-168"></a><span class="sd">        tests: the result of ``find_tests``</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-169" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-169"></a><span class="sd">        genome: the genome to mutate</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-170" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-170"></a><span class="sd">        target_idx: the mutation location</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-171" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-171"></a><span class="sd">        args: the other arguments of the trial runner</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-172" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-172"></a>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-173" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-173"></a><span class="sd">    Returns:</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-174" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-174"></a><span class="sd">        The result of the trial runner</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-175" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-175"></a><span class="sd">    """</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-176" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-176"></a>    <span class="n">selected</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="p">(</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-177" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-177"></a>        <span class="n">tests</span><span class="o">.</span><span class="n">get</span><span class="p">((</span><span class="n">genome</span><span class="o">.</span><span class="n">source_file</span><span class="p">,</span> <span class="n">target_idx</span><span class="p">))</span> <span class="k">if</span> <span class="n">genome</span><span class="o">.</span><span class="n">source_file</span> <span class="k">else</span> <span class="kc">None</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-178" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-178"></a>    <span class="p">)</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-179" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-179"></a>    <span class="k">if</span> <span class="n">selected</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-180" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-180"></a>        <span class="k">return</span> <span class="n">trial_runner</span><span class="p">(</span><span class="n">genome</span><span class="p">,</span> <span class="n">target_idx</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">)</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-181" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-181"></a>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-182" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-182"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Running </span><span class="si">%s</span><span class="s2"> tests for </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">selected</span><span class="p">),</span> <span class="n">target_idx</span><span class="p">)</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-183" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-183"></a>    <span class="k">with</span> <span class="n">only_run</span><span class="p">(</span><span class="n">selected</span><span class="p">):</span>
+<a id="mutatest2.selection.run_selected_tests--source--__codelineno-0-184" name="mutatest2.selection.run_selected_tests--source--__codelineno-0-184"></a>        <span class="k">return</span> <span class="n">trial_runner</span><span class="p">(</span><span class="n">genome</span><span class="p">,</span> <span class="n">target_idx</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">)</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -1652,11 +1654,11 @@ that imports the module, although all later ones depend on that line too.</p>
 <div class="doc doc-object doc-function">
 
 
-<h2 id="mutatest.selection.tests_of_contexts" class="doc doc-heading">
+<h2 id="mutatest2.selection.tests_of_contexts" class="doc doc-heading">
             <span class="doc doc-object-name doc-function-name">tests_of_contexts</span>
 
 
-<a href="#mutatest.selection.tests_of_contexts" class="headerlink" title="Permanent link">&para;</a></h2>
+<a href="#mutatest2.selection.tests_of_contexts" class="headerlink" title="Permanent link">&para;</a></h2>
 <div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">tests_of_contexts</span><span class="p">(</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">contexts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
@@ -1742,34 +1744,34 @@ that imports the module, although all later ones depend on that line too.</p>
 
 
             <details class="mkdocstrings-source">
-              <summary>Source code in <code>mutatest/selection.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest.selection.tests_of_contexts--source--__codelineno-0-72">72</a></span>
-<span class="normal"><a href="#mutatest.selection.tests_of_contexts--source--__codelineno-0-73">73</a></span>
-<span class="normal"><a href="#mutatest.selection.tests_of_contexts--source--__codelineno-0-74">74</a></span>
-<span class="normal"><a href="#mutatest.selection.tests_of_contexts--source--__codelineno-0-75">75</a></span>
-<span class="normal"><a href="#mutatest.selection.tests_of_contexts--source--__codelineno-0-76">76</a></span>
-<span class="normal"><a href="#mutatest.selection.tests_of_contexts--source--__codelineno-0-77">77</a></span>
-<span class="normal"><a href="#mutatest.selection.tests_of_contexts--source--__codelineno-0-78">78</a></span>
-<span class="normal"><a href="#mutatest.selection.tests_of_contexts--source--__codelineno-0-79">79</a></span>
-<span class="normal"><a href="#mutatest.selection.tests_of_contexts--source--__codelineno-0-80">80</a></span>
-<span class="normal"><a href="#mutatest.selection.tests_of_contexts--source--__codelineno-0-81">81</a></span>
-<span class="normal"><a href="#mutatest.selection.tests_of_contexts--source--__codelineno-0-82">82</a></span>
-<span class="normal"><a href="#mutatest.selection.tests_of_contexts--source--__codelineno-0-83">83</a></span>
-<span class="normal"><a href="#mutatest.selection.tests_of_contexts--source--__codelineno-0-84">84</a></span>
-<span class="normal"><a href="#mutatest.selection.tests_of_contexts--source--__codelineno-0-85">85</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest.selection.tests_of_contexts--source--__codelineno-0-72" name="mutatest.selection.tests_of_contexts--source--__codelineno-0-72"></a><span class="k">def</span><span class="w"> </span><span class="nf">tests_of_contexts</span><span class="p">(</span><span class="n">contexts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<a id="mutatest.selection.tests_of_contexts--source--__codelineno-0-73" name="mutatest.selection.tests_of_contexts--source--__codelineno-0-73"></a><span class="w">    </span><span class="sd">"""Get the names of the tests from the contexts of a line.</span>
-<a id="mutatest.selection.tests_of_contexts--source--__codelineno-0-74" name="mutatest.selection.tests_of_contexts--source--__codelineno-0-74"></a>
-<a id="mutatest.selection.tests_of_contexts--source--__codelineno-0-75" name="mutatest.selection.tests_of_contexts--source--__codelineno-0-75"></a><span class="sd">    Args:</span>
-<a id="mutatest.selection.tests_of_contexts--source--__codelineno-0-76" name="mutatest.selection.tests_of_contexts--source--__codelineno-0-76"></a><span class="sd">        contexts: the contexts in which the line ran</span>
-<a id="mutatest.selection.tests_of_contexts--source--__codelineno-0-77" name="mutatest.selection.tests_of_contexts--source--__codelineno-0-77"></a>
-<a id="mutatest.selection.tests_of_contexts--source--__codelineno-0-78" name="mutatest.selection.tests_of_contexts--source--__codelineno-0-78"></a><span class="sd">    Returns:</span>
-<a id="mutatest.selection.tests_of_contexts--source--__codelineno-0-79" name="mutatest.selection.tests_of_contexts--source--__codelineno-0-79"></a><span class="sd">        The names of the tests in the form that pytest uses, or None if all tests must run. That is</span>
-<a id="mutatest.selection.tests_of_contexts--source--__codelineno-0-80" name="mutatest.selection.tests_of_contexts--source--__codelineno-0-80"></a><span class="sd">        the case if the line also ran outside of a test, such as in a fixture. pytest-cov only</span>
-<a id="mutatest.selection.tests_of_contexts--source--__codelineno-0-81" name="mutatest.selection.tests_of_contexts--source--__codelineno-0-81"></a><span class="sd">        records the first of the tests that share a fixture.</span>
-<a id="mutatest.selection.tests_of_contexts--source--__codelineno-0-82" name="mutatest.selection.tests_of_contexts--source--__codelineno-0-82"></a><span class="sd">    """</span>
-<a id="mutatest.selection.tests_of_contexts--source--__codelineno-0-83" name="mutatest.selection.tests_of_contexts--source--__codelineno-0-83"></a>    <span class="k">if</span> <span class="ow">not</span> <span class="n">contexts</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">context</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="n">RUN_PHASE</span><span class="p">)</span> <span class="k">for</span> <span class="n">context</span> <span class="ow">in</span> <span class="n">contexts</span><span class="p">):</span>
-<a id="mutatest.selection.tests_of_contexts--source--__codelineno-0-84" name="mutatest.selection.tests_of_contexts--source--__codelineno-0-84"></a>        <span class="k">return</span> <span class="kc">None</span>
-<a id="mutatest.selection.tests_of_contexts--source--__codelineno-0-85" name="mutatest.selection.tests_of_contexts--source--__codelineno-0-85"></a>    <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">context</span><span class="o">.</span><span class="n">removesuffix</span><span class="p">(</span><span class="n">RUN_PHASE</span><span class="p">)</span> <span class="k">for</span> <span class="n">context</span> <span class="ow">in</span> <span class="n">contexts</span><span class="p">)</span>
+              <summary>Source code in <code>mutatest2/selection.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2.selection.tests_of_contexts--source--__codelineno-0-72">72</a></span>
+<span class="normal"><a href="#mutatest2.selection.tests_of_contexts--source--__codelineno-0-73">73</a></span>
+<span class="normal"><a href="#mutatest2.selection.tests_of_contexts--source--__codelineno-0-74">74</a></span>
+<span class="normal"><a href="#mutatest2.selection.tests_of_contexts--source--__codelineno-0-75">75</a></span>
+<span class="normal"><a href="#mutatest2.selection.tests_of_contexts--source--__codelineno-0-76">76</a></span>
+<span class="normal"><a href="#mutatest2.selection.tests_of_contexts--source--__codelineno-0-77">77</a></span>
+<span class="normal"><a href="#mutatest2.selection.tests_of_contexts--source--__codelineno-0-78">78</a></span>
+<span class="normal"><a href="#mutatest2.selection.tests_of_contexts--source--__codelineno-0-79">79</a></span>
+<span class="normal"><a href="#mutatest2.selection.tests_of_contexts--source--__codelineno-0-80">80</a></span>
+<span class="normal"><a href="#mutatest2.selection.tests_of_contexts--source--__codelineno-0-81">81</a></span>
+<span class="normal"><a href="#mutatest2.selection.tests_of_contexts--source--__codelineno-0-82">82</a></span>
+<span class="normal"><a href="#mutatest2.selection.tests_of_contexts--source--__codelineno-0-83">83</a></span>
+<span class="normal"><a href="#mutatest2.selection.tests_of_contexts--source--__codelineno-0-84">84</a></span>
+<span class="normal"><a href="#mutatest2.selection.tests_of_contexts--source--__codelineno-0-85">85</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2.selection.tests_of_contexts--source--__codelineno-0-72" name="mutatest2.selection.tests_of_contexts--source--__codelineno-0-72"></a><span class="k">def</span><span class="w"> </span><span class="nf">tests_of_contexts</span><span class="p">(</span><span class="n">contexts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<a id="mutatest2.selection.tests_of_contexts--source--__codelineno-0-73" name="mutatest2.selection.tests_of_contexts--source--__codelineno-0-73"></a><span class="w">    </span><span class="sd">"""Get the names of the tests from the contexts of a line.</span>
+<a id="mutatest2.selection.tests_of_contexts--source--__codelineno-0-74" name="mutatest2.selection.tests_of_contexts--source--__codelineno-0-74"></a>
+<a id="mutatest2.selection.tests_of_contexts--source--__codelineno-0-75" name="mutatest2.selection.tests_of_contexts--source--__codelineno-0-75"></a><span class="sd">    Args:</span>
+<a id="mutatest2.selection.tests_of_contexts--source--__codelineno-0-76" name="mutatest2.selection.tests_of_contexts--source--__codelineno-0-76"></a><span class="sd">        contexts: the contexts in which the line ran</span>
+<a id="mutatest2.selection.tests_of_contexts--source--__codelineno-0-77" name="mutatest2.selection.tests_of_contexts--source--__codelineno-0-77"></a>
+<a id="mutatest2.selection.tests_of_contexts--source--__codelineno-0-78" name="mutatest2.selection.tests_of_contexts--source--__codelineno-0-78"></a><span class="sd">    Returns:</span>
+<a id="mutatest2.selection.tests_of_contexts--source--__codelineno-0-79" name="mutatest2.selection.tests_of_contexts--source--__codelineno-0-79"></a><span class="sd">        The names of the tests in the form that pytest uses, or None if all tests must run. That is</span>
+<a id="mutatest2.selection.tests_of_contexts--source--__codelineno-0-80" name="mutatest2.selection.tests_of_contexts--source--__codelineno-0-80"></a><span class="sd">        the case if the line also ran outside of a test, such as in a fixture. pytest-cov only</span>
+<a id="mutatest2.selection.tests_of_contexts--source--__codelineno-0-81" name="mutatest2.selection.tests_of_contexts--source--__codelineno-0-81"></a><span class="sd">        records the first of the tests that share a fixture.</span>
+<a id="mutatest2.selection.tests_of_contexts--source--__codelineno-0-82" name="mutatest2.selection.tests_of_contexts--source--__codelineno-0-82"></a><span class="sd">    """</span>
+<a id="mutatest2.selection.tests_of_contexts--source--__codelineno-0-83" name="mutatest2.selection.tests_of_contexts--source--__codelineno-0-83"></a>    <span class="k">if</span> <span class="ow">not</span> <span class="n">contexts</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">context</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="n">RUN_PHASE</span><span class="p">)</span> <span class="k">for</span> <span class="n">context</span> <span class="ow">in</span> <span class="n">contexts</span><span class="p">):</span>
+<a id="mutatest2.selection.tests_of_contexts--source--__codelineno-0-84" name="mutatest2.selection.tests_of_contexts--source--__codelineno-0-84"></a>        <span class="k">return</span> <span class="kc">None</span>
+<a id="mutatest2.selection.tests_of_contexts--source--__codelineno-0-85" name="mutatest2.selection.tests_of_contexts--source--__codelineno-0-85"></a>    <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">context</span><span class="o">.</span><span class="n">removesuffix</span><span class="p">(</span><span class="n">RUN_PHASE</span><span class="p">)</span> <span class="k">for</span> <span class="n">context</span> <span class="ow">in</span> <span class="n">contexts</span><span class="p">)</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -1779,11 +1781,11 @@ that imports the module, although all later ones depend on that line too.</p>
 <div class="doc doc-object doc-function">
 
 
-<h2 id="mutatest.selection.trial_environment" class="doc doc-heading">
+<h2 id="mutatest2.selection.trial_environment" class="doc doc-heading">
             <span class="doc doc-object-name doc-function-name">trial_environment</span>
 
 
-<a href="#mutatest.selection.trial_environment" class="headerlink" title="Permanent link">&para;</a></h2>
+<a href="#mutatest2.selection.trial_environment" class="headerlink" title="Permanent link">&para;</a></h2>
 <div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">trial_environment</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span>
 </code></pre></div>
 
@@ -1816,20 +1818,20 @@ that imports the module, although all later ones depend on that line too.</p>
 
 
             <details class="mkdocstrings-source">
-              <summary>Source code in <code>mutatest/selection.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest.selection.trial_environment--source--__codelineno-0-38">38</a></span>
-<span class="normal"><a href="#mutatest.selection.trial_environment--source--__codelineno-0-39">39</a></span>
-<span class="normal"><a href="#mutatest.selection.trial_environment--source--__codelineno-0-40">40</a></span>
-<span class="normal"><a href="#mutatest.selection.trial_environment--source--__codelineno-0-41">41</a></span>
-<span class="normal"><a href="#mutatest.selection.trial_environment--source--__codelineno-0-42">42</a></span>
-<span class="normal"><a href="#mutatest.selection.trial_environment--source--__codelineno-0-43">43</a></span>
-<span class="normal"><a href="#mutatest.selection.trial_environment--source--__codelineno-0-44">44</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest.selection.trial_environment--source--__codelineno-0-38" name="mutatest.selection.trial_environment--source--__codelineno-0-38"></a><span class="k">def</span><span class="w"> </span><span class="nf">trial_environment</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-<a id="mutatest.selection.trial_environment--source--__codelineno-0-39" name="mutatest.selection.trial_environment--source--__codelineno-0-39"></a><span class="w">    </span><span class="sd">"""Get the environment variables for the test command of a trial.</span>
-<a id="mutatest.selection.trial_environment--source--__codelineno-0-40" name="mutatest.selection.trial_environment--source--__codelineno-0-40"></a>
-<a id="mutatest.selection.trial_environment--source--__codelineno-0-41" name="mutatest.selection.trial_environment--source--__codelineno-0-41"></a><span class="sd">    Returns:</span>
-<a id="mutatest.selection.trial_environment--source--__codelineno-0-42" name="mutatest.selection.trial_environment--source--__codelineno-0-42"></a><span class="sd">        The variables of this process, and those that ``only_run`` adds</span>
-<a id="mutatest.selection.trial_environment--source--__codelineno-0-43" name="mutatest.selection.trial_environment--source--__codelineno-0-43"></a><span class="sd">    """</span>
-<a id="mutatest.selection.trial_environment--source--__codelineno-0-44" name="mutatest.selection.trial_environment--source--__codelineno-0-44"></a>    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">,</span> <span class="o">**</span><span class="p">(</span><span class="n">EXTRA_VARIABLES</span><span class="o">.</span><span class="n">get</span><span class="p">()</span> <span class="ow">or</span> <span class="p">{})}</span>
+              <summary>Source code in <code>mutatest2/selection.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2.selection.trial_environment--source--__codelineno-0-38">38</a></span>
+<span class="normal"><a href="#mutatest2.selection.trial_environment--source--__codelineno-0-39">39</a></span>
+<span class="normal"><a href="#mutatest2.selection.trial_environment--source--__codelineno-0-40">40</a></span>
+<span class="normal"><a href="#mutatest2.selection.trial_environment--source--__codelineno-0-41">41</a></span>
+<span class="normal"><a href="#mutatest2.selection.trial_environment--source--__codelineno-0-42">42</a></span>
+<span class="normal"><a href="#mutatest2.selection.trial_environment--source--__codelineno-0-43">43</a></span>
+<span class="normal"><a href="#mutatest2.selection.trial_environment--source--__codelineno-0-44">44</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2.selection.trial_environment--source--__codelineno-0-38" name="mutatest2.selection.trial_environment--source--__codelineno-0-38"></a><span class="k">def</span><span class="w"> </span><span class="nf">trial_environment</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<a id="mutatest2.selection.trial_environment--source--__codelineno-0-39" name="mutatest2.selection.trial_environment--source--__codelineno-0-39"></a><span class="w">    </span><span class="sd">"""Get the environment variables for the test command of a trial.</span>
+<a id="mutatest2.selection.trial_environment--source--__codelineno-0-40" name="mutatest2.selection.trial_environment--source--__codelineno-0-40"></a>
+<a id="mutatest2.selection.trial_environment--source--__codelineno-0-41" name="mutatest2.selection.trial_environment--source--__codelineno-0-41"></a><span class="sd">    Returns:</span>
+<a id="mutatest2.selection.trial_environment--source--__codelineno-0-42" name="mutatest2.selection.trial_environment--source--__codelineno-0-42"></a><span class="sd">        The variables of this process, and those that ``only_run`` adds</span>
+<a id="mutatest2.selection.trial_environment--source--__codelineno-0-43" name="mutatest2.selection.trial_environment--source--__codelineno-0-43"></a><span class="sd">    """</span>
+<a id="mutatest2.selection.trial_environment--source--__codelineno-0-44" name="mutatest2.selection.trial_environment--source--__codelineno-0-44"></a>    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">,</span> <span class="o">**</span><span class="p">(</span><span class="n">EXTRA_VARIABLES</span><span class="o">.</span><span class="n">get</span><span class="p">()</span> <span class="ow">or</span> <span class="p">{})}</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>

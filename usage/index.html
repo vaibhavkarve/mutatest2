@@ -55,6 +55,8 @@
     
       <link rel="stylesheet" href="../assets/_mkdocstrings.css">
     
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
     <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
@@ -1171,8 +1173,18 @@ mutation testing works, read <a href="../theory/">Theory</a>.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>python3<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>mutatest2
 </code></pre></div>
 <p>mutatest2 needs Python 3.11 or newer. Install it in the same environment as your tests, because it
-runs them. The package is called <code>mutatest2</code>, and the command and the import are both <code>mutatest</code>.
-Don't install it together with the original <code>mutatest</code>, which has the same command and import.</p>
+runs them. The package, the command and the import are all called <code>mutatest2</code>.</p>
+<div class="admonition note">
+<p class="admonition-title">Coming from mutatest2 4 or the original mutatest?</p>
+<p>Up to version 4, the command, the import and the settings still had the name of the original
+<code>mutatest</code>. Since 5.0.0:</p>
+<ul>
+<li>Run <code>mutatest2</code> instead of <code>mutatest</code>, and import from <code>mutatest2</code>.</li>
+<li>Rename <code>mutatest.ini</code> to <code>mutatest2.ini</code>, and its <code>[mutatest]</code> section to <code>[mutatest2]</code>. In
+  <code>setup.cfg</code>, use <code>[mutatest2]</code> or <code>[tool:mutatest2]</code>. The old names are ignored.</li>
+<li>The cache folder of <code>--parallel</code> is <code>.mutatest2_cache</code>. Update your <code>.gitignore</code>.</li>
+</ul>
+</div>
 <h2 id="a-first-run">A first run<a class="headerlink" href="#a-first-run" title="Permanent link">&para;</a></h2>
 <p>Your project needs tests that pass. Suppose it looks like this:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>shop/
@@ -1215,7 +1227,7 @@ Don't install it together with the original <code>mutatest</code>, which has the
 </div>
 </div>
 <p>Run every mutation of the <code>shop</code> package:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>mutatest<span class="w"> </span>--src<span class="w"> </span>shop<span class="w"> </span>--mode<span class="w"> </span>f<span class="w"> </span>--testcmds<span class="w"> </span><span class="s2">"python -m pytest -q"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>mutatest2<span class="w"> </span>--src<span class="w"> </span>shop<span class="w"> </span>--mode<span class="w"> </span>f<span class="w"> </span>--testcmds<span class="w"> </span><span class="s2">"python -m pytest -q"</span>
 </code></pre></div>
 <p>mutatest2 first runs the tests without any mutation. Then it changes one operation at a time, and runs
 the tests again after each change. At the end it prints a report. This is the part to read first:</p>
@@ -1295,21 +1307,21 @@ container without a network is the safest. This one sees a copy of your project 
 <a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="s">RUN pip install mutatest2 pytest</span>
 <a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="s">END</span>
 <a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--interactive<span class="w"> </span>--network<span class="w"> </span>none<span class="w"> </span>my-mutants<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">    </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s2">"tar -xf - &amp;&amp; cd project &amp;&amp; mutatest --src shop"</span><span class="w"> </span>&lt;<span class="w"> </span>/tmp/project.tar
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">    </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s2">"tar -xf - &amp;&amp; cd project &amp;&amp; mutatest2 --src shop"</span><span class="w"> </span>&lt;<span class="w"> </span>/tmp/project.tar
 </code></pre></div>
 <p>Add the packages that your tests need to the <code>pip install</code> line.</p>
 <p>If you only want to hide your secrets, use <code>--cleanenv</code>. The tests then see basic variables such as <code>PATH</code>
 and <code>HOME</code>, and no others. Name each other variable that they need with <code>--keepenv</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>mutatest<span class="w"> </span>--cleanenv<span class="w"> </span>--keepenv<span class="w"> </span>DATABASE_URL<span class="w"> </span>--keepenv<span class="w"> </span>DJANGO_SETTINGS_MODULE
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>mutatest2<span class="w"> </span>--cleanenv<span class="w"> </span>--keepenv<span class="w"> </span>DATABASE_URL<span class="w"> </span>--keepenv<span class="w"> </span>DJANGO_SETTINGS_MODULE
 </code></pre></div>
 <p><code>--cleanenv</code> doesn't protect files, so tokens that are stored in your home folder can still be read.</p>
 <h2 id="choose-what-to-mutate">Choose what to mutate<a class="headerlink" href="#choose-what-to-mutate" title="Permanent link">&para;</a></h2>
 <p>By default, mutatest2 looks for packages in the current folder and takes the first in alphabetical
 order. It skips files whose names start with <code>test_</code> or end with <code>_test</code>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>mutatest<span class="w"> </span>--src<span class="w"> </span>shop/prices.py<span class="w">                  </span><span class="c1"># one file</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>mutatest<span class="w"> </span>--src<span class="w"> </span>shop<span class="w"> </span>--exclude<span class="w"> </span>shop/legacy.py<span class="w">   </span><span class="c1"># leave out a file; repeat for more</span>
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>mutatest<span class="w"> </span>--only<span class="w"> </span>cp<span class="w"> </span>bl<span class="w">                          </span><span class="c1"># only comparisons and and/or</span>
-<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>mutatest<span class="w"> </span>--skip<span class="w"> </span>ct<span class="w">                             </span><span class="c1"># everything except constants</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>mutatest2<span class="w"> </span>--src<span class="w"> </span>shop/prices.py<span class="w">                  </span><span class="c1"># one file</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>mutatest2<span class="w"> </span>--src<span class="w"> </span>shop<span class="w"> </span>--exclude<span class="w"> </span>shop/legacy.py<span class="w">   </span><span class="c1"># leave out a file; repeat for more</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>mutatest2<span class="w"> </span>--only<span class="w"> </span>cp<span class="w"> </span>bl<span class="w">                          </span><span class="c1"># only comparisons and and/or</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>mutatest2<span class="w"> </span>--skip<span class="w"> </span>ct<span class="w">                             </span><span class="c1"># everything except constants</span>
 </code></pre></div>
 <p>The two-letter codes are:</p>
 <table>
@@ -1410,10 +1422,10 @@ order. It skips files whose names start with <code>test_</code> or end with <cod
 <h2 id="choose-how-much-to-run">Choose how much to run<a class="headerlink" href="#choose-how-much-to-run" title="Permanent link">&para;</a></h2>
 <p>Each trial runs your tests once. The time is about the number of trials times the time of your test
 suite, so start small.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>mutatest<span class="w"> </span>--nlocations<span class="w"> </span><span class="m">40</span><span class="w">    </span><span class="c1"># 40 random locations; the default is 10</span>
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>mutatest<span class="w"> </span>--rseed<span class="w"> </span><span class="m">7</span><span class="w">          </span><span class="c1"># choose the same locations again</span>
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>mutatest<span class="w"> </span>--mode<span class="w"> </span>sd<span class="w">          </span><span class="c1"># one mutation per location, the fastest</span>
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>mutatest<span class="w"> </span>--parallel<span class="w">         </span><span class="c1"># use all processors</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>mutatest2<span class="w"> </span>--nlocations<span class="w"> </span><span class="m">40</span><span class="w">    </span><span class="c1"># 40 random locations; the default is 10</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>mutatest2<span class="w"> </span>--rseed<span class="w"> </span><span class="m">7</span><span class="w">          </span><span class="c1"># choose the same locations again</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>mutatest2<span class="w"> </span>--mode<span class="w"> </span>sd<span class="w">          </span><span class="c1"># one mutation per location, the fastest</span>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>mutatest2<span class="w"> </span>--parallel<span class="w">         </span><span class="c1"># use all processors</span>
 </code></pre></div>
 <p>A <em>location</em> is one place in the code. It can have several mutations: <code>+</code> has six. The mode says when
 to move on to the next location:</p>
@@ -1459,8 +1471,8 @@ after a few trials for each processor. See <a href="../benchmarks/#whole-trials"
 stderr, and only if that is a terminal, so there is no bar in the logs of continuous integration.</p>
 <h2 id="use-a-faster-test-command">Use a faster test command<a class="headerlink" href="#use-a-faster-test-command" title="Permanent link">&para;</a></h2>
 <p>A shorter test run makes every trial shorter. <code>--testcmds</code> takes any command:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>mutatest<span class="w"> </span>--testcmds<span class="w"> </span><span class="s2">"pytest -x -q -m 'not slow'"</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>mutatest<span class="w"> </span>--src<span class="w"> </span>shop/prices.py<span class="w"> </span>--testcmds<span class="w"> </span><span class="s2">"pytest -x -q tests/test_prices.py"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>mutatest2<span class="w"> </span>--testcmds<span class="w"> </span><span class="s2">"pytest -x -q -m 'not slow'"</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>mutatest2<span class="w"> </span>--src<span class="w"> </span>shop/prices.py<span class="w"> </span>--testcmds<span class="w"> </span><span class="s2">"pytest -x -q tests/test_prices.py"</span>
 </code></pre></div>
 <p><code>-x</code> is almost always worth it. pytest then stops at the first test that fails, which is all that
 mutatest2 needs to know.</p>
@@ -1469,7 +1481,7 @@ mutatest2 needs to know.</p>
 them out and stops at the first failure. It needs to know which test runs which line. Let pytest-cov
 record that first:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>pytest<span class="w"> </span>--cov<span class="o">=</span>shop<span class="w"> </span>--cov-context<span class="o">=</span><span class="nb">test</span>
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>mutatest<span class="w"> </span>--src<span class="w"> </span>shop<span class="w"> </span>--select<span class="w"> </span>--testcmds<span class="w"> </span><span class="s2">"pytest -q --no-cov"</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>mutatest2<span class="w"> </span>--src<span class="w"> </span>shop<span class="w"> </span>--select<span class="w"> </span>--testcmds<span class="w"> </span><span class="s2">"pytest -q --no-cov"</span>
 </code></pre></div>
 <p>This works with pytest and <a href="https://pytest-cov.readthedocs.io/">pytest-cov</a>, and saves the most when you
 have many tests. All tests still run for code outside of functions and code that a fixture runs,
@@ -1480,8 +1492,8 @@ surprises you, run it again without <code>--select</code>.</p>
 <h2 id="skip-code-that-isnt-tested">Skip code that isn't tested<a class="headerlink" href="#skip-code-that-isnt-tested" title="Permanent link">&para;</a></h2>
 <p>If there is a <code>.coverage</code> file after the first test run, mutatest2 only mutates lines that it marks as
 covered. A mutant on any other line would survive for certain.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>mutatest<span class="w"> </span>--testcmds<span class="w"> </span><span class="s2">"pytest --cov=shop"</span><span class="w">   </span><span class="c1"># record coverage and use it</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>mutatest<span class="w"> </span>--nocov<span class="w">                          </span><span class="c1"># ignore the .coverage file</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>mutatest2<span class="w"> </span>--testcmds<span class="w"> </span><span class="s2">"pytest --cov=shop"</span><span class="w">   </span><span class="c1"># record coverage and use it</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>mutatest2<span class="w"> </span>--nocov<span class="w">                          </span><span class="c1"># ignore the .coverage file</span>
 </code></pre></div>
 <div class="admonition warning">
 <p class="admonition-title">Turn off coverage thresholds</p>
@@ -1489,15 +1501,15 @@ covered. A mutant on any other line would survive for certain.</p>
 pytest exit with code 1. mutatest2 then reports it as detected, although no test failed. Record
 the coverage once, and turn it off for the trials:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>pytest<span class="w"> </span>--cov<span class="o">=</span>shop
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>mutatest<span class="w"> </span>--testcmds<span class="w"> </span><span class="s2">"pytest -x -q --no-cov"</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>mutatest2<span class="w"> </span>--testcmds<span class="w"> </span><span class="s2">"pytest -x -q --no-cov"</span>
 </code></pre></div>
 <p>This is faster too.</p>
 </div>
 <p>An old <code>.coverage</code> file is used as well. Delete it if your code has changed since.</p>
 <h2 id="save-the-settings">Save the settings<a class="headerlink" href="#save-the-settings" title="Permanent link">&para;</a></h2>
-<p>Put your options in a <code>mutatest.ini</code> file, or in a <code>[mutatest]</code> or <code>[tool:mutatest]</code> section of
+<p>Put your options in a <code>mutatest2.ini</code> file, or in a <code>[mutatest2]</code> or <code>[tool:mutatest2]</code> section of
 <code>setup.cfg</code>. Use the long names of the options. Options on the command line win.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="k">[mutatest]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="k">[mutatest2]</span>
 <a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="na">src</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">shop</span>
 <a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="na">skip</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">ct bc</span>
 <a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="na">exclude</span><span class="w"> </span><span class="o">=</span>
@@ -1509,14 +1521,14 @@ the coverage once, and turn it off for the trials:</p>
 <a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="na">parallel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">yes</span>
 </code></pre></div>
 <p><code>testcmds</code> is a command that mutatest2 runs, and <code>output</code> is a file that it overwrites. Read these files
-before you run <code>mutatest</code> in a project that you don't trust, as you would with its tests. mutatest2
+before you run <code>mutatest2</code> in a project that you don't trust, as you would with its tests. mutatest2
 shows both settings at the start, and the file that they come from:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>Test command: pytest -x -q -m 'not slow' (set in /home/me/project/mutatest.ini)
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>Test command: pytest -x -q -m 'not slow' (set in /home/me/project/mutatest2.ini)
 </code></pre></div>
 <h2 id="use-it-in-continuous-integration">Use it in continuous integration<a class="headerlink" href="#use-it-in-continuous-integration" title="Permanent link">&para;</a></h2>
 <p><code>--exception</code> makes the command fail when there are too many survivors. The number is the count that
 fails, so this fails at the first one:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>mutatest<span class="w"> </span>--src<span class="w"> </span>shop/prices.py<span class="w"> </span>--nlocations<span class="w"> </span><span class="m">20</span><span class="w"> </span>--rseed<span class="w"> </span><span class="m">7</span><span class="w"> </span>--exception<span class="w"> </span><span class="m">1</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>mutatest2<span class="w"> </span>--src<span class="w"> </span>shop/prices.py<span class="w"> </span>--nlocations<span class="w"> </span><span class="m">20</span><span class="w"> </span>--rseed<span class="w"> </span><span class="m">7</span><span class="w"> </span>--exception<span class="w"> </span><span class="m">1</span>
 </code></pre></div>
 <p>Mutation testing the whole package on every commit is usually too slow. Test your most important
 file on each pull request, or a random sample each week. This GitHub Actions workflow does the
@@ -1525,13 +1537,13 @@ second:</p>
 <a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="w">  </span><span class="nt">schedule</span><span class="p">:</span>
 <a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">cron</span><span class="p">:</span><span class="w"> </span><span class="s">"17</span><span class="nv"> </span><span class="s">5</span><span class="nv"> </span><span class="s">*</span><span class="nv"> </span><span class="s">*</span><span class="nv"> </span><span class="s">1"</span>
 <a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="nt">jobs</span><span class="p">:</span>
-<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="w">  </span><span class="nt">mutatest</span><span class="p">:</span>
+<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="w">  </span><span class="nt">mutatest2</span><span class="p">:</span>
 <a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="w">    </span><span class="nt">runs-on</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ubuntu-latest</span>
 <a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="w">    </span><span class="nt">steps</span><span class="p">:</span>
 <a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/checkout@v7</span>
 <a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">astral-sh/setup-uv@v7</span>
 <a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">uv sync</span>
-<a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">uv run --with mutatest2 mutatest --parallel --nlocations 60 --output report.rst</span>
+<a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">uv run --with mutatest2 mutatest2 --parallel --nlocations 60 --output report.rst</span>
 <a id="__codelineno-18-12" name="__codelineno-18-12" href="#__codelineno-18-12"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cat report.rst &gt;&gt; "$GITHUB_STEP_SUMMARY"</span>
 </code></pre></div>
 <p><code>--output</code> writes the report to a file, in the reStructuredText format.</p>
@@ -1553,7 +1565,7 @@ read the logs can read both.</p>
 <li><strong>A run was killed.</strong> mutatest2 cleans up when you stop it with Ctrl+C or <code>kill</code>. It can't do that
   after <code>kill -9</code> or a power cut. Without <code>--parallel</code>, one mutant may then still be in a <code>__pycache__</code>
   folder. Your source is unchanged, but Python would run the mutant. Delete the <code>__pycache__</code> folders,
-  or run <code>mutatest</code> again, which cleans up when it starts. With <code>--parallel</code>, delete <code>.mutatest_cache</code>.</li>
+  or run <code>mutatest2</code> again, which cleans up when it starts. With <code>--parallel</code>, delete <code>.mutatest2_cache</code>.</li>
 <li><strong><code>SOURCE_DATE_EPOCH set</code>.</strong> Unset this environment variable. With it, Python checks cached files in
   a way that mutatest2 doesn't support.</li>
 <li>
@@ -1571,9 +1583,9 @@ read the logs can read both.</p>
 <h2 id="the-python-api">The Python API<a class="headerlink" href="#the-python-api" title="Permanent link">&para;</a></h2>
 <p>The command is built from parts that you can use yourself. These examples continue the first run
 above.</p>
-<p>A <a href="../api/api/#mutatest.api.Genome"><code>Genome</code></a> is one source file. Its <code>targets</code> are the places that can
+<p>A <a href="../api/api/#mutatest2.api.Genome"><code>Genome</code></a> is one source file. Its <code>targets</code> are the places that can
 change:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">mutatest.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">Genome</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">mutatest2.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">Genome</span>
 <a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="gp">&gt;&gt;&gt; </span><span class="n">genome</span> <span class="o">=</span> <span class="n">Genome</span><span class="p">(</span><span class="s2">"shop/prices.py"</span><span class="p">)</span>
 <a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">target</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">genome</span><span class="o">.</span><span class="n">targets</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">lineno</span><span class="p">,</span> <span class="n">t</span><span class="o">.</span><span class="n">col_offset</span><span class="p">)):</span>
 <a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">ast_class</span><span class="p">,</span> <span class="n">target</span><span class="o">.</span><span class="n">lineno</span><span class="p">,</span> <span class="n">target</span><span class="o">.</span><span class="n">op_type</span><span class="p">)</span>
@@ -1593,7 +1605,7 @@ anything:</p>
 <a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="go">5</span>
 </code></pre></div>
 <p><code>run.create_mutation_run_trial</code> does one whole trial:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">mutatest</span><span class="w"> </span><span class="kn">import</span> <span class="n">run</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">mutatest2</span><span class="w"> </span><span class="kn">import</span> <span class="n">run</span>
 <a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">run</span><span class="o">.</span><span class="n">create_mutation_run_trial</span><span class="p">(</span>
 <a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a><span class="gp">... </span>    <span class="n">genome</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Gt</span><span class="p">,</span> <span class="n">test_cmds</span><span class="o">=</span><span class="p">[</span><span class="s2">"python"</span><span class="p">,</span> <span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"pytest"</span><span class="p">,</span> <span class="s2">"-q"</span><span class="p">],</span> <span class="n">max_runtime</span><span class="o">=</span><span class="mi">30</span>
 <a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a><span class="gp">... </span><span class="p">)</span>
@@ -1601,9 +1613,9 @@ anything:</p>
 <a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a><span class="go">'SURVIVED'</span>
 </code></pre></div>
 <ul>
-<li>A <a href="../api/api/#mutatest.api.GenomeGroup"><code>GenomeGroup</code></a> holds all the files of a folder.</li>
-<li><a href="../api/run/#mutatest.run.run_mutation_trials"><code>run_mutation_trials</code></a> runs trials on a sample, as the
-  command does. A <a href="../api/run/#mutatest.run.Config"><code>Config</code></a> holds its settings.</li>
+<li>A <a href="../api/api/#mutatest2.api.GenomeGroup"><code>GenomeGroup</code></a> holds all the files of a folder.</li>
+<li><a href="../api/run/#mutatest2.run.run_mutation_trials"><code>run_mutation_trials</code></a> runs trials on a sample, as the
+  command does. A <a href="../api/run/#mutatest2.run.Config"><code>Config</code></a> holds its settings.</li>
 <li><a href="../api/transformers/"><code>transformers</code></a> defines the mutations.</li>
 </ul>
 
