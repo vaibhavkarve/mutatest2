@@ -527,6 +527,7 @@ def check_mutants_are_loaded(src_loc: Path, test_cmds: list[str], config: Config
     parallel_cache: Path = Path.cwd() / PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
     if config.multi_processing:
         env["PYTHONPYCACHEPREFIX"] = str(parallel_cache)
+        create_parallel_cache_folder()
 
     with STOPPING.after_trial():
         try:
@@ -859,6 +860,7 @@ def create_mutation_run_parallelcache_trial(
 
     copy_env: dict[str, str] = selection.trial_environment()
     copy_env["PYTHONPYCACHEPREFIX"] = str(parallel_cache)
+    create_parallel_cache_folder()
 
     with STOPPING.after_trial():
         try:
@@ -981,11 +983,21 @@ def mutation_sample_dispatch(
     return results
 
 
+def create_parallel_cache_folder() -> None:
+    """Create the folder that holds the caches of parallel trials, and make git ignore it."""
+    PARALLEL_PYCACHE_DIR.mkdir(exist_ok=True)
+    (PARALLEL_PYCACHE_DIR / ".gitignore").write_text("# Created by mutatest2\n*\n")
+
+
 def remove_parallel_cache_folder() -> None:
     """Remove the folder that holds the caches of parallel trials, if it is there and empty."""
     if PARALLEL_PYCACHE_DIR.exists():
         # The subfolders should be deleted as trials proceed making this directory empty
         LOGGER.info("Cleaning up parallel cache dir %s.", str(PARALLEL_PYCACHE_DIR))
+        # Another run may still use the folder, so git must ignore it until it's empty.
+        ignore_file: Path = PARALLEL_PYCACHE_DIR / ".gitignore"
+        if list(PARALLEL_PYCACHE_DIR.iterdir()) == [ignore_file]:
+            ignore_file.unlink()
         try:
             PARALLEL_PYCACHE_DIR.rmdir()
         except OSError:
@@ -1141,6 +1153,7 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
             try:
                 # This also fills the cache that every trial starts with.
                 # As many copies as there will be trials at the same time.
+                create_parallel_cache_folder()
                 copies: int = max(1, min(os.cpu_count() or 1, len(mutation_sample)))
                 parallel_clean_trial(clean_cache, test_cmds, config.show_output, copies)
                 results = run_parallel_trials(
