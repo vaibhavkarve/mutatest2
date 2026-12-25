@@ -182,9 +182,8 @@ seed do the same trials. This also holds with `--parallel`.
 A trial stops as a `TIMEOUT` when it takes 5 times as long as your tests normally do. Change this
 with `--timeout_factor`. With `--parallel`, each trial gets 10 more seconds.
 
-`--parallel` gives each trial an empty cache folder, so Python must compile everything that your tests
-import. This takes time in each trial, and pays off most when your tests take several seconds. See
-[Benchmarks](benchmarks.md#whole-trials).
+`--parallel` first runs your tests once more, to fill a cache that all trials start with. This pays off
+after a few trials for each processor. See [Benchmarks](benchmarks.md#whole-trials).
 
 ## Use a faster test command
 
