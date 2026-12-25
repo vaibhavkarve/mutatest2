@@ -27,7 +27,7 @@ from pathlib import Path
 from types import FrameType
 from typing import Any, Final, NamedTuple
 
-from mutatest import cache
+from mutatest import cache, selection
 from mutatest.api import Genome, GenomeGroup, GenomeGroupTarget
 from mutatest.progress import progress_bar
 from mutatest.transformers import LocIndex, get_mutations_for_target
@@ -62,6 +62,7 @@ class Config:
     max_runtime: float = 10
     multi_processing: bool = False
     show_progress: bool = False
+    select_tests: bool = False
 
 
 class MutantReport(NamedTuple):
@@ -610,7 +611,9 @@ def create_mutation_run_trial(
     with STOPPING.after_trial():
         try:
             mutant.write_cache()
-            return_code = run_with_timeout(test_cmds, timeout=max_runtime)
+            return_code = run_with_timeout(
+                test_cmds, timeout=max_runtime, env=selection.trial_environment()
+            )
         finally:
             # Always, because Python would run a mutant that is left here as the real code.
             cache.remove_existing_cache_files(mutant.src_file)
@@ -679,7 +682,7 @@ def create_mutation_run_parallelcache_trial(
     resolved_source_parts = genome.source_file.resolve().parent.parts[1:]  # type: ignore
     parallel_cfile = parallel_cache.joinpath(*resolved_source_parts) / mutant.cfile.name
 
-    copy_env = os.environ.copy()
+    copy_env = selection.trial_environment()
     copy_env["PYTHONPYCACHEPREFIX"] = str(parallel_cache)
 
     with STOPPING.after_trial():
@@ -911,16 +914,31 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
     LOGGER.info("Total sample space size: %s", len(sample_space))
     mutation_sample = get_mutation_sample_locations(sample_space, config.n_locations)
 
+    clean_cache = PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
+    trial_runner: TRIAL_RUNNER_TYPE = (
+        functools.partial(create_mutation_run_parallelcache_trial, warm_cache=clean_cache)
+        if config.multi_processing
+        else create_mutation_run_trial
+    )
+    if config.select_tests:
+        # Read the coverage file now, because a trial may write to it.
+        tests = selection.find_tests(mutation_sample, ggrp)
+        LOGGER.info(
+            "%s",
+            colorize_output(
+                f"Tests are selected for {len(tests)} of {len(mutation_sample)} locations. "
+                "All tests run for the others.",
+                "green" if tests else "yellow",
+            ),
+        )
+        trial_runner = functools.partial(selection.run_selected_tests, trial_runner, tests)
+
     # Run trials through mutations
     LOGGER.info("Starting individual mutation trials!")
     results: list[MutantTrialResult] = []
 
     try:
         if config.multi_processing:
-            clean_cache = PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
-            trial_runner = functools.partial(
-                create_mutation_run_parallelcache_trial, warm_cache=clean_cache
-            )
             try:
                 # This also fills the cache that every trial starts with.
                 parallel_clean_trial(clean_cache, test_cmds)
@@ -941,7 +959,7 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
                             ggrp=ggrp,
                             test_cmds=test_cmds,
                             config=config,
-                            trial_runner=create_mutation_run_trial,
+                            trial_runner=trial_runner,
                         )
                     )
                     bar.update()

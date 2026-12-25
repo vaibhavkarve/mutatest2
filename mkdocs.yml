@@ -88,6 +88,8 @@ nav:
       - transformers: api/transformers.md
       - filters: api/filters.md
       - cache: api/cache.md
+      - selection: api/selection.md
+      - pytest_plugin: api/pytest_plugin.md
       - report: api/report.md
       - progress: api/progress.md
       - cli: api/cli.md

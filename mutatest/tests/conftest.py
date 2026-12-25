@@ -146,6 +146,7 @@ class MockArgs(NamedTuple):
     debug: bool | None
     nocov: bool | None
     parallel: bool | None
+    select: bool | None
     timeout_factor: int | None
 
 
@@ -169,6 +170,7 @@ def mock_args(tmp_path_factory, binop_file):
         debug=False,
         nocov=True,
         parallel=False,
+        select=False,
         timeout_factor=2,
     )
 

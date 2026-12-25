@@ -1,0 +1,236 @@
+"""Tests for the selection of tests and the pytest plugin."""
+
+import ast
+import os
+import subprocess
+import sys
+from multiprocessing.pool import ThreadPool
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+import pytest
+from coverage import CoverageData
+
+from mutatest import pytest_plugin, selection
+from mutatest.api import GenomeGroup
+from mutatest.run import Config, run_mutation_trials
+
+SOURCE = """\
+LIMIT = 1 + 1
+
+
+def add(a, b):
+    return a + b
+
+
+def sub(a, b=1 - 1):
+    return a - b
+
+
+def fixed():
+    return 1 + 1
+
+
+def one_line(a): return a + 1
+"""
+
+TESTS = """\
+import pytest
+import source
+
+
+@pytest.fixture
+def two():
+    return source.fixed()
+
+
+def test_add():
+    assert source.add(1, 2) == 3
+
+
+def test_sub():
+    assert source.sub(1, 2) == -1
+
+
+def test_fixed(two):
+    assert two == source.LIMIT
+
+
+def test_one_line():
+    assert source.one_line(1) == 2
+
+
+def test_log():
+    with open("log.txt", "a") as log:
+        log.write("all\\n")
+"""
+
+PYTEST = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    """A module and its tests, one of which writes a line to a file each time it runs."""
+    monkeypatch.chdir(tmp_path)
+    # These tests may run with coverage or under mutatest. The project has its own settings.
+    for name in ["PYTEST_ADDOPTS", pytest_plugin.FILE]:
+        monkeypatch.delenv(name, raising=False)
+    Path("source.py").write_text(SOURCE)
+    Path("test_source.py").write_text(TESTS)
+    return tmp_path
+
+
+def record_contexts():
+    environment = {k: v for k, v in os.environ.items() if not k.startswith("COV")}
+    options = ["--cov=source", "--cov-context=test"]
+    subprocess.run([*PYTEST, *options], env=environment, check=True)
+    Path("log.txt").unlink()
+
+
+@pytest.mark.slow
+def test_find_tests_only_when_they_are_certain(project):
+    """All tests run for lines that run on import, and for lines that a fixture runs."""
+    record_contexts()
+    genomes = GenomeGroup(Path("source.py"))
+    tests = selection.find_tests(sorted(genomes.targets, key=str), genomes)
+    assert {idx.lineno: names for (_, idx), names in tests.items()} == {
+        5: {"test_source.py::test_add"},
+        9: {"test_source.py::test_sub"},
+    }
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("parallel", [False, True])
+def test_trials_run_the_selected_tests(project, parallel):
+    """The results are the same with fewer tests."""
+    record_contexts()
+
+    def results(select):
+        config = Config(
+            n_locations=99,
+            random_seed=1,
+            filter_codes=["bn"],
+            multi_processing=parallel,
+            select_tests=select,
+        )
+        summary = run_mutation_trials(Path("source.py"), PYTEST, config)
+        runs = Path("log.txt").read_text().count("all")
+        Path("log.txt").unlink()
+        statuses = {(t.mutant.src_idx, t.mutant.mutation): t.status for t in summary.results}
+        return statuses, runs
+
+    all_statuses, all_runs = results(select=False)
+    statuses, runs = results(select=True)
+
+    assert statuses == all_statuses
+    assert len(statuses) == 36
+    # A parallel run starts with one run of all tests without a mutant.
+    assert all_runs == 36 + parallel
+    # The mutants in add and sub leave out the test that writes the file. The other 4 locations
+    # have 6 mutants each, and run it.
+    assert runs == 24 + parallel
+
+
+def test_find_tests_without_a_coverage_file(project):
+    genomes = GenomeGroup(Path("source.py"))
+    assert selection.find_tests(list(genomes.targets), genomes) == {}
+
+
+@pytest.mark.parametrize(
+    "contexts, expected",
+    [
+        ([], None),
+        ([""], None),
+        (["t.py::a|run"], {"t.py::a"}),
+        (["t.py::a[x|y]|run", "t.py::b|run"], {"t.py::a[x|y]", "t.py::b"}),
+        (["t.py::a|run", ""], None),
+        (["t.py::a|run", "t.py::a|setup"], None),
+        (["t.a"], None),
+    ],
+)
+def test_tests_of_contexts(contexts, expected):
+    """One context that isn't a test means that any test may depend on the line."""
+    assert selection.tests_of_contexts(contexts) == expected
+
+
+def test_lines_in_functions():
+    source = """\
+@decorator
+def f(
+    a=1,
+):
+    a = 1
+    return a
+
+def g(): return 1
+class A:
+    b = 1
+    async def h(self):
+        return 1
+"""
+    assert selection.lines_in_functions(ast.parse(source)) == {5, 6, 12}
+
+
+@pytest.mark.parametrize("before", [None, "-v"])
+def test_only_run_is_for_the_trials_in_the_block(before, monkeypatch):
+    """Trials in other threads run other tests, and nothing is left afterwards."""
+    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
+    if before:
+        monkeypatch.setenv("PYTEST_ADDOPTS", before)
+    original = os.environ.copy()
+
+    with selection.only_run(frozenset({"b", "a"})):
+        environment = selection.trial_environment()
+        options = environment.pop("PYTEST_ADDOPTS").split()
+        assert options == ["-v"] * bool(before) + ["-x", "-p", "mutatest.pytest_plugin"]
+        file = Path(environment.pop(pytest_plugin.FILE))
+        assert file.read_text() == '["a", "b"]'
+        assert environment == {k: v for k, v in original.items() if k != "PYTEST_ADDOPTS"}
+
+        with ThreadPool(1) as pool:
+            assert pool.apply(selection.trial_environment) == original
+
+    assert selection.trial_environment() == original
+    assert not file.exists()
+
+
+@pytest.mark.parametrize(
+    "names, expected",
+    [(None, ["a", "b", "c"]), ('["c", "a", "z"]', ["a", "c"]), ('["z"]', ["a", "b", "c"])],
+    ids=["no file", "some names", "no known names"],
+)
+def test_plugin_keeps_the_named_tests(names, expected, tmp_path, monkeypatch):
+    """If none of the names is known, the coverage file is out of date and all tests run."""
+    monkeypatch.delenv(pytest_plugin.FILE, raising=False)
+    if names:
+        file = tmp_path / "names.json"
+        file.write_text(names)
+        monkeypatch.setenv(pytest_plugin.FILE, str(file))
+    items = [SimpleNamespace(nodeid=name) for name in "abc"]
+    config = mock.Mock()
+
+    pytest_plugin.pytest_collection_modifyitems(config, items)
+
+    assert [item.nodeid for item in items] == expected
+    assert config.hook.pytest_deselected.called == (len(expected) < 3)
+
+
+def test_find_tests_in_several_files(project):
+    """Files can share a coverage file, and lines without a context are left out."""
+    paths = [Path("one.py"), Path("two.py")]
+    data = CoverageData(basename=str(project / ".coverage"))
+    for path in paths:
+        path.write_text("def f():\n    a = 1 + 1\n    return 1 + 1\n")
+        data.set_context(f"tests.py::test_{path.stem}|run")
+        data.add_lines({str(path.resolve()): [2]})
+    data.write()
+
+    genomes = GenomeGroup()
+    for path in paths:
+        genomes.add_file(path)
+    tests = selection.find_tests(sorted(genomes.targets, key=str), genomes)
+
+    assert {(path, idx.lineno): names for (path, idx), names in tests.items()} == {
+        (path, 2): {f"tests.py::test_{path.stem}"} for path in paths
+    }

@@ -284,6 +284,11 @@ def cli_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--nocov", action="store_true", help="Ignore coverage files for optimization."
     )
+    parser.add_argument(
+        "--select",
+        action="store_true",
+        help="Run only the tests that reach the mutated line, according to the coverage file.",
+    )
     parser.add_argument("--parallel", action="store_true", help="Run with multiprocessing.")
     parser.add_argument(
         "--timeout_factor",
@@ -361,6 +366,13 @@ def cli_epilog() -> str:
        have a continuous integration pipeline stage that runs mutatest over an important section
        of tests (optionally specifying a random seed or categories) and cause a system exit if
        a set number of allowable survivors is exceeded.
+
+    Select:
+    -------
+     - Run only the tests that reach the mutated line, and stop at the first failure. This needs
+       pytest, and a coverage file that says which test ran which line. Create it first with
+       'pytest --cov=PACKAGE --cov-context=test'. If it is not certain which tests reach a line,
+       all of them run.
 
     Parallel:
     ---------
@@ -813,6 +825,7 @@ def main(args: argparse.Namespace) -> None:
         max_runtime=args.timeout_factor * clean_runtime_1.total_seconds(),
         multi_processing=args.parallel,
         show_progress=True,
+        select_tests=args.select,
     )
 
     results_summary = run.run_mutation_trials(
