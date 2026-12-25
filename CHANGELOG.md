@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.1.8 (2026-12-25)
+
+- Skip conftest.py and test folders, and let --exclude take folders.
+
 ### 5.1.7 (2026-12-25)
 
 - Make git ignore .mutatest2_cache.
