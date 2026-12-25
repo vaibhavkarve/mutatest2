@@ -5,12 +5,12 @@ from collections import Counter
 from datetime import UTC, datetime
 from operator import attrgetter
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple, TextIO
 
 from mutatest2 import run
 from mutatest2.run import MutantReport, MutantTrialResult
 
-LOGGER = logging.getLogger(__name__)
+LOGGER: logging.Logger = logging.getLogger(__name__)
 
 
 class ReportedMutants(NamedTuple):
@@ -39,7 +39,7 @@ def get_reported_results(trial_results: list[MutantTrialResult], status: str) ->
     Returns:
         The reported mutants as a ``ReportedMutants`` container.
     """
-    mutants = [t.mutant for t in trial_results if t.status == status]
+    mutants: list[MutantReport] = [t.mutant for t in trial_results if t.status == status]
     return ReportedMutants(status, mutants)
 
 
@@ -90,32 +90,37 @@ def analyze_mutant_trials(trial_results: list[MutantTrialResult]) -> tuple[str, 
     Returns:
         Tuple: (text report, ``DisplayResults``)
     """
-    status = get_status_summary(trial_results)
+    status: dict[str, str | int] = get_status_summary(trial_results)
 
-    detected = get_reported_results(trial_results, "DETECTED")
-    timeouts = get_reported_results(trial_results, "TIMEOUT")
-    survived = get_reported_results(trial_results, "SURVIVED")
-    errors = get_reported_results(trial_results, "ERROR")
-    unknowns = get_reported_results(trial_results, "UNKNOWN")
+    detected: ReportedMutants = get_reported_results(trial_results, "DETECTED")
+    timeouts: ReportedMutants = get_reported_results(trial_results, "TIMEOUT")
+    survived: ReportedMutants = get_reported_results(trial_results, "SURVIVED")
+    errors: ReportedMutants = get_reported_results(trial_results, "ERROR")
+    unknowns: ReportedMutants = get_reported_results(trial_results, "UNKNOWN")
 
-    report_sections = []
+    report_sections: list[str] = []
 
     # build the summary section
-    summary_header = "Overall mutation trial summary"
+    summary_header: str = "Overall mutation trial summary"
     report_sections.append("\n".join([summary_header, "=" * len(summary_header)]))
+    s: str
+    n: str | int
     for s, n in status.items():
         report_sections.append(f" - {s}: {n}")
 
     # prepare display of summary results, no color applied
-    display_summary = "\n".join(report_sections)
-    display_survived, display_timedout, display_detected = "", "", ""
+    display_summary: str = "\n".join(report_sections)
+    display_survived: str = ""
+    display_timedout: str = ""
+    display_detected: str = ""
 
     # build the breakout sections for each type
-    section_header = "Mutations by result status"
+    section_header: str = "Mutations by result status"
     report_sections.append("\n".join(["\n", section_header, "=" * len(section_header)]))
+    rpt_results: ReportedMutants
     for rpt_results in [survived, timeouts, detected, errors, unknowns]:
         if rpt_results.mutants:
-            section = build_report_section(rpt_results.status, rpt_results.mutants)
+            section: str = build_report_section(rpt_results.status, rpt_results.mutants)
             report_sections.append(section)
 
             if rpt_results.status == "SURVIVED":
@@ -158,18 +163,21 @@ def build_report_section(title: str, mutants: list[MutantReport]) -> str:
     Returns:
         The report section as a formatted string.
     """
-    fmt_list = []
+    fmt_list: list[str] = []
 
-    fmt_template = (
+    fmt_template: str = (
         " - {src_file}: (l: {lineno}, c: {col_offset}) - mutation from {op_type} to {mutation}"
     )
 
     # in place sort by source file, then location line then column
-    mutant_sort_keys = attrgetter("src_file.stem", "src_idx.lineno", "src_idx.col_offset")
+    mutant_sort_keys: attrgetter[Any] = attrgetter(
+        "src_file.stem", "src_idx.lineno", "src_idx.col_offset"
+    )
     mutants.sort(key=mutant_sort_keys)
 
+    mutant: MutantReport
     for mutant in mutants:
-        summary = {
+        summary: dict[str, str] = {
             "src_file": str(mutant.src_file),
             "lineno": str(mutant.src_idx.lineno),
             "col_offset": str(mutant.src_idx.col_offset),
@@ -179,7 +187,7 @@ def build_report_section(title: str, mutants: list[MutantReport]) -> str:
 
         fmt_list.append(fmt_template.format_map(summary))
 
-    report = "\n".join(["\n", title, "-" * len(title)] + [s for s in fmt_list])
+    report: str = "\n".join(["\n", title, "-" * len(title)] + [s for s in fmt_list])
 
     return report
 
@@ -200,6 +208,7 @@ def write_report(report: str, location: Path) -> None:
         LOGGER.info("Creating directory tree for: %s", location.parent.resolve())
         location.parent.mkdir(parents=True, exist_ok=True)
 
+    output_loc: TextIO
     with open(location, "w", encoding="utf-8") as output_loc:
         LOGGER.info("Writing output report to: %s", location.resolve())
         output_loc.write(report)

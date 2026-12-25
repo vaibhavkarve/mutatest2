@@ -8,7 +8,7 @@ How to work on `mutatest2`. These rules apply to every change, whoever or whatev
 - After every change, run these three in this order, and fix each before moving on:
 
   ```shell
-  just lint       # ruff check (docstring and annotation rules) and ruff format --check
+  just lint       # ruff check, ruff format --check, and annotations of variables
   just typecheck  # ty
   just test       # pytest on Python 3.11 and 3.14, fails below 100% coverage
   ```
@@ -19,7 +19,7 @@ How to work on `mutatest2`. These rules apply to every change, whoever or whatev
 - To run a subset of tests, pass `--no-cov`, for example
   `uv run pytest mutatest2/tests/test_run.py --no-cov`. Skip the slow ones with `-m "not slow"`.
 - For a change that may affect speed, run `just bench-compare` and put its table in the pull
-  request.
+  request. If something got faster, also add a row to the *Speedups* table in `docs/benchmarks.md`.
 - Every merge to `main` publishes a new patch version to PyPI by itself, and that can't be undone.
 - A breaking change must not go out as a patch. Run `just bump major` and make the change on the
   branch it creates, so that the merge releases that version as is. Changes that break users include
@@ -39,8 +39,12 @@ How to work on `mutatest2`. These rules apply to every change, whoever or whatev
 
 - Every public module, class and function outside `mutatest2/tests/` has a Google-style docstring and
   full type annotations. ruff and ty enforce this.
-- Keep runtime dependencies to `coverage` alone. A runtime import of anything else must be declared
-  in `pyproject.toml`. CI starts the built wheel in a clean environment to check this.
+- Every variable has a type annotation too, everywhere in the repository, including tests and
+  benchmarks. Declare the variables of loops, `with ... as` and unpacking on a line of their own
+  before the statement: `path: Path`. `scripts/check_annotations.py` enforces this. Only the variables
+  of comprehensions, lambdas and `except ... as` are exempt, because Python can't annotate them.
+- Keep runtime dependencies to `coverage` and `tqdm`. A runtime import of anything else must be
+  declared in `pyproject.toml`. CI starts the built wheel in a clean environment to check this.
 - Don't read files from outside the `mutatest2` folder at run time. They aren't in the wheel.
 - Never write to a user's source files. Mutants go to the `__pycache__` or to `.mutatest2_cache`.
 

@@ -49,6 +49,8 @@ jobs:
         run: uv run --locked --no-group docs ruff check --output-format github .
       - name: ruff format
         run: uv run --locked --no-group docs ruff format --check .
+      - name: Annotations of variables
+        run: uv run --locked --no-group docs python scripts/check_annotations.py
       - name: ty
         run: uv run --locked --no-group docs ty check --output-format github
 

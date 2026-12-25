@@ -16,6 +16,35 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
     - The cache folder of `--parallel` is now `.mutatest2_cache`. Update your `.gitignore`.
 - The logo of the docs site spells out the name.
 
+### 4.1.12 (2026-12-25)
+
+- Add --quiet to keep the test command and output out of the logs.
+- Hide the output of the extra run for --parallel as well.
+- Wrap a line in the docs.
+
+### 4.1.11 (2026-12-25)
+
+- Show measured speedups on the Benchmarks page.
+- Compare the parallel speedup with the version before both changes.
+- Leave out a speedup that doesn't show in every run.
+
+### 4.1.10 (2026-12-25)
+
+- Offer a cleaned environment and warn that mutants run with your permissions.
+
+### 4.1.9 (2026-12-25)
+
+- Show commands and output paths that come from a settings file.
+
+### 4.1.8 (2026-12-25)
+
+- Run only the tests that reach the mutated line.
+
+### 4.1.7 (2026-12-25)
+
+- Run parallel trials from threads that share the parsed source.
+- Show a progress bar for the mutation trials.
+
 ### 4.1.6 (2026-12-25)
 
 - Share a warm bytecode cache between parallel trials.

@@ -27,7 +27,7 @@ from coverage.data import CoverageData
 from mutatest2 import transformers
 from mutatest2.transformers import CATEGORIES, LocIndex
 
-LOGGER = logging.getLogger(__name__)
+LOGGER: logging.Logger = logging.getLogger(__name__)
 
 ####################################################################################################
 # ABSTRACT BASE CLASS
@@ -64,7 +64,7 @@ class CoverageFilter(Filter):
         Args:
             coverage_file: an optional coverage file, a default ".coverage" is used.
         """
-        self._coverage_file = Path(coverage_file)
+        self._coverage_file: Path = Path(coverage_file)
         self._coverage_data: CoverageData | None = None
 
     @property
@@ -138,9 +138,11 @@ class CoverageFilter(Filter):
         Returns:
             Filtered set of location index set
         """
-        measured_file = str(Path(source_file).resolve()) if resolve_source else str(source_file)
+        measured_file: str = (
+            str(Path(source_file).resolve()) if resolve_source else str(source_file)
+        )
 
-        covered_lines = self.coverage_data.lines(measured_file) or []
+        covered_lines: list[int] = self.coverage_data.lines(measured_file) or []
 
         if invert:
             return {loc for loc in loc_idxs if loc.lineno not in covered_lines}
@@ -162,7 +164,7 @@ class CategoryCodeFilter(Filter):
                 ``codes=("bn",)``; otherwise, the codes property will set as empty.
         """
         # managed by class properties, no direct setters
-        self._valid_categories = CATEGORIES  # defined in transformers.py
+        self._valid_categories: dict[str, str] = CATEGORIES  # defined in transformers.py
         self._codes: set[str] = set()
 
         # initialize through properties
@@ -271,7 +273,7 @@ class CategoryCodeFilter(Filter):
             return loc_idxs
 
         # The property builds a new set each time, so read it once and not for every location.
-        valid_mutations = self.valid_mutations
+        valid_mutations: set[Any] = self.valid_mutations
 
         if invert:
             return {loc for loc in loc_idxs if loc.op_type not in valid_mutations}
