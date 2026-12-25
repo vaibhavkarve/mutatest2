@@ -207,9 +207,11 @@ seed do the same trials. This also holds with `--parallel`.
 A trial stops as a `TIMEOUT` when it takes 5 times as long as your tests normally do. Change this
 with `--timeout_factor`. With `--parallel`, each trial gets 10 more seconds.
 
-`--parallel` gives each trial an empty cache folder, so Python must compile everything that your tests
-import. This takes time in each trial, and pays off most when your tests take several seconds. See
-[Benchmarks](benchmarks.md#whole-trials).
+`--parallel` first runs your tests once more, to fill a cache that all trials start with. This pays off
+after a few trials for each processor. See [Benchmarks](benchmarks.md#whole-trials).
+
+A progress bar shows how many locations are finished and about how long the rest will take. It goes to
+stderr, and only if that is a terminal, so there is no bar in the logs of continuous integration.
 
 ## Use a faster test command
 
@@ -222,6 +224,25 @@ mutatest --src shop/prices.py --testcmds "pytest -x -q tests/test_prices.py"
 
 `-x` is almost always worth it. pytest then stops at the first test that fails, which is all that
 mutatest2 needs to know.
+
+### Run only the tests that matter
+
+Most tests never reach the mutated line, so they can't detect the mutant. With `--select`, mutatest2 leaves
+them out and stops at the first failure. It needs to know which test runs which line. Let pytest-cov
+record that first:
+
+```shell
+pytest --cov=shop --cov-context=test
+mutatest --src shop --select --testcmds "pytest -q --no-cov"
+```
+
+This works with pytest and [pytest-cov](https://pytest-cov.readthedocs.io/), and saves the most when you
+have many tests. All tests still run for code outside of functions and code that a fixture runs,
+because many tests can depend on it.
+
+Record again when your code or your tests have changed. Some tests can be missed: those that run your
+code in another process, or that use a value which an earlier test left in a cache. If a survivor
+surprises you, run it again without `--select`.
 
 ## Skip code that isn't tested
 
@@ -266,8 +287,13 @@ testcmds = pytest -x -q -m 'not slow'
 parallel = yes
 ```
 
-`testcmds` is a command that mutatest2 runs. Read these files before you run `mutatest` in a project
-that you don't trust, as you would with its tests.
+`testcmds` is a command that mutatest2 runs, and `output` is a file that it overwrites. Read these files
+before you run `mutatest` in a project that you don't trust, as you would with its tests. mutatest2
+shows both settings at the start, and the file that they come from:
+
+```text
+Test command: pytest -x -q -m 'not slow' (set in /home/me/project/mutatest.ini)
+```
 
 ## Use it in continuous integration
 
@@ -303,13 +329,15 @@ jobs:
 
 - **The first test run fails.** Your tests must pass before there is anything to measure. Run the same
   command by hand.
-- **You stopped a run halfway.** Without `--parallel`, one mutant may still be in a `__pycache__`
+- **A run was killed.** mutatest2 cleans up when you stop it with Ctrl+C or `kill`. It can't do that
+  after `kill -9` or a power cut. Without `--parallel`, one mutant may then still be in a `__pycache__`
   folder. Your source is unchanged, but Python would run the mutant. Delete the `__pycache__` folders,
-  or run `mutatest` again, which cleans up when it starts.
+  or run `mutatest` again, which cleans up when it starts. With `--parallel`, delete `.mutatest_cache`.
 - **`SOURCE_DATE_EPOCH set`.** Unset this environment variable. With it, Python checks cached files in
   a way that mutatest2 doesn't support.
-- **Every mutant is detected, or almost.** With `--parallel`, first check that your tests pass without
-  a mutant when the cache is somewhere else. If they don't, they fail for every mutant too:
+- **The tests pass, but not under the conditions of `--parallel`.** Each parallel trial keeps its cache
+  files in a folder of its own. A test that expects them next to the source fails there, with or
+  without a mutant. mutatest2 checks this first and stops. To find the test, run:
 
     ```shell
     PYTHONPYCACHEPREFIX=$(mktemp -d) pytest

@@ -12,6 +12,7 @@ import logging
 import os
 import re
 import shlex
+import signal
 import sys
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import timedelta
@@ -297,6 +298,11 @@ def cli_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--nocov", action="store_true", help="Ignore coverage files for optimization."
     )
+    parser.add_argument(
+        "--select",
+        action="store_true",
+        help="Run only the tests that reach the mutated line, according to the coverage file.",
+    )
     parser.add_argument("--parallel", action="store_true", help="Run with multiprocessing.")
     parser.add_argument(
         "--cleanenv",
@@ -386,6 +392,13 @@ def cli_epilog() -> str:
        have a continuous integration pipeline stage that runs mutatest over an important section
        of tests (optionally specifying a random seed or categories) and cause a system exit if
        a set number of allowable survivors is exceeded.
+
+    Select:
+    -------
+     - Run only the tests that reach the mutated line, and stop at the first failure. This needs
+       pytest, and a coverage file that says which test ran which line. Create it first with
+       'pytest --cov=PACKAGE --cov-context=test'. If it is not certain which tests reach a line,
+       all of them run.
 
     Parallel:
     ---------
@@ -780,9 +793,11 @@ def cli_args(args: Sequence[str], search_config_files: bool = True) -> argparse.
         search_config_files: flag for looking through ``SETTINGS_FILES`` for settings
 
     Returns:
-        Parsed args from ArgumentParser
+        Parsed args from ArgumentParser. The extra attribute ``set_in_file`` maps the options that
+        come from a configuration file to the path of that file.
     """
     parser = cli_parser()
+    parser.set_defaults(set_in_file={})
 
     if search_config_files:
         for ini_config_file in SETTINGS_FILES:
@@ -790,7 +805,14 @@ def cli_args(args: Sequence[str], search_config_files: bool = True) -> argparse.
                 try:
                     ini_config = read_ini_config(ini_config_file.path, ini_config_file.sections)
                     ini_cli_args = parse_ini_config_with_cli(parser, ini_config, args)
-                    return parser.parse_args(ini_cli_args)
+                    parsed_args = parser.parse_args(ini_cli_args)
+                    # The settings from the file come after the original arguments.
+                    parsed_args.set_in_file = {
+                        arg.removeprefix("--"): ini_config_file.path.resolve()
+                        for arg in ini_cli_args[len(args) :]
+                        if arg.startswith("--")
+                    }
+                    return parsed_args
 
                 except KeyError:
                     # read_ini_config will raise KeyError if the section is not valid
@@ -799,16 +821,41 @@ def cli_args(args: Sequence[str], search_config_files: bool = True) -> argparse.
     return parser.parse_args(args)
 
 
+def log_commands_and_output(args: argparse.Namespace) -> None:
+    """Show the test command and the output file, and whether they come from a configuration file.
+
+    A configuration file that somebody else wrote can run any command and overwrite any file.
+    Show this before it happens.
+
+    Args:
+        args: argparse arguments
+
+    Returns:
+        None, logs the settings
+    """
+    shown = {"testcmds": ("Test command", shlex.join(args.testcmds))}
+    if args.output:
+        shown["output"] = ("Report file", str(Path(args.output).resolve()))
+
+    for option, (name, value) in shown.items():
+        file = args.set_in_file.get(option)
+        LOGGER.info("%s: %s%s", name, value, f" (set in {file})" if file else "")
+
+
 def cli_main() -> None:
     """Entry point to run CLI args and execute main function."""
     # Run a quick check at the beginning in case of later OS errors.
     cache.check_cache_invalidation_mode()
     args = cli_args(sys.argv[1:])
+    previous_handlers = run.exit_on_signals()
     try:
         main(args)
     except run.BaselineTestException as error:
         # The output of the tests is already on the screen, so a traceback would only hide it.
         sys.exit(f"\n{error}")
+    finally:
+        for number, handler in previous_handlers.items():
+            signal.signal(number, handler)
 
 
 def main(args: argparse.Namespace) -> None:
@@ -830,6 +877,7 @@ def main(args: argparse.Namespace) -> None:
         stream=sys.stdout,
     )
 
+    log_commands_and_output(args)
     if args.cleanenv:
         # Every test command inherits the environment of this process.
         kept = clean_environment(os.environ, args.keepenv)
@@ -861,6 +909,8 @@ def main(args: argparse.Namespace) -> None:
         ignore_coverage=args.nocov,
         max_runtime=args.timeout_factor * clean_runtime_1.total_seconds(),
         multi_processing=args.parallel,
+        show_progress=True,
+        select_tests=args.select,
     )
 
     results_summary = run.run_mutation_trials(

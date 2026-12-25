@@ -155,8 +155,10 @@ that is left is a cache file, which you can delete.
 Two mutants of the same file can't share one `__pycache__`. So with `--parallel`, each trial has a
 cache folder of its own, and mutatest2 points Python at it with
 [`PYTHONPYCACHEPREFIX`](https://docs.python.org/3/using/cmdline.html#envvar-PYTHONPYCACHEPREFIX).
-That folder starts out empty except for the mutant, so Python has to compile everything else that the
-tests import. The [benchmarks](benchmarks.md#whole-trials) show what this costs.
+An empty folder would make Python compile everything that the tests import again for each mutant. So
+mutatest2 first runs the tests once without a mutant to fill one cache. Each trial's folder starts with
+hard links to those files, which take almost no time to make, and a mutant in place of one of them. The
+[benchmarks](benchmarks.md#whole-trials) show what this saves.
 
 ## What a sample tells you
 

@@ -146,7 +146,9 @@ class MockArgs(NamedTuple):
     debug: bool | None
     nocov: bool | None
     parallel: bool | None
+    select: bool | None
     timeout_factor: int | None
+    set_in_file: dict[str, Path]
     cleanenv: bool
     keepenv: list[str]
 
@@ -171,7 +173,9 @@ def mock_args(tmp_path_factory, binop_file):
         debug=False,
         nocov=True,
         parallel=False,
+        select=False,
         timeout_factor=2,
+        set_in_file={},
         cleanenv=False,
         keepenv=[],
     )
