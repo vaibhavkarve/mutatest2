@@ -70,17 +70,17 @@ def test_group_targets(benchmark: BenchmarkFixture, tmp_path: Path) -> None:
 
 @pytest.mark.benchmark(group="group of 50 files")
 def test_group_covered_targets(benchmark: BenchmarkFixture, tmp_path: Path) -> None:
-    paths = [write_module(tmp_path, 11, name=f"module_{i}.py") for i in range(50)]
-    coverage_file = tmp_path / ".coverage"
-    lines = range(1, len(paths[0].read_text().splitlines()) + 1)
-    data = CoverageData(basename=str(coverage_file))
+    paths: list[Path] = [write_module(tmp_path, 11, name=f"module_{i}.py") for i in range(50)]
+    coverage_file: Path = tmp_path / ".coverage"
+    lines: range = range(1, len(paths[0].read_text().splitlines()) + 1)
+    data: CoverageData = CoverageData(basename=str(coverage_file))
     data.add_lines({str(path.resolve()): lines for path in paths})
     data.write()
 
     def find() -> set[GenomeGroupTarget]:
-        group = GenomeGroup(tmp_path)
+        group: GenomeGroup = GenomeGroup(tmp_path)
         group.set_coverage(coverage_file)
         return group.covered_targets
 
-    targets = benchmark(find)
+    targets: set[GenomeGroupTarget] = benchmark(find)
     assert len(targets) == 50 * TARGETS_PER_BLOCK * 11
