@@ -244,6 +244,10 @@ pytest --cov=shop --cov-context=test
 mutatest2 --src shop --select --testcmds "pytest -q --no-cov"
 ```
 
+If your pytest settings already have `--cov` and `--cov-context=test`, you need neither the first command
+nor `--no-cov`. The first test run of mutatest2 then records the coverage. A threshold such as
+`--cov-fail-under` doesn't count in trials that leave out tests, but it does when all tests run.
+
 This works with pytest and [pytest-cov](https://pytest-cov.readthedocs.io/), and saves the most when you
 have many tests. All tests still run for code outside of functions and code that a fixture runs,
 because many tests can depend on it.
@@ -273,7 +277,8 @@ mutatest2 --nocov                          # ignore the .coverage file
     mutatest2 --testcmds "pytest -x -q --no-cov"
     ```
 
-    This is faster too.
+    This is faster too. With [`--select`](#run-only-the-tests-that-matter), mutatest2 turns coverage off by
+    itself in the trials that leave out tests.
 
 An old `.coverage` file is used as well. Delete it if your code has changed since.
 

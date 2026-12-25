@@ -253,3 +253,51 @@ def test_find_tests_in_several_files(project: Path) -> None:
     assert {(path, idx.lineno): names for (path, idx), names in tests.items()} == {
         (path, 2): {f"tests.py::test_{path.stem}"} for path in paths
     }
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("workers", [[], ["-n", "2"]], ids=["one process", "xdist"])
+def test_coverage_threshold_does_not_detect_mutants(project: Path, workers: list[str]) -> None:
+    """The selected tests cover too few lines, but only a test that fails may detect a mutant."""
+    source: str = "def add(a, b):\n    return a + b\n\n\ndef other():\n    return 'a'\n"
+    Path("source.py").write_text(source)
+    Path("test_source.py").write_text(
+        "import source\n\n\ndef test_add():\n    source.add(1, 2)\n\n\n"
+        "def test_other():\n    source.other()\n    open('log.txt', 'a').close()\n"
+    )
+    record_contexts()
+    Path("pytest.ini").write_text(
+        "[pytest]\naddopts = --cov=source --cov-context=test --cov-fail-under=100\n"
+    )
+    environment: dict[str, str] = {k: v for k, v in os.environ.items() if not k.startswith("COV")}
+    config: Config = Config(n_locations=1, select_tests=True)
+    with mock.patch.dict(os.environ, environment, clear=True):
+        summary: ResultsSummary = run_mutation_trials(
+            Path("source.py"), [*PYTEST, *workers], config
+        )
+
+    assert [trial.status for trial in summary.results] == ["SURVIVED"] * 6
+
+
+@pytest.mark.parametrize("file, installed", [(None, True), ("tests.json", False)])
+def test_plugin_leaves_other_runs_alone(
+    file: str | None, installed: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Coverage stays on when no tests are left out, and pytest-cov may not be there."""
+    monkeypatch.delenv(pytest_plugin.FILE, raising=False)
+    if file:
+        monkeypatch.setenv(pytest_plugin.FILE, file)
+    coverage: SimpleNamespace = SimpleNamespace(options=SimpleNamespace(no_cov=False))
+    config: mock.Mock = mock.Mock()
+    config.pluginmanager.get_plugin.return_value = coverage if installed else None
+    pytest_plugin.pytest_configure(config)
+    assert not coverage.options.no_cov
+
+
+def test_plugin_turns_off_coverage(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(pytest_plugin.FILE, "tests.json")
+    coverage: SimpleNamespace = SimpleNamespace(options=SimpleNamespace(no_cov=False))
+    config: mock.Mock = mock.Mock()
+    config.pluginmanager.get_plugin.return_value = coverage
+    pytest_plugin.pytest_configure(config)
+    assert coverage.options.no_cov
