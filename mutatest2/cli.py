@@ -14,6 +14,7 @@ import re
 import shlex
 import signal
 import sys
+import tomllib
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import timedelta
 from pathlib import Path
@@ -39,7 +40,11 @@ class SettingsFile(NamedTuple):
     sections: list[str]  # hierarchy of keys to search
 
 
-# SETTINGS_FILES is the search hierarchy for configuration files
+# The file for settings, which go in its [tool.mutatest2] table.
+PYPROJECT_FILE: Final[Path] = Path("pyproject.toml")
+
+# SETTINGS_FILES is the search hierarchy for the older configuration files. They are only used if
+# there are no settings in PYPROJECT_FILE, and version 6 will no longer read them.
 SETTINGS_FILES: Final[list[SettingsFile]] = [
     SettingsFile(Path("mutatest2.ini"), ["mutatest2"]),
     SettingsFile(Path("setup.cfg"), ["mutatest2", "tool:mutatest2"]),
@@ -614,6 +619,98 @@ def parse_ini_config_with_cli(
 
 
 ####################################################################################################
+# SETTINGS IN PYPROJECT.TOML
+####################################################################################################
+
+
+def given_options(parser: argparse.ArgumentParser, args: Sequence[str]) -> dict[str, Any]:
+    """Parse arguments, and leave out the options that are not among them.
+
+    Args:
+        parser: the parser, which loses its default values
+        args: the arguments
+
+    Returns:
+        The values of the options that are in the arguments, by the long names of the options
+    """
+    # No option can be given the value None, so None marks those that are not there.
+    parser.set_defaults(**dict.fromkeys(vars(parser.parse_args([]))))
+    values: dict[str, Any] = vars(parser.parse_args(args))
+    return {name: value for name, value in values.items() if value is not None}
+
+
+def setting_as_args(name: str, value: Any, default: Any) -> list[str]:
+    """Write a setting as command line arguments, so that the parser can check it.
+
+    Args:
+        name: the name of the setting, which is the long name of an option
+        value: the value from the file
+        default: the default value of the option, which shows whether it is a list or a flag
+
+    Returns:
+        The arguments
+
+    Raises:
+        TypeError: if the option needs another type of value.
+    """
+    if isinstance(default, bool):
+        if not isinstance(value, bool):
+            raise TypeError(f"{name} must be true or false")
+        return [f"--{name}"] if value else []
+
+    if isinstance(default, list):
+        if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+            raise TypeError(f"{name} must be a list of strings")
+        # These two take all their values at once. The others are repeated for each value.
+        if name in {"only", "skip"}:
+            return [f"--{name}", *value]
+        return [f"--{name}={item}" for item in value]
+
+    if isinstance(value, bool) or not isinstance(value, str | int | float):
+        raise TypeError(f"{name} must be a string or a number")
+    return [f"--{name}={value}"]
+
+
+def read_pyproject(path: Path = PYPROJECT_FILE) -> dict[str, Any] | None:
+    """Read and check the settings in the ``[tool.mutatest2]`` table of a TOML file.
+
+    If something is wrong with them, this stops the program with a message that names the file.
+
+    Args:
+        path: the file
+
+    Returns:
+        The values of the options that are set, or None if there is no such file or table
+    """
+    if not path.exists():
+        return None
+
+    parser: argparse.ArgumentParser = cli_parser()
+    parser.prog = str(path)
+    parser.usage = f"see {HOMEPAGE}usage/#save-the-settings"
+
+    args: list[str] = []
+    try:
+        settings: dict[str, Any] | None = (
+            tomllib.loads(path.read_text(encoding="utf-8")).get("tool", {}).get("mutatest2")
+        )
+        if settings is None:
+            return None
+
+        names: set[str] = set(vars(parser.parse_args([])))
+        name: str
+        value: Any
+        for name, value in settings.items():
+            if name not in names:
+                raise ValueError(f"there is no setting called {name}")
+            args.extend(setting_as_args(name, value, parser.get_default(name)))
+    except (TypeError, ValueError) as error:  # Invalid TOML is a ValueError too.
+        parser.error(str(error))
+
+    return given_options(parser, args)
+
+
+####################################################################################################
 # CLI REPORTING OUTPUTS
 ####################################################################################################
 
@@ -803,12 +900,12 @@ def exception_processing(n_survivors: int, trial_results: list[MutantTrialResult
 def cli_args(args: Sequence[str], search_config_files: bool = True) -> argparse.Namespace:
     """Command line arguments as parsed args.
 
-    If a INI configuration file is set it is used to set additional default arguments, but
-    the CLI arguments override any INI file settings.
+    Settings in ``pyproject.toml`` replace the default values, and the arguments replace both. The
+    files in ``SETTINGS_FILES`` are only used if ``pyproject.toml`` has no settings.
 
     Args:
         args: the argument sequence from the command line
-        search_config_files: flag for looking through ``SETTINGS_FILES`` for settings
+        search_config_files: flag for looking for settings in files
 
     Returns:
         Parsed args from ArgumentParser. The extra attribute ``set_in_file`` maps the options that
@@ -818,6 +915,20 @@ def cli_args(args: Sequence[str], search_config_files: bool = True) -> argparse.
     parser.set_defaults(set_in_file={})
 
     if search_config_files:
+        given: dict[str, Any] = given_options(cli_parser(), args)
+        settings: dict[str, Any] | None = read_pyproject()
+        if settings is not None:
+            if "debug" in given or "quiet" in given:
+                # These exclude each other, so either one replaces both of them in the file.
+                given = {"debug": False, "quiet": False} | given
+            from_file: dict[str, Any] = {k: v for k, v in settings.items() if k not in given}
+            return argparse.Namespace(
+                **vars(parser.parse_args([]))
+                | from_file
+                | given
+                | {"set_in_file": dict.fromkeys(from_file, PYPROJECT_FILE.resolve())}
+            )
+
         ini_config_file: SettingsFile
         for ini_config_file in SETTINGS_FILES:
             if ini_config_file.path.exists():
@@ -825,6 +936,9 @@ def cli_args(args: Sequence[str], search_config_files: bool = True) -> argparse.
                     ini_config: configparser.SectionProxy = read_ini_config(
                         ini_config_file.path, ini_config_file.sections
                     )
+                    name: str
+                    for name in given:
+                        ini_config.pop(name, None)
                     ini_cli_args: list[str] = parse_ini_config_with_cli(parser, ini_config, args)
                     parsed_args: argparse.Namespace = parser.parse_args(ini_cli_args)
                     # The settings from the file come after the original arguments.
@@ -845,6 +959,8 @@ def cli_args(args: Sequence[str], search_config_files: bool = True) -> argparse.
 def log_commands_and_output(args: argparse.Namespace) -> None:
     """Show the test command and the output file, and whether they come from a configuration file.
 
+    Also warn about settings in one of the older configuration files.
+
     A configuration file that somebody else wrote can run any command and overwrite any file.
     Show this before it happens.
 
@@ -864,6 +980,17 @@ def log_commands_and_output(args: argparse.Namespace) -> None:
     for option, (name, value) in shown.items():
         file: Any = args.set_in_file.get(option)
         LOGGER.info("%s: %s%s", name, value, f" (set in {file})" if file else "")
+
+    old_file: Any
+    for old_file in set(args.set_in_file.values()) - {PYPROJECT_FILE.resolve()}:
+        LOGGER.info(
+            "%s",
+            run.colorize_output(
+                f"Move the settings in {old_file} to the [tool.mutatest2] table of pyproject.toml. "
+                f"mutatest2 6 will no longer read them. See {HOMEPAGE}usage/#save-the-settings",
+                "yellow",
+            ),
+        )
 
 
 def cli_main() -> None:

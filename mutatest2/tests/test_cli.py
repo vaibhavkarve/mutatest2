@@ -4,13 +4,15 @@ import argparse
 import configparser
 import contextlib
 import importlib.metadata
+import json
 import logging
 import os
 import sys
+import tempfile
 from datetime import timedelta
 from pathlib import Path
 from textwrap import dedent
-from typing import Final, NamedTuple, TextIO
+from typing import Any, Final, NamedTuple, TextIO
 from unittest import mock
 
 import hypothesis.strategies as st
@@ -753,6 +755,12 @@ def test_settings_that_come_from_a_file_are_shown(
     assert caplog.messages == [
         "Test command: pytest" if options else f"Test command: rm -r 'my files'{source}",
         f"Report file: {Path('notes.txt').resolve()}{source}",
+        cli.run.colorize_output(
+            f"Move the settings in {tmp_path.resolve() / 'mutatest2.ini'} to the [tool.mutatest2] "
+            "table of pyproject.toml. mutatest2 6 will no longer read them. "
+            "See https://vaibhavkarve.github.io/mutatest2/usage/#save-the-settings",
+            "yellow",
+        ),
     ]
 
 
@@ -816,3 +824,174 @@ def test_quiet_and_debug_exclude_each_other(capsys: pytest.CaptureFixture[str]) 
     with pytest.raises(SystemExit):
         cli.cli_args(["--quiet", "--debug"], search_config_files=False)
     assert "not allowed with" in capsys.readouterr().err
+
+
+####################################################################################################
+# SETTINGS IN PYPROJECT.TOML
+####################################################################################################
+
+WORDS: Final[st.SearchStrategy[str]] = st.text("abc-./ =", min_size=1).filter(str.strip)
+CODES: Final[st.SearchStrategy[list[str]]] = st.lists(st.sampled_from(sorted(CATEGORIES.values())))
+SETTINGS: Final[st.SearchStrategy[dict[str, Any]]] = st.fixed_dictionaries(
+    {},
+    optional={
+        "skip": CODES,
+        "only": CODES,
+        "exclude": st.lists(WORDS),
+        "keepenv": st.lists(WORDS),
+        "mode": st.sampled_from(["f", "s", "d", "sd"]),
+        "nlocations": st.integers(1, 1000),
+        "timeout_factor": st.floats(1, 100),
+        "output": WORDS,
+        "testcmds": WORDS,
+        "parallel": st.booleans(),
+        "select": st.booleans(),
+    },
+)
+
+
+def options_for(settings: dict[str, Any]) -> list[str]:
+    """Write settings as a user would on the command line."""
+    options: list[str] = []
+    name: str
+    value: Any
+    for name, value in settings.items():
+        if name in {"skip", "only"}:
+            options += [f"--{name}", *value]
+        elif isinstance(value, list):
+            options += [f"--{name}={item}" for item in value]
+        elif value is True:
+            options.append(f"--{name}")
+        elif value is not False:
+            options.append(f"--{name}={value}")
+    return options
+
+
+def write_pyproject(settings: dict[str, Any]) -> None:
+    """Write settings to the current folder. JSON values of these types are valid TOML."""
+    lines: list[str] = [f"{name} = {json.dumps(value)}" for name, value in settings.items()]
+    Path("pyproject.toml").write_text("\n".join(["[tool.mutatest2]", *lines]))
+
+
+def without_source(args: argparse.Namespace) -> dict[str, Any]:
+    return {name: value for name, value in vars(args).items() if name != "set_in_file"}
+
+
+@given(settings=SETTINGS)
+def test_settings_in_pyproject_mean_the_same_as_options(settings: dict[str, Any]) -> None:
+    folder: str
+    with tempfile.TemporaryDirectory() as folder, contextlib.chdir(folder):
+        expected: argparse.Namespace = cli.cli_args(options_for(settings))
+        write_pyproject(settings)
+        assert without_source(cli.cli_args([])) == without_source(expected)
+
+
+@given(in_file=SETTINGS, in_command=SETTINGS)
+def test_options_replace_settings_in_pyproject(
+    in_file: dict[str, Any], in_command: dict[str, Any]
+) -> None:
+    """Lists are replaced as a whole. An empty list or a false flag can't be given as an option."""
+    options: list[str] = options_for(in_command)
+    given_names: set[str] = {
+        name for name, value in in_command.items() if value or name in {"skip", "only"}
+    }
+    folder: str
+    with tempfile.TemporaryDirectory() as folder, contextlib.chdir(folder):
+        expected: argparse.Namespace = cli.cli_args(
+            options_for({k: v for k, v in in_file.items() if k not in given_names}) + options
+        )
+        write_pyproject(in_file)
+        result: argparse.Namespace = cli.cli_args(options)
+        assert without_source(result) == without_source(expected)
+        assert not given_names & result.set_in_file.keys()
+
+
+@pytest.mark.parametrize("options", [["-n", "1"], ["-n1"], ["--nlocations=1"], ["--nloc", "1"]])
+@pytest.mark.parametrize(
+    "file, text",
+    [
+        ("pyproject.toml", "[tool.mutatest2]\nnlocations = 7\nmode = 'f'\n"),
+        ("mutatest2.ini", "[mutatest2]\nnlocations = 7\nmode = f\n"),
+        ("setup.cfg", "[tool:mutatest2]\nnlocations = 7\nmode = f\n"),
+    ],
+)
+def test_every_spelling_of_an_option_replaces_the_setting(
+    options: list[str], file: str, text: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path(file).write_text(text)
+    args: argparse.Namespace = cli.cli_args(options)
+    assert (args.nlocations, args.mode) == (1, "f")
+    assert args.set_in_file == {"mode": tmp_path.resolve() / file}
+
+
+@pytest.mark.parametrize(
+    "text, message",
+    [
+        ("nlocatoins = 7", "there is no setting called nlocatoins"),
+        ("set_in_file = 7", "there is no setting called set_in_file"),
+        ("parallel = 'yes'", "parallel must be true or false"),
+        ("exclude = 'a.py'", "exclude must be a list of strings"),
+        ("exclude = [1]", "exclude must be a list of strings"),
+        ("nlocations = true", "nlocations must be a string or a number"),
+        ("testcmds = ['pytest', '-x']", "testcmds must be a string or a number"),
+        ("mode = 'zzz'", "invalid choice: 'zzz'"),
+        ("nlocations = 0", "must be a non-zero positive integer"),
+        ("skip = ['zz']", "must only hold valid categories"),
+        ("debug = true\nquiet = true", "not allowed with"),
+        ("mode = ", "Invalid value"),
+    ],
+)
+def test_wrong_settings_in_pyproject_are_explained(
+    text: str,
+    message: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("pyproject.toml").write_text(f"[tool.mutatest2]\n{text}\n")
+    with pytest.raises(SystemExit):
+        cli.cli_args([])
+    error: str = capsys.readouterr().err
+    assert "pyproject.toml: error: " in error
+    assert message in error
+
+
+def test_quiet_replaces_debug_in_pyproject(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """They exclude each other, so one in the file must not block the other."""
+    monkeypatch.chdir(tmp_path)
+    write_pyproject({"debug": True})
+    assert cli.cli_args([]).debug
+    args: argparse.Namespace = cli.cli_args(["--quiet"])
+    assert args.quiet
+    assert not args.debug
+
+    write_pyproject({"quiet": True})
+    args = cli.cli_args(["--debug"])
+    assert args.debug
+    assert not args.quiet
+
+
+@pytest.mark.parametrize(
+    "pyproject, mode",
+    [("[tool.mutatest2]\nmode = 'd'", "d"), ("[tool.other]\nmode = 'd'", "f"), ("", "f")],
+)
+def test_older_files_are_only_used_without_settings_in_pyproject(
+    pyproject: str,
+    mode: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("pyproject.toml").write_text(pyproject)
+    Path("mutatest2.ini").write_text("[mutatest2]\nmode = f\nnlocations = 3\n")
+    caplog.set_level("INFO", logger="mutatest2.cli")
+
+    args: argparse.Namespace = cli.cli_args([])
+    cli.log_commands_and_output(args)
+
+    assert args.mode == mode
+    assert args.nlocations == (10 if mode == "d" else 3)
+    assert ("Move the settings" in caplog.text) == (mode == "f")
