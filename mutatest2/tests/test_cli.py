@@ -805,6 +805,54 @@ def test_run_stops_if_the_tests_do_not_load_the_mutants(
 
 
 @pytest.mark.slow
+@pytest.mark.usefixtures("default_pycache")
+def test_pytest_stops_at_the_first_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Both tests detect every mutant, and only the first one runs. Other options still count."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PYTEST_ADDOPTS", "--strict-markers")
+    Path("source.py").write_text("def add(a, b):\n    return a + b\n")
+    Path("test_source.py").write_text(
+        "import source\n\n\ndef count(name):\n    print(name, file=open('log.txt', 'a'))\n\n\n"
+        "def test_1(pytestconfig):\n    count(pytestconfig.option.strict_markers)\n"
+        "    assert source.add(1, 2) == 3\n\n\n"
+        "def test_2():\n    count(2)\n    assert source.add(1, 2) == 3\n"
+    )
+    command: str = f'"{Path(sys.executable).as_posix()}" -m pytest -q'
+    options: list[str] = ["-s", "source.py", "-t", command, "-m", "f", "--nocov"]
+
+    cli.main(cli.cli_args(options, search_config_files=False))
+
+    # The unchanged tests run before and after the 6 trials.
+    assert Path("log.txt").read_text().split() == ["True", "2"] + ["True"] * 6 + ["True", "2"]
+    assert not Path(".pytest_cache").exists()
+
+
+@pytest.mark.usefixtures("default_pycache")
+@pytest.mark.parametrize("before", ["", "--strict-markers"])
+def test_tests_that_fail_with_the_options_run_without_them(
+    before: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PYTEST_ADDOPTS", before)
+    Path("source.py").write_text("a = 1 + 2\n")
+    Path("command.py").write_text(
+        "import os, source, sys\n"
+        "options = os.environ['PYTEST_ADDOPTS']\n"
+        "print(options, file=open('log.txt', 'a'))\n"
+        "sys.exit('-x' in options)\n"
+    )
+    command: str = f'"{Path(sys.executable).as_posix()}" command.py'
+
+    cli.main(cli.cli_args(["-s", "source.py", "-t", command, "--nocov"], search_config_files=False))
+
+    first: str
+    others: list[str]
+    first, *others = Path("log.txt").read_text().splitlines()
+    assert first == f"{before} -x -p no:cacheprovider".strip()
+    assert set(others) == {before}
+
+
+@pytest.mark.slow
 def test_only_covered_locations_are_mutated(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
