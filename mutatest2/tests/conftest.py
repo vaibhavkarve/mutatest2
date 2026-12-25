@@ -4,6 +4,7 @@ import argparse
 import ast
 import contextlib
 import dataclasses
+import os
 import sys
 from collections.abc import Callable, Generator, Iterator
 from contextlib import AbstractContextManager
@@ -13,6 +14,7 @@ from operator import attrgetter
 from pathlib import Path
 from textwrap import dedent
 from typing import Any, NamedTuple, TextIO
+from unittest import mock
 
 import coverage
 import pytest
@@ -26,6 +28,18 @@ class FileAndTest(NamedTuple):
 
     src_file: Path
     test_file: Path
+
+
+####################################################################################################
+# ENVIRONMENT
+####################################################################################################
+
+
+@pytest.fixture(autouse=True)
+def same_environment() -> Iterator[None]:
+    """Undo what a test changes in the environment. The command adds options for pytest to it."""
+    with mock.patch.dict(os.environ):
+        yield
 
 
 ####################################################################################################
