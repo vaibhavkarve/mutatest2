@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.1.7 (2026-12-25)
+
+- Make git ignore .mutatest2_cache.
+
 ### 5.1.6 (2026-12-25)
 
 - Keep the recorded coverage when checking that the tests load the mutants.
