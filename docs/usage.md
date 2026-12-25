@@ -150,11 +150,12 @@ mutatest2 --cleanenv --keepenv DATABASE_URL --keepenv DJANGO_SETTINGS_MODULE
 ## Choose what to mutate
 
 By default, mutatest2 looks for packages in the current folder and takes the first in alphabetical
-order. It skips files whose names start with `test_` or end with `_test`.
+order. It skips test code: files whose names start with `test_` or end with `_test`, `conftest.py`, and
+folders named `test` or `tests`. If such a folder holds code that you want to mutate, give it as `--src`.
 
 ```shell
 mutatest2 --src shop/prices.py                  # one file
-mutatest2 --src shop --exclude shop/legacy.py   # leave out a file; repeat for more
+mutatest2 --src shop --exclude shop/legacy.py   # leave out a file or a folder; repeat for more
 mutatest2 --only cp bl                          # only comparisons and and/or
 mutatest2 --skip ct                             # everything except constants
 ```

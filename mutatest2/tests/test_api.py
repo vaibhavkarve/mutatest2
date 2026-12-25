@@ -276,6 +276,37 @@ def test_GenomeGroup_add_folder_with_exclusions(tmp_path: Path) -> None:
     assert next(iter(ggrp.keys())).name == expected
 
 
+def test_test_code_and_excluded_folders_are_skipped(tmp_path: Path) -> None:
+    """A folder named tests only counts inside the source folder, which may be in one itself."""
+    source: Path = tmp_path / "tests" / "package"
+    names: list[str] = [
+        "a.py",
+        "conftest.py",
+        "contest.py",
+        "tests.py",
+        "tests/helpers.py",
+        "sub/test/helpers.py",
+        "sub/latest/b.py",
+        "legacy/c.py",
+        "legacy/deep/d.py",
+        "legacy_2/e.py",
+    ]
+    name: str
+    for name in names:
+        (source / name).parent.mkdir(parents=True, exist_ok=True)
+        (source / name).write_text("x = 1 + 2\n")
+
+    def found(**options: Any) -> set[str]:
+        group: GenomeGroup = GenomeGroup()
+        group.add_folder(source, **options)
+        return {path.relative_to(source).as_posix() for path in group}
+
+    code: set[str] = {"a.py", "contest.py", "tests.py", "sub/latest/b.py", "legacy_2/e.py"}
+    assert found() == code | {"legacy/c.py", "legacy/deep/d.py"}
+    assert found(exclude_files=[source / "legacy"]) == code
+    assert found(ignore_test_files=False) == set(names)
+
+
 @pytest.mark.coverage
 @pytest.mark.parametrize("filter_codes", [set(), ("bn",)], ids=["Filter Empty Set", "Filter BinOp"])
 def test_GenomeGroup_covered_targets(

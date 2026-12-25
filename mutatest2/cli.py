@@ -227,7 +227,8 @@ def cli_parser() -> argparse.ArgumentParser:
         action="append",
         default=[],
         metavar="PATH",
-        help="Path to .py file to exclude, multiple -e entries supported. (default: None)",
+        help="Path to a .py file or a folder to exclude, multiple -e entries supported. "
+        "(default: None)",
     )
     parser.add_argument(
         "-m",
@@ -364,9 +365,10 @@ def cli_epilog() -> str:
 
     Exclude:
     --------
-     - Useful for excluding files that are not included in test coverage. You can set the arg
-       multiple times for additional files e.g. mutatest2 -e src/__init__.py -e src/_devtools.py
-       would exclude both src/__init__.py and src/_devtools.py from mutation processing.
+     - Useful for excluding files and folders that are not included in test coverage. You can set
+       the arg multiple times for additional files e.g. mutatest2 -e src/__init__.py
+       -e src/_devtools.py would exclude both src/__init__.py and src/_devtools.py from mutation
+       processing.
 
     Mode:
     ------

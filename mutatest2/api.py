@@ -382,6 +382,24 @@ class GenomeGroupTarget(NamedTuple):
     loc_idx: LocIndex
 
 
+def is_test_code(path: Path) -> bool:
+    """Tell from its name whether a file belongs to the tests.
+
+    Args:
+        path: the path of the file, relative to the folder with the source code
+
+    Returns:
+        True for ``conftest.py``, for names that start with ``test_`` or end with ``_test``, and for
+        all files in a folder named ``test`` or ``tests``.
+    """
+    return (
+        path.stem == "conftest"
+        or path.stem.startswith("test_")
+        or path.stem.endswith("_test")
+        or not {"test", "tests"}.isdisjoint(path.parts[:-1])
+    )
+
+
 class GenomeGroup(MutableMapping[Path, Genome]):
     """The GenomeGroup: a MutableMapping of Genomes for operations on the group."""
 
@@ -506,9 +524,9 @@ class GenomeGroup(MutableMapping[Path, Genome]):
 
         Args:
             source_folder: the folder to recursively search
-            exclude_files: optional iterable of specific files in the source_folder to skip
-            ignore_test_files: optional flag, default to true, to ignore files prefixed with
-                ``test_`` or suffixed with ``_test`` in the stem of the file name.
+            exclude_files: optional iterable of files and folders in the source_folder to skip
+            ignore_test_files: optional flag, default to true, to ignore test code, see
+                ``is_test_code``.
 
         Returns:
             None, adds all files as Genomes to the group.
@@ -517,18 +535,17 @@ class GenomeGroup(MutableMapping[Path, Genome]):
             TypeError: if ``source_folder`` is not a folder.
         """
         source_folder = Path(source_folder)
-        exclude_files = [Path(e).resolve() for e in exclude_files] if exclude_files else set()
+        excluded: set[Path] = {Path(e).resolve() for e in exclude_files or []}
 
         if not source_folder.is_dir():
             raise TypeError(f"{source_folder} is not a directory.")
 
         fn: Path
         for fn in source_folder.rglob("*.py"):
-            if (fn.stem.startswith("test_") or fn.stem.endswith("_test")) and ignore_test_files:
-                continue
-            else:
-                if fn.resolve() not in exclude_files:
-                    self.add_file(fn)
+            if ignore_test_files and is_test_code(fn.relative_to(source_folder)):
+                LOGGER.info("%s is skipped because it looks like test code.", fn)
+            elif excluded.isdisjoint([fn.resolve(), *fn.resolve().parents]):
+                self.add_file(fn)
 
     def set_filter(self, filter_codes: Iterable[str]) -> None:
         """Set the filter codes for all Genomes in the group.
