@@ -299,3 +299,19 @@ def test_tests_that_depend_on_each_other_give_the_right_result(
     config: Config = Config(n_locations=1, multi_processing=parallel, select_tests=True)
     summary: ResultsSummary = run_mutation_trials(Path("source.py"), PYTEST, config)
     assert [trial.status for trial in summary.results] == ["SURVIVED"] * 6
+
+
+@pytest.mark.slow
+def test_other_tests_do_not_run_for_a_mutant_that_is_detected(project: Path) -> None:
+    """The selected test passes on the unchanged code, so its result counts."""
+    Path("source.py").write_text("def add(a, b):\n    return a + b\n")
+    Path("test_source.py").write_text(
+        "import source\n"
+        "def test_other():\n    print('other', file=open('log.txt', 'a'))\n"
+        "def test_add():\n    assert source.add(1, 2) == 3\n"
+    )
+    record_contexts()
+    config: Config = Config(n_locations=1, select_tests=True)
+    summary: ResultsSummary = run_mutation_trials(Path("source.py"), PYTEST, config)
+    assert [trial.status for trial in summary.results] == ["DETECTED"] * 6
+    assert not Path("log.txt").exists()
