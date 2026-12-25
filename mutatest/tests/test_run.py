@@ -846,3 +846,17 @@ import other, source
     # The first run without a mutant fills the cache.
     assert found == ["0"] + ["1"] * 6
     assert not run.PARALLEL_PYCACHE_DIR.exists()
+
+
+def test_parallel_results_are_in_the_order_of_the_sample(change_to_tmp, caplog):
+    """The first location takes longest, so it finishes last."""
+    Path("source.py").write_text("a = 1 + 1\nb = 1 + 1\nc = 1 + 1\n")
+    Path("command.py").write_text("import source, time\ntime.sleep(1 if source.a != 2 else 0)\n")
+    caplog.set_level("INFO", logger="mutatest.run")
+    config = Config(n_locations=9, break_on_survival=True, multi_processing=True)
+
+    summary = run.run_mutation_trials(Path("source.py"), [sys.executable, "command.py"], config)
+
+    assert [trial.mutant.src_idx.lineno for trial in summary.results] == [1, 2, 3]
+    progress = [message for message in caplog.messages if message.startswith("Finished")]
+    assert progress == [f"Finished {i} of 3 locations." for i in [1, 2, 3]]
