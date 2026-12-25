@@ -5,6 +5,12 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 4.1.12 (2026-12-25)
+
+- Add --quiet to keep the test command and output out of the logs.
+- Hide the output of the extra run for --parallel as well.
+- Wrap a line in the docs.
+
 ### 4.1.11 (2026-12-25)
 
 - Show measured speedups on the Benchmarks page.
