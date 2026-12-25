@@ -215,8 +215,9 @@ seed do the same trials. This also holds with `--parallel`.
 A trial stops as a `TIMEOUT` when it takes 5 times as long as your tests normally do. Change this
 with `--timeout_factor`. With `--parallel`, each trial gets 10 more seconds.
 
-`--parallel` first runs your tests once more, to fill a cache that all trials start with. This pays off
-after a few trials for each processor. See [Benchmarks](benchmarks.md#whole-trials).
+`--parallel` first runs your tests once more, to fill a cache that all trials start with. It runs as many
+copies at the same time as there will be trials, to check that they don't disturb each other. This pays
+off after a few trials for each processor. See [Benchmarks](benchmarks.md#whole-trials).
 
 A progress bar shows how many locations are finished and about how long the rest will take. It goes to
 stderr, and only if that is a terminal, so there is no bar in the logs of continuous integration.
@@ -370,6 +371,10 @@ Don't use `--debug` where others can read the logs. It also prints what the test
     PYTHONPYCACHEPREFIX=$(mktemp -d) pytest
     ```
 
+- **The tests pass alone, but not when several copies run at the same time.** The tests share something,
+  such as a port, a fixed file name or a database, so parallel trials would fail with or without a
+  mutant. Let each run use its own, for example with pytest's `tmp_path` or port 0. You can also leave
+  these tests out in `--testcmds`, or run without `--parallel`.
 - **Every mutant survives.** Check that your tests import the code from the folder you gave as
   `--src`, and not an installed copy.
 
