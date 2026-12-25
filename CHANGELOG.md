@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.1.13 (2026-12-25)
+
+- Run the unchanged tests once instead of two or three times.
+
 ### 5.1.12 (2026-12-25)
 
 - Stop each trial at the first failing test.
