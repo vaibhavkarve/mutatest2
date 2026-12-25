@@ -899,3 +899,87 @@ def test_exit_code_3_is_not_a_timeout(
         max_runtime=5 if status == "UNKNOWN" else 0.2,
     )
     assert trial.status == status
+
+
+@pytest.fixture(params=["links", "copies"])
+def links_or_copies(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Some file systems have no hard links."""
+
+    def no_links(source: str, destination: str) -> None:
+        raise OSError("not supported")
+
+    if request.param == "copies":
+        monkeypatch.setattr(os, "link", no_links)
+
+
+def test_parallel_trial_starts_with_the_warm_cache(
+    links_or_copies: None, change_to_tmp: None
+) -> None:
+    """The trial sees the cached files and the mutant, and changes nothing in the warm cache."""
+    source: Path = Path("source.py").resolve()
+    source.write_text("a = 1 + 2\n")
+    warm_cache: Path = Path("warm").resolve()
+    folder: Path = warm_cache.joinpath(*source.parent.parts[1:])
+    folder.mkdir(parents=True)
+    cached_source: Path = folder / f"source.{sys.implementation.cache_tag}.pyc"
+    cached_source.write_bytes(b"the original")
+    (folder / "other.pyc").write_bytes(b"other")
+    genome: Genome = Genome(source)
+    target: LocIndex
+    [target] = genome.targets
+
+    code: str = """
+import os, pathlib, sys, source
+[other] = pathlib.Path(os.environ["PYTHONPYCACHEPREFIX"]).rglob("other.pyc")
+sys.exit(10 + source.a if other.read_bytes() == b"other" else 1)
+"""
+    trial: MutantTrialResult = run.create_mutation_run_parallelcache_trial(
+        genome, target, ast.Mult, [sys.executable, "-c", code], 60, warm_cache=warm_cache
+    )
+
+    assert trial.return_code == 12
+    assert cached_source.read_bytes() == b"the original"
+    assert not run.PARALLEL_PYCACHE_DIR.exists() or not list(run.PARALLEL_PYCACHE_DIR.iterdir())
+
+
+def test_parallel_trials_do_not_compile_unchanged_code_again(change_to_tmp: None) -> None:
+    """Each trial reports the cache files that it starts with. The mutant's own is always there."""
+    Path("source.py").write_text("a = 1 + 2\n")
+    Path("other.py").write_text("b = 1\n")
+    Path("command.py").write_text(
+        """
+import os, pathlib
+files = pathlib.Path(os.environ.get("PYTHONPYCACHEPREFIX", "none")).rglob("other.*.pyc")
+print(len(list(files)), file=open(f"{os.getpid()}.txt", "w"))
+import other, source
+"""
+    )
+    config: Config = Config(n_locations=1, multi_processing=True)
+
+    summary: ResultsSummary = run.run_mutation_trials(
+        Path("source.py"), [sys.executable, "command.py"], config
+    )
+
+    assert len(summary.results) == 6
+    found: list[str] = sorted(file.read_text().strip() for file in Path.cwd().glob("*.txt"))
+    # The first run without a mutant fills the cache.
+    assert found == ["0"] + ["1"] * 6
+    assert not run.PARALLEL_PYCACHE_DIR.exists()
+
+
+def test_parallel_results_are_in_the_order_of_the_sample(
+    change_to_tmp: None, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The first location takes longest, so it finishes last."""
+    Path("source.py").write_text("a = 1 + 1\nb = 1 + 1\nc = 1 + 1\n")
+    Path("command.py").write_text("import source, time\ntime.sleep(1 if source.a != 2 else 0)\n")
+    caplog.set_level("INFO", logger="mutatest.run")
+    config: Config = Config(n_locations=9, break_on_survival=True, multi_processing=True)
+
+    summary: ResultsSummary = run.run_mutation_trials(
+        Path("source.py"), [sys.executable, "command.py"], config
+    )
+
+    assert [trial.mutant.src_idx.lineno for trial in summary.results] == [1, 2, 3]
+    progress: list[str] = [message for message in caplog.messages if message.startswith("Finished")]
+    assert progress == [f"Finished {i} of 3 locations." for i in [1, 2, 3]]

@@ -106,6 +106,39 @@ the change:
 - If there isn't, the mutant is [equivalent](theory.md#equivalent-mutants) to your code, and no test
   can detect it. Leave it, or see whether the code can be simpler.
 
+## Run it safely
+
+!!! danger "Mutants run with your permissions"
+
+    A mutant is your own code, broken on purpose. It can do whatever your tests can do: change your files,
+    use your network, and read the passwords and tokens in your environment variables. If a mutant
+    turns `if dry_run:` into `if False:`, a function that was only supposed to print may delete real
+    data.
+
+If your code deletes files, sends requests or uses a database, run mutatest2 where it can't do harm. A
+container without a network is the safest. This one sees a copy of your project and nothing else:
+
+```shell
+git archive --prefix=project/ --output=/tmp/project.tar HEAD
+docker build --tag my-mutants - <<'END'
+FROM python:3.14-slim
+RUN pip install mutatest2 pytest
+END
+docker run --rm --interactive --network none my-mutants \
+    sh -c "tar -xf - && cd project && mutatest --src shop" < /tmp/project.tar
+```
+
+Add the packages that your tests need to the `pip install` line.
+
+If you only want to hide your secrets, use `--cleanenv`. The tests then see basic variables such as `PATH`
+and `HOME`, and no others. Name each other variable that they need with `--keepenv`:
+
+```shell
+mutatest --cleanenv --keepenv DATABASE_URL --keepenv DJANGO_SETTINGS_MODULE
+```
+
+`--cleanenv` doesn't protect files, so tokens that are stored in your home folder can still be read.
+
 ## Choose what to mutate
 
 By default, mutatest2 looks for packages in the current folder and takes the first in alphabetical
@@ -174,9 +207,11 @@ seed do the same trials. This also holds with `--parallel`.
 A trial stops as a `TIMEOUT` when it takes 5 times as long as your tests normally do. Change this
 with `--timeout_factor`. With `--parallel`, each trial gets 10 more seconds.
 
-`--parallel` gives each trial an empty cache folder, so Python must compile everything that your tests
-import. This takes time in each trial, and pays off most when your tests take several seconds. See
-[Benchmarks](benchmarks.md#whole-trials).
+`--parallel` first runs your tests once more, to fill a cache that all trials start with. This pays off
+after a few trials for each processor. See [Benchmarks](benchmarks.md#whole-trials).
+
+A progress bar shows how many locations are finished and about how long the rest will take. It goes to
+stderr, and only if that is a terminal, so there is no bar in the logs of continuous integration.
 
 ## Use a faster test command
 
@@ -189,6 +224,25 @@ mutatest --src shop/prices.py --testcmds "pytest -x -q tests/test_prices.py"
 
 `-x` is almost always worth it. pytest then stops at the first test that fails, which is all that
 mutatest2 needs to know.
+
+### Run only the tests that matter
+
+Most tests never reach the mutated line, so they can't detect the mutant. With `--select`, mutatest2 leaves
+them out and stops at the first failure. It needs to know which test runs which line. Let pytest-cov
+record that first:
+
+```shell
+pytest --cov=shop --cov-context=test
+mutatest --src shop --select --testcmds "pytest -q --no-cov"
+```
+
+This works with pytest and [pytest-cov](https://pytest-cov.readthedocs.io/), and saves the most when you
+have many tests. All tests still run for code outside of functions and code that a fixture runs,
+because many tests can depend on it.
+
+Record again when your code or your tests have changed. Some tests can be missed: those that run your
+code in another process, or that use a value which an earlier test left in a cache. If a survivor
+surprises you, run it again without `--select`.
 
 ## Skip code that isn't tested
 
@@ -233,8 +287,13 @@ testcmds = pytest -x -q -m 'not slow'
 parallel = yes
 ```
 
-`testcmds` is a command that mutatest2 runs. Read these files before you run `mutatest` in a project
-that you don't trust, as you would with its tests.
+`testcmds` is a command that mutatest2 runs, and `output` is a file that it overwrites. Read these files
+before you run `mutatest` in a project that you don't trust, as you would with its tests. mutatest2
+shows both settings at the start, and the file that they come from:
+
+```text
+Test command: pytest -x -q -m 'not slow' (set in /home/me/project/mutatest.ini)
+```
 
 ## Use it in continuous integration
 

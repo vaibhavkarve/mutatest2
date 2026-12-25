@@ -6,8 +6,9 @@ parameters for the full trial suite. Sampling functions are defined here as well
 """
 
 import contextlib
-import itertools
+import functools
 import logging
+import multiprocessing
 import os
 import random
 import shlex
@@ -20,14 +21,15 @@ import uuid
 from collections.abc import Callable, Collection, Generator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from multiprocessing.pool import ApplyResult, ThreadPool
+from multiprocessing.pool import IMapIterator, ThreadPool
 from operator import attrgetter
 from pathlib import Path
 from types import FrameType
 from typing import Any, Final, NamedTuple, TypeAlias
 
-from mutatest import cache
+from mutatest import cache, selection
 from mutatest.api import Genome, GenomeGroup, GenomeGroupTarget, Mutant
+from mutatest.progress import ProgressBar, progress_bar
 from mutatest.transformers import LocIndex, get_mutations_for_target
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
@@ -59,6 +61,8 @@ class Config:
     ignore_coverage: bool = False
     max_runtime: float = 10
     multi_processing: bool = False
+    show_progress: bool = False
+    select_tests: bool = False
 
 
 class MutantReport(NamedTuple):
@@ -231,7 +235,7 @@ class Stopping:
 
     @contextlib.contextmanager
     def after_trial(self) -> Generator[None, None, None]:
-        """Put off stopping until the end of this block, which holds one trial.
+        """Put off stopping until the end of this block, which holds one trial or prints something.
 
         Signals only interrupt the main thread. In other threads this does nothing.
 
@@ -369,7 +373,8 @@ def parallel_clean_trial(cache_folder: Path, test_cmds: list[str]) -> None:
     mutant looks detected.
 
     Args:
-        cache_folder: the folder to use for the cache, which is created if needed
+        cache_folder: the folder to use for the cache, which is created if needed. Afterwards it
+            holds the cache files of all code that the tests import.
         test_cmds: test running commands for subprocess.run()
 
     Returns:
@@ -618,7 +623,9 @@ def create_mutation_run_trial(
     with STOPPING.after_trial():
         try:
             mutant.write_cache()
-            return_code: int | None = run_with_timeout(test_cmds, timeout=max_runtime)
+            return_code: int | None = run_with_timeout(
+                test_cmds, timeout=max_runtime, env=selection.trial_environment()
+            )
         finally:
             # Always, because Python would run a mutant that is left here as the real code.
             cache.remove_existing_cache_files(mutant.src_file)
@@ -634,13 +641,34 @@ def create_mutation_run_trial(
     )
 
 
+def link_or_copy(source: str, destination: str) -> None:
+    """Make a file appear in a second place, without copying its content if possible.
+
+    Args:
+        source: the path of the file
+        destination: the new path
+
+    Returns:
+        None
+    """
+    try:
+        os.link(source, destination)
+    except OSError:  # Not every file system has hard links.
+        shutil.copy2(source, destination)
+
+
 def create_mutation_run_parallelcache_trial(
-    genome: Genome, target_idx: LocIndex, mutation_op: Any, test_cmds: list[str], max_runtime: float
+    genome: Genome,
+    target_idx: LocIndex,
+    mutation_op: Any,
+    test_cmds: list[str],
+    max_runtime: float,
+    warm_cache: Path | None = None,
 ) -> MutantTrialResult:
     """Similar to run.create_mutation_run_trial() but using the parallel cache directory settings.
 
-    Importantly, it has the identical signature to run.create_mutation_run_trial() and is
-    substituted in the run.mutation_sample_dispatch().
+    Importantly, it can be called like run.create_mutation_run_trial() and is substituted in the
+    run.mutation_sample_dispatch().
 
     Args:
         genome: the genome to mutate
@@ -648,6 +676,8 @@ def create_mutation_run_parallelcache_trial(
         mutation_op: the mutation operation
         test_cmds: the test commands to execute with the mutated code
         max_runtime: timeout for the subprocess trial
+        warm_cache: a folder with cache files of unchanged code, so that Python doesn't have to
+            compile it again for this trial. Nothing in the folder is changed.
 
     Returns:
         MutantTrialResult
@@ -664,11 +694,16 @@ def create_mutation_run_parallelcache_trial(
     resolved_source_parts: tuple[str, ...] = genome.source_file.resolve().parent.parts[1:]  # type: ignore
     parallel_cfile: Path = parallel_cache.joinpath(*resolved_source_parts) / mutant.cfile.name
 
-    copy_env: dict[str, str] = os.environ.copy()
+    copy_env: dict[str, str] = selection.trial_environment()
     copy_env["PYTHONPYCACHEPREFIX"] = str(parallel_cache)
 
     with STOPPING.after_trial():
         try:
+            if warm_cache:
+                # Links are safe because Python, pytest and the function below never write into a
+                # cache file. They write a new file and rename it, so the warm cache never changes.
+                shutil.copytree(warm_cache, parallel_cache, copy_function=link_or_copy)
+
             LOGGER.debug("Writing parallel mutant cache file: %s", parallel_cfile)
             cache.create_cache_dirs(parallel_cfile)
             cache.write_cache_file(
@@ -794,6 +829,78 @@ def remove_parallel_cache_folder() -> None:
             LOGGER.info("%s is not empty and cannot be removed.", str(PARALLEL_PYCACHE_DIR))
 
 
+def run_parallel_trials(
+    ggrp: GenomeGroup,
+    mutation_sample: list[GenomeGroupTarget],
+    test_cmds: list[str],
+    config: Config,
+    trial_runner: TRIAL_RUNNER_TYPE,
+) -> list[MutantTrialResult]:
+    """Run the trials of several locations at the same time.
+
+    Args:
+        ggrp: the GenomeGroup
+        mutation_sample: the locations to mutate
+        test_cmds: the test commands to execute
+        config: the running config object
+        trial_runner: function that runs one trial
+
+    Returns:
+        The results of all trials, in the order of the sample
+    """
+    LOGGER.info("Running parallel (multi-processor) dispatch mode. CPUs: %s", os.cpu_count())
+
+    def run_location(
+        numbered_target: tuple[int, GenomeGroupTarget],
+    ) -> tuple[int, list[MutantTrialResult]]:
+        """Run the trials of one location, and return its number with the results."""
+        number: int
+        target: GenomeGroupTarget
+        number, target = numbered_target
+        return number, mutation_sample_dispatch(target, ggrp, test_cmds, config, trial_runner)
+
+    results_by_location: dict[int, list[MutantTrialResult]] = {}
+
+    # Threads are enough, because the tests run in processes of their own, and they share the parsed
+    # source. Worker processes would get signals too, and one that ends at the wrong moment makes
+    # the whole run hang.
+    bar: ProgressBar
+    with progress_bar(len(mutation_sample), config.show_progress) as bar:
+        pool: ThreadPool = ThreadPool()
+        try:
+            # Threads take one location at a time, so none of them waits while others have a queue.
+            finished: IMapIterator[tuple[int, list[MutantTrialResult]]] = pool.imap_unordered(
+                run_location, enumerate(mutation_sample)
+            )
+            while len(results_by_location) < len(mutation_sample):
+                # Without a time limit, a signal just before the wait can go unnoticed.
+                with contextlib.suppress(multiprocessing.TimeoutError):
+                    number: int
+                    location_results: list[MutantTrialResult]
+                    number, location_results = finished.next(timeout=1)
+                    results_by_location[number] = location_results
+                    # The other threads need the same locks to print. Don't stop while holding one.
+                    with STOPPING.after_trial():
+                        bar.update()
+                        LOGGER.info(
+                            "Finished %s of %s locations.",
+                            len(results_by_location),
+                            len(mutation_sample),
+                        )
+        except BaseException:
+            STOPPING.request(lambda: None)
+            raise
+        finally:
+            # Wait for trials that are still cleaning up. After a request, no new ones start.
+            pool.close()
+            pool.join()
+
+    # The order in which locations finish differs between runs. Report them in a fixed order.
+    return [
+        result for number in sorted(results_by_location) for result in results_by_location[number]
+    ]
+
+
 def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> ResultsSummary:
     """This is the main function for running the mutation trials.
 
@@ -829,64 +936,59 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
         sample_space, config.n_locations
     )
 
+    clean_cache: Path = PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
+    trial_runner: TRIAL_RUNNER_TYPE = (
+        functools.partial(create_mutation_run_parallelcache_trial, warm_cache=clean_cache)
+        if config.multi_processing
+        else create_mutation_run_trial
+    )
+    if config.select_tests:
+        # Read the coverage file now, because a trial may write to it.
+        tests: dict[tuple[Path, LocIndex], frozenset[str]] = selection.find_tests(
+            mutation_sample, ggrp
+        )
+        LOGGER.info(
+            "%s",
+            colorize_output(
+                f"Tests are selected for {len(tests)} of {len(mutation_sample)} locations. "
+                "All tests run for the others.",
+                "green" if tests else "yellow",
+            ),
+        )
+        trial_runner = functools.partial(selection.run_selected_tests, trial_runner, tests)
+
     # Run trials through mutations
     LOGGER.info("Starting individual mutation trials!")
     results: list[MutantTrialResult] = []
 
     try:
         if config.multi_processing:
-            clean_cache: Path = PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
             try:
+                # This also fills the cache that every trial starts with.
                 parallel_clean_trial(clean_cache, test_cmds)
+                results = run_parallel_trials(
+                    ggrp, mutation_sample, test_cmds, config, trial_runner
+                )
             finally:
                 shutil.rmtree(clean_cache, ignore_errors=True)
-
-            LOGGER.info(
-                "Running parallel (multi-processor) dispatch mode. CPUs: %s", os.cpu_count()
-            )
-
-            # Threads are enough, because the tests run in processes of their own. Worker processes
-            # would get signals too, and one that ends at the wrong moment makes the whole run hang.
-            pool: ThreadPool = ThreadPool()
-            try:
-                mp_results: ApplyResult[list[list[MutantTrialResult]]] = pool.starmap_async(
-                    mutation_sample_dispatch,
-                    itertools.product(
-                        mutation_sample,  # map each mutation_sample item as a tuple with other args
-                        [ggrp],
-                        [test_cmds],
-                        [config],
-                        [create_mutation_run_parallelcache_trial],
-                    ),
-                )
-                # Without a time limit, a signal just before the wait can go unnoticed.
-                while not mp_results.ready():
-                    mp_results.wait(timeout=1)
-                # mp_results.get() will be list of single item lists e.g., [[1], [2], [3]]
-                # this unpacks to to be a flat list [1, 2, 3]
-                results = [i for j in mp_results.get() for i in j]
-            except BaseException:
-                STOPPING.request(lambda: None)
-                raise
-            finally:
-                # Wait for trials that are still cleaning up. After a request, no new ones start.
-                pool.close()
-                pool.join()
 
         else:
             LOGGER.info("Running serial (single processor) dispatch mode.")
 
-            ggrp_target: GenomeGroupTarget
-            for ggrp_target in mutation_sample:
-                results.extend(
-                    mutation_sample_dispatch(
-                        ggrp_target=ggrp_target,
-                        ggrp=ggrp,
-                        test_cmds=test_cmds,
-                        config=config,
-                        trial_runner=create_mutation_run_trial,
+            bar: ProgressBar
+            with progress_bar(len(mutation_sample), config.show_progress) as bar:
+                ggrp_target: GenomeGroupTarget
+                for ggrp_target in mutation_sample:
+                    results.extend(
+                        mutation_sample_dispatch(
+                            ggrp_target=ggrp_target,
+                            ggrp=ggrp,
+                            test_cmds=test_cmds,
+                            config=config,
+                            trial_runner=trial_runner,
+                        )
                     )
-                )
+                    bar.update()
 
     finally:
         remove_parallel_cache_folder()

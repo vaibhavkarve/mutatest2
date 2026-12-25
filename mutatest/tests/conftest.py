@@ -145,7 +145,11 @@ class MockArgs(argparse.Namespace):
     debug: bool | None
     nocov: bool | None
     parallel: bool | None
+    select: bool | None
     timeout_factor: int
+    set_in_file: dict[str, Path]
+    cleanenv: bool
+    keepenv: list[str]
 
     def _replace(self, **changes: Any) -> "MockArgs":
         """A copy with some of the arguments changed, like the method of a named tuple."""
@@ -172,7 +176,11 @@ def mock_args(tmp_path_factory: pytest.TempPathFactory, binop_file: Path) -> Moc
         debug=False,
         nocov=True,
         parallel=False,
+        select=False,
         timeout_factor=2,
+        set_in_file={},
+        cleanenv=False,
+        keepenv=[],
     )
 
 

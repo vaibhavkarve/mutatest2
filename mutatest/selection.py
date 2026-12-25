@@ -1,0 +1,184 @@
+"""Choose the tests that reach a mutated line, so that a trial can leave out the others.
+
+Coverage can record which test ran which line, in what it calls contexts. ``pytest --cov
+--cov-context=test`` does this. ``find_tests`` reads them and ``run_selected_tests`` passes them on
+to pytest, through the plugin in ``mutatest.pytest_plugin``.
+
+A test that is left out by mistake would make a mutant look like a survivor. So whenever it is not
+certain which tests reach a line, all of them run.
+"""
+
+import ast
+import contextlib
+import json
+import logging
+import os
+import tempfile
+from collections.abc import Callable, Generator, Mapping
+from contextvars import ContextVar, Token
+from pathlib import Path
+from typing import Any, Final
+
+from coverage.data import CoverageData
+
+from mutatest import pytest_plugin
+from mutatest.api import Genome, GenomeGroupTarget
+from mutatest.transformers import LocIndex
+
+LOGGER: logging.Logger = logging.getLogger(__name__)
+
+# pytest-cov names a context after the test and the phase, such as "tests/test_a.py::test_b|run".
+RUN_PHASE: Final[str] = "|run"
+
+# Environment variables for the test command of the current trial. Each thread has its own value, so
+# trials that run at the same time don't get each other's tests.
+EXTRA_VARIABLES: ContextVar[Mapping[str, str] | None] = ContextVar("EXTRA_VARIABLES", default=None)
+
+
+def trial_environment() -> dict[str, str]:
+    """Get the environment variables for the test command of a trial.
+
+    Returns:
+        The variables of this process, and those that ``only_run`` adds
+    """
+    return {**os.environ, **(EXTRA_VARIABLES.get() or {})}
+
+
+def lines_in_functions(tree: ast.Module) -> set[int]:
+    """Find the lines that only run when a function is called.
+
+    Any other line runs once, when its module is imported. Coverage then only knows the first test
+    that imports the module, although all later ones depend on that line too.
+
+    Args:
+        tree: the syntax tree of a source file
+
+    Returns:
+        The line numbers in the bodies of functions
+    """
+    lines: set[int] = set()
+    node: ast.AST
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            first: ast.stmt
+            last: ast.stmt
+            first, last = node.body[0], node.body[-1]
+            # A body on the same line as the `def` shares it with code that runs on import.
+            start: int = max(first.lineno, node.lineno + 1)
+            lines.update(range(start, (last.end_lineno or last.lineno) + 1))
+    return lines
+
+
+def tests_of_contexts(contexts: list[str]) -> frozenset[str] | None:
+    """Get the names of the tests from the contexts of a line.
+
+    Args:
+        contexts: the contexts in which the line ran
+
+    Returns:
+        The names of the tests in the form that pytest uses, or None if all tests must run. That is
+        the case if the line also ran outside of a test, such as in a fixture. pytest-cov only
+        records the first of the tests that share a fixture.
+    """
+    if not contexts or not all(context.endswith(RUN_PHASE) for context in contexts):
+        return None
+    return frozenset(context.removesuffix(RUN_PHASE) for context in contexts)
+
+
+def find_tests(
+    targets: list[GenomeGroupTarget], genomes: Mapping[Path, Genome]
+) -> dict[tuple[Path, LocIndex], frozenset[str]]:
+    """Find the tests that reach each of the targets.
+
+    Args:
+        targets: the locations to mutate
+        genomes: the Genomes of the source files, whose coverage files hold the contexts
+
+    Returns:
+        The names of the tests for each target. Targets for which all tests must run are left out.
+    """
+    tests: dict[tuple[Path, LocIndex], frozenset[str]] = {}
+    readers: dict[Path, CoverageData] = {}
+
+    path: Path
+    for path in {target.source_path for target in targets}:
+        genome: Genome = genomes[path]
+        if not genome.coverage_file or not genome.coverage_file.exists():
+            continue
+
+        if genome.coverage_file not in readers:
+            reader: CoverageData = CoverageData(basename=str(genome.coverage_file.resolve()))
+            reader.read()
+            readers[genome.coverage_file] = reader
+
+        contexts: dict[int, list[str]] = readers[genome.coverage_file].contexts_by_lineno(
+            str(path.resolve())
+        )
+        in_functions: set[int] = lines_in_functions(genome.ast)
+
+        target: GenomeGroupTarget
+        for target in targets:
+            line: int = target.loc_idx.lineno
+            if target.source_path == path and line in in_functions:
+                found: frozenset[str] | None = tests_of_contexts(contexts.get(line, []))
+                if found is not None:
+                    tests[path, target.loc_idx] = found
+
+    return tests
+
+
+@contextlib.contextmanager
+def only_run(tests: frozenset[str]) -> Generator[None, None, None]:
+    """Make the test command of a trial in this block run only some tests, and stop at a failure.
+
+    Args:
+        tests: the names of the tests in the form that pytest uses
+
+    Yields:
+        None, while ``trial_environment`` includes the settings
+    """
+    folder: str
+    with tempfile.TemporaryDirectory(prefix="mutatest-") as folder:
+        file: Path = Path(folder) / "tests.json"
+        file.write_text(json.dumps(sorted(tests)), encoding="utf-8")
+
+        options: str = f"{os.environ.get('PYTEST_ADDOPTS', '')} -x -p {pytest_plugin.__name__}"
+        token: Token[Mapping[str, str] | None] = EXTRA_VARIABLES.set(
+            {"PYTEST_ADDOPTS": options.strip(), pytest_plugin.FILE: str(file)}
+        )
+        try:
+            yield
+        finally:
+            EXTRA_VARIABLES.reset(token)
+
+
+def run_selected_tests(
+    trial_runner: Callable[..., Any],
+    tests: Mapping[tuple[Path, LocIndex], frozenset[str]],
+    genome: Genome,
+    target_idx: LocIndex,
+    *args: Any,
+) -> Any:
+    """Run a trial with only the tests that reach its location, if they are known.
+
+    With the first two arguments set, this takes the place of the trial runner.
+
+    Args:
+        trial_runner: the function that runs the trial
+        tests: the result of ``find_tests``
+        genome: the genome to mutate
+        target_idx: the mutation location
+        args: the other arguments of the trial runner
+
+    Returns:
+        The result of the trial runner
+    """
+    selected: frozenset[str] | None = (
+        tests.get((genome.source_file, target_idx)) if genome.source_file else None
+    )
+    if selected is None:
+        return trial_runner(genome, target_idx, *args)
+
+    LOGGER.debug("Running %s tests for %s", len(selected), target_idx)
+    with only_run(selected):
+        return trial_runner(genome, target_idx, *args)

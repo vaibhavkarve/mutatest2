@@ -43,8 +43,8 @@ How to work on `mutatest2`. These rules apply to every change, whoever or whatev
   benchmarks. Declare the variables of loops, `with ... as` and unpacking on a line of their own
   before the statement: `path: Path`. `scripts/check_annotations.py` enforces this. Only the variables
   of comprehensions, lambdas and `except ... as` are exempt, because Python can't annotate them.
-- Keep runtime dependencies to `coverage` alone. A runtime import of anything else must be declared
-  in `pyproject.toml`. CI starts the built wheel in a clean environment to check this.
+- Keep runtime dependencies to `coverage` and `tqdm`. A runtime import of anything else must be
+  declared in `pyproject.toml`. CI starts the built wheel in a clean environment to check this.
 - Don't read files from outside the `mutatest` folder at run time. They aren't in the wheel.
 - Never write to a user's source files. Mutants go to the `__pycache__` or to `.mutatest_cache`.
 
