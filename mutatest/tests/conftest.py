@@ -143,6 +143,7 @@ class MockArgs(argparse.Namespace):
     only: list[str] | None
     exception: int | None
     debug: bool | None
+    quiet: bool | None
     nocov: bool | None
     parallel: bool | None
     select: bool | None
@@ -174,6 +175,7 @@ def mock_args(tmp_path_factory: pytest.TempPathFactory, binop_file: Path) -> Moc
         only=[],
         exception=None,
         debug=False,
+        quiet=False,
         nocov=True,
         parallel=False,
         select=False,
