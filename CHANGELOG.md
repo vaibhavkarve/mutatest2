@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 4.1.8 (2026-12-25)
+
+- Run only the tests that reach the mutated line.
+
 ### 4.1.7 (2026-12-25)
 
 - Run parallel trials from threads that share the parsed source.
