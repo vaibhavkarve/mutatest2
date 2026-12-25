@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.1.11 (2026-12-25)
+
+- Mutate constants that ran but have no line of their own in the coverage.
+
 ### 5.1.10 (2026-12-25)
 
 - Update the covered locations of a Genome when its filter or source file changes.
