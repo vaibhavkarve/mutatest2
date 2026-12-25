@@ -372,8 +372,11 @@ Don't use `--debug` where others can read the logs. It also prints what the test
     PYTHONPYCACHEPREFIX=$(mktemp -d) pytest
     ```
 
-- **Every mutant survives.** Check that your tests import the code from the folder you gave as
-  `--src`, and not an installed copy.
+- **The tests still pass when all code is broken on purpose.** Before the trials, mutatest2 replaces all
+  your code in the cache with code that only raises an error. If the tests still pass, they can't
+  detect any mutant, so mutatest2 stops. Check that your tests import the code from the folder you gave
+  as `--src`, and not an installed copy. Also leave out options that make Python use other cache files,
+  such as `python -O`.
 
 ## The Python API
 

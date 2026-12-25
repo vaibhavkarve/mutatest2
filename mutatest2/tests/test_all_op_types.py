@@ -14,7 +14,7 @@ def test_all_op_types(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Test all operation types.
 
     This test ensures KeyError does not occur when accessing mutations by type.
-    The test command is fake, so all mutations will survive, but this is designed to
+    The test command only imports the file, so all mutations will survive, but this is designed to
     ensure the cached mutations happen as intended, not for pytest assessment.
     """
     shutil.copy(HERE / "all_op_types.py", tmp_path)
@@ -25,7 +25,7 @@ def test_all_op_types(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         "-s",
         "all_op_types.py",
         "-t",
-        "echo 'fake'",
+        "python -c 'import all_op_types'",
         "-n",
         "500",
         "-m",
