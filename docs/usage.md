@@ -106,6 +106,39 @@ the change:
 - If there isn't, the mutant is [equivalent](theory.md#equivalent-mutants) to your code, and no test
   can detect it. Leave it, or see whether the code can be simpler.
 
+## Run it safely
+
+!!! danger "Mutants run with your permissions"
+
+    A mutant is your own code, broken on purpose. It can do whatever your tests can do: change your files,
+    use your network, and read the passwords and tokens in your environment variables. If a mutant
+    turns `if dry_run:` into `if False:`, a function that was only supposed to print may delete real
+    data.
+
+If your code deletes files, sends requests or uses a database, run mutatest2 where it can't do harm. A
+container without a network is the safest. This one sees a copy of your project and nothing else:
+
+```shell
+git archive --prefix=project/ --output=/tmp/project.tar HEAD
+docker build --tag my-mutants - <<'END'
+FROM python:3.14-slim
+RUN pip install mutatest2 pytest
+END
+docker run --rm --interactive --network none my-mutants \
+    sh -c "tar -xf - && cd project && mutatest --src shop" < /tmp/project.tar
+```
+
+Add the packages that your tests need to the `pip install` line.
+
+If you only want to hide your secrets, use `--cleanenv`. The tests then see basic variables such as `PATH`
+and `HOME`, and no others. Name each other variable that they need with `--keepenv`:
+
+```shell
+mutatest --cleanenv --keepenv DATABASE_URL --keepenv DJANGO_SETTINGS_MODULE
+```
+
+`--cleanenv` doesn't protect files, so tokens that are stored in your home folder can still be read.
+
 ## Choose what to mutate
 
 By default, mutatest2 looks for packages in the current folder and takes the first in alphabetical
@@ -254,8 +287,13 @@ testcmds = pytest -x -q -m 'not slow'
 parallel = yes
 ```
 
-`testcmds` is a command that mutatest2 runs. Read these files before you run `mutatest` in a project
-that you don't trust, as you would with its tests.
+`testcmds` is a command that mutatest2 runs, and `output` is a file that it overwrites. Read these files
+before you run `mutatest` in a project that you don't trust, as you would with its tests. mutatest2
+shows both settings at the start, and the file that they come from:
+
+```text
+Test command: pytest -x -q -m 'not slow' (set in /home/me/project/mutatest.ini)
+```
 
 ## Use it in continuous integration
 

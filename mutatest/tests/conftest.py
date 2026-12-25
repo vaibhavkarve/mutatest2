@@ -149,6 +149,9 @@ class MockArgs(NamedTuple):
     parallel: bool | None
     select: bool | None
     timeout_factor: int | None
+    set_in_file: dict[str, Path]
+    cleanenv: bool
+    keepenv: list[str]
 
 
 @pytest.fixture(scope="session")
@@ -174,6 +177,9 @@ def mock_args(tmp_path_factory, binop_file):
         parallel=False,
         select=False,
         timeout_factor=2,
+        set_in_file={},
+        cleanenv=False,
+        keepenv=[],
     )
 
 
