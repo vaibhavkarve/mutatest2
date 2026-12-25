@@ -1069,6 +1069,8 @@ def main(args: argparse.Namespace) -> None:
         show_output=not args.quiet,
     )
 
+    run.check_mutants_are_loaded(src_loc=src_loc, test_cmds=args.testcmds, config=config)
+
     results_summary: ResultsSummary = run.run_mutation_trials(
         src_loc=src_loc, test_cmds=args.testcmds, config=config
     )

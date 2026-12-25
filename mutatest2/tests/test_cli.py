@@ -23,7 +23,13 @@ from hypothesis import given
 import mutatest2.cli
 from mutatest2 import cli
 from mutatest2.cli import ParserActionMap, RunMode, SurvivingMutantException, TrialTimes
-from mutatest2.run import Config, MutantReport, MutantTrialResult, ResultsSummary
+from mutatest2.run import (
+    BaselineTestException,
+    Config,
+    MutantReport,
+    MutantTrialResult,
+    ResultsSummary,
+)
 from mutatest2.tests.conftest import MockArgs
 from mutatest2.transformers import CATEGORIES
 
@@ -244,6 +250,7 @@ def test_main(
 
     monkeypatch.setattr(mutatest2.cli.run, "clean_trial", mock_clean_trial)
     monkeypatch.setattr(mutatest2.cli.run, "run_mutation_trials", mock_run_mutation_trials)
+    monkeypatch.setattr(mutatest2.cli.run, "check_mutants_are_loaded", lambda **kwargs: None)
 
     monkeypatch.delenv("SOURCE_DATE_EPOCH", raising=False)
     monkeypatch.setattr(mutatest2.cli, "cli_args", mock_cli_args)
@@ -581,6 +588,7 @@ def test_main_passes_categories_and_checks_survivors(
 
     monkeypatch.setattr(mutatest2.cli.run, "clean_trial", lambda **kwargs: timedelta(seconds=3))
     monkeypatch.setattr(mutatest2.cli.run, "run_mutation_trials", mock_run_mutation_trials)
+    monkeypatch.setattr(mutatest2.cli.run, "check_mutants_are_loaded", lambda **kwargs: None)
     args: MockArgs = mock_args._replace(only=["bn", "cp"], skip=["cp"], output=None, exception=1)
 
     with pytest.raises(SurvivingMutantException):
@@ -627,6 +635,7 @@ def test_main_filters_categories_only_if_asked(
 
     monkeypatch.setattr(mutatest2.cli.run, "clean_trial", lambda **kwargs: timedelta(seconds=3))
     monkeypatch.setattr(mutatest2.cli.run, "run_mutation_trials", mock_run_mutation_trials)
+    monkeypatch.setattr(mutatest2.cli.run, "check_mutants_are_loaded", lambda **kwargs: None)
 
     cli.main(mock_args._replace(only=only, skip=skip, output=None))
 
@@ -686,7 +695,7 @@ def test_clean_environment_hides_variables_from_the_tests(
     monkeypatch.chdir(tmp_path)
     Path("source.py").write_text("a = 1 < 2\n")
     Path("command.py").write_text(
-        "import os, sys\nwith open('names.txt', 'a') as f:\n    print(*os.environ, file=f)\n"
+        "import os, source\nwith open('names.txt', 'a') as f:\n    print(*os.environ, file=f)\n"
     )
     environment: dict[str, str] = {
         "SECRET": "1",
@@ -777,6 +786,24 @@ def test_settings_are_shown_before_the_first_test_run(
     assert "Test command: pytest" in caplog.messages
 
 
+@pytest.mark.parametrize("parallel", [False, True])
+def test_run_stops_if_the_tests_do_not_load_the_mutants(
+    parallel: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With -O, Python uses other cache files. Without the check, all mutants would survive."""
+    monkeypatch.chdir(tmp_path)
+    Path("source.py").write_text("a = 1 + 2\n")
+    trials: mock.Mock = mock.Mock()
+    monkeypatch.setattr(mutatest2.cli.run, "run_mutation_trials", trials)
+    command: str = f'"{Path(sys.executable).as_posix()}" -O -c "import source"'
+    options: list[str] = ["-s", "source.py", "-t", command, "--nocov"] + ["--parallel"] * parallel
+
+    with pytest.raises(BaselineTestException, match="broken on purpose"):
+        cli.main(cli.cli_args(options, search_config_files=False))
+
+    trials.assert_not_called()
+
+
 def test_nothing_comes_from_a_file_without_a_file() -> None:
     assert cli.cli_args(["-n", "3"], search_config_files=False).set_in_file == {}
 
@@ -794,7 +821,8 @@ def test_quiet_run_prints_neither_the_command_nor_its_output(
     monkeypatch.chdir(tmp_path)
     Path("source.py").write_text("a = 1 + 2\n")
     code: str = (
-        f"import sys; print('printed'); print('printed', file=sys.stderr); sys.exit({exit_code})"
+        "import sys, source; print('printed'); print('printed', file=sys.stderr); "
+        f"sys.exit({exit_code})"
     )
     command: str = f'"{Path(sys.executable).as_posix()}" -c "{code}" password'
     options: list[str] = ["-s", "source.py", "-t", command, "-n", "1", "--nocov"] + [
