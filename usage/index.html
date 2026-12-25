@@ -1465,8 +1465,9 @@ to move on to the next location:</p>
 seed do the same trials. This also holds with <code>--parallel</code>.</p>
 <p>A trial stops as a <code>TIMEOUT</code> when it takes 5 times as long as your tests normally do. Change this
 with <code>--timeout_factor</code>. With <code>--parallel</code>, each trial gets 10 more seconds.</p>
-<p><code>--parallel</code> first runs your tests once more, to fill a cache that all trials start with. This pays off
-after a few trials for each processor. See <a href="../benchmarks/#whole-trials">Benchmarks</a>.</p>
+<p><code>--parallel</code> first runs your tests once more, to fill a cache that all trials start with. It runs as many
+copies at the same time as there will be trials, to check that they don't disturb each other. This pays
+off after a few trials for each processor. See <a href="../benchmarks/#whole-trials">Benchmarks</a>.</p>
 <p>A progress bar shows how many locations are finished and about how long the rest will take. It goes to
 stderr, and only if that is a terminal, so there is no bar in the logs of continuous integration.</p>
 <h2 id="use-a-faster-test-command">Use a faster test command<a class="headerlink" href="#use-a-faster-test-command" title="Permanent link">&para;</a></h2>
@@ -1590,12 +1591,16 @@ read the logs can read both.</p>
 </code></pre></div>
 </li>
 <li>
-<p><strong>The tests still pass when all code is broken on purpose.</strong> Before the trials, mutatest2 replaces all
+<p><strong>The tests pass alone, but not when several copies run at the same time.</strong> The tests share something,
+  such as a port, a fixed file name or a database, so parallel trials would fail with or without a
+  mutant. Let each run use its own, for example with pytest's <code>tmp_path</code> or port 0. You can also leave
+  these tests out in <code>--testcmds</code>, or run without <code>--parallel</code>.</p>
+</li>
+<li><strong>The tests still pass when all code is broken on purpose.</strong> Before the trials, mutatest2 replaces all
   your code in the cache with code that only raises an error. If the tests still pass, they can't
   detect any mutant, so mutatest2 stops. Check that your tests import the code from the folder you gave
   as <code>--src</code>, and not an installed copy. Also leave out options that make Python use other cache files,
-  such as <code>python -O</code>.</p>
-</li>
+  such as <code>python -O</code>.</li>
 </ul>
 <h2 id="the-python-api">The Python API<a class="headerlink" href="#the-python-api" title="Permanent link">&para;</a></h2>
 <p>The command is built from parts that you can use yourself. These examples continue the first run
@@ -1655,7 +1660,7 @@ anything:</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 16:22:59 UTC">December 25, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 16:33:02 UTC">December 25, 2026</span>
   </span>
 
     
