@@ -1499,7 +1499,9 @@ code in another process, or that use a value which an earlier test left in a cac
 surprises you, run it again without <code>--select</code>.</p>
 <h2 id="skip-code-that-isnt-tested">Skip code that isn't tested<a class="headerlink" href="#skip-code-that-isnt-tested" title="Permanent link">&para;</a></h2>
 <p>If there is a <code>.coverage</code> file after the first test run, mutatest2 only mutates lines that it marks as
-covered. A mutant on any other line would survive for certain.</p>
+covered. A mutant on any other line would survive for certain. Python reports no line of their own for
+some constants, such as those of a tuple on several lines. They count as covered if the expression or
+statement around them ran.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>mutatest2<span class="w"> </span>--testcmds<span class="w"> </span><span class="s2">"pytest --cov=shop"</span><span class="w">   </span><span class="c1"># record coverage and use it</span>
 <a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>mutatest2<span class="w"> </span>--nocov<span class="w">                          </span><span class="c1"># ignore the .coverage file</span>
 </code></pre></div>
