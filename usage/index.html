@@ -1581,8 +1581,6 @@ read the logs can read both.</p>
 <ul>
 <li><strong>The first test run fails.</strong> Your tests must pass before there is anything to measure. Run the same
   command by hand.</li>
-<li><strong>The tests fail after the trials.</strong> They passed before, so a test is flaky, or the trials changed
-  something that it needs. You still get the report, but some of its results may be wrong.</li>
 <li><strong>A run was killed.</strong> mutatest2 cleans up when you stop it with Ctrl+C or <code>kill</code>. It can't do that
   after <code>kill -9</code> or a power cut. Without <code>--parallel</code>, one mutant may then still be in a <code>__pycache__</code>
   folder. Your source is unchanged, but Python would run the mutant. Delete the <code>__pycache__</code> folders,
