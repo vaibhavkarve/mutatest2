@@ -9,11 +9,12 @@ import configparser
 import importlib.metadata
 import itertools
 import logging
+import os
 import re
 import shlex
 import signal
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import timedelta
 from pathlib import Path
 from textwrap import dedent
@@ -41,6 +42,19 @@ SETTINGS_FILES = [
     SettingsFile(Path("mutatest.ini"), ["mutatest"]),
     SettingsFile(Path("setup.cfg"), ["mutatest", "tool:mutatest"]),
 ]
+
+
+# Environment variables that --cleanenv leaves in place. The tests need them to start, and they
+# don't normally hold secrets.
+SAFE_VARIABLES = frozenset(
+    """
+    PATH HOME USER LOGNAME LANG LANGUAGE TERM TZ TMPDIR TEMP TMP LD_LIBRARY_PATH DYLD_LIBRARY_PATH
+    VIRTUAL_ENV CONDA_PREFIX PYTHONHOME PYTHONPATH PYTHONPYCACHEPREFIX PYTHONDONTWRITEBYTECODE
+    PYTHONHASHSEED PYTHONIOENCODING PYTHONUTF8 PYTHONWARNINGS PYTEST_ADDOPTS
+    APPDATA COMSPEC LOCALAPPDATA NUMBER_OF_PROCESSORS PATHEXT PROCESSOR_ARCHITECTURE PROGRAMDATA
+    SYSTEMDRIVE SYSTEMROOT USERPROFILE WINDIR
+    """.split()
+)
 
 
 class RunMode(NamedTuple):
@@ -291,6 +305,18 @@ def cli_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--parallel", action="store_true", help="Run with multiprocessing.")
     parser.add_argument(
+        "--cleanenv",
+        action="store_true",
+        help="Hide environment variables from the tests, except for basic ones such as PATH.",
+    )
+    parser.add_argument(
+        "--keepenv",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="Environment variable to keep with --cleanenv, multiple entries supported.",
+    )
+    parser.add_argument(
         "--timeout_factor",
         help="If a mutation trial running time is beyond this factor multiplied by the "
         "first clean trial running time then that mutation trial is aborted and "
@@ -382,6 +408,13 @@ def cli_epilog() -> str:
        trials in subprocess execution. Parallel pycache is managed by setting the environment
        variable PYTHONPYCACHEPREFIX to a subdirectory in '.mutatest_cache/' for each trial.
        These cache files, and the '.mutatest_cache/' directory, are removed after running.
+
+    Cleanenv:
+    ---------
+     - Mutants are broken on purpose, and they run with your permissions. With --cleanenv, the test
+       commands don't see your environment variables, which may hold passwords or tokens. Basic
+       variables such as PATH and HOME are kept. Use --keepenv NAME for each other variable that
+       your tests need. This doesn't protect your files or your network. Use a container for that.
     """
     )
 
@@ -702,6 +735,20 @@ def selected_categories(only: list[str], skip: list[str]) -> list[str]:
     return list(all_mutations - b_set)
 
 
+def clean_environment(environment: Mapping[str, str], keep: Iterable[str]) -> dict[str, str]:
+    """Leave out the environment variables that the tests are not known to need.
+
+    Args:
+        environment: the environment variables
+        keep: names of variables to keep in addition to ``SAFE_VARIABLES``
+
+    Returns:
+        The variables to keep, with their values
+    """
+    names = SAFE_VARIABLES.union(keep)
+    return {k: v for k, v in environment.items() if k in names or k.startswith("LC_")}
+
+
 def exception_processing(n_survivors: int, trial_results: list[MutantTrialResult]) -> None:
     """Raise a custom mutation exception if ``n_survivors`` count is met.
 
@@ -831,6 +878,12 @@ def main(args: argparse.Namespace) -> None:
     )
 
     log_commands_and_output(args)
+    if args.cleanenv:
+        # Every test command inherits the environment of this process.
+        kept = clean_environment(os.environ, args.keepenv)
+        LOGGER.info("Hiding %s environment variables from the tests.", len(os.environ) - len(kept))
+        os.environ.clear()
+        os.environ.update(kept)
 
     clean_runtime_1 = run.clean_trial(src_loc=src_loc, test_cmds=args.testcmds)
 

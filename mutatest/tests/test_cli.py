@@ -3,11 +3,13 @@
 import argparse
 import contextlib
 import importlib.metadata
+import os
 import sys
 from datetime import timedelta
 from pathlib import Path
 from textwrap import dedent
 from typing import NamedTuple
+from unittest import mock
 
 import hypothesis.strategies as st
 import pytest
@@ -621,6 +623,40 @@ def test_config_files_can_be_ignored(tmp_path, monkeypatch):
 
     assert cli.cli_args([]).parallel
     assert not cli.cli_args([], search_config_files=False).parallel
+
+
+@pytest.mark.parametrize(
+    "options, expected",
+    [
+        ([], {"SECRET", "NEEDED", "LC_ALL", "PATH"}),
+        (["--cleanenv"], {"LC_ALL", "PATH"}),
+        (["--cleanenv", "--keepenv", "NEEDED"], {"NEEDED", "LC_ALL", "PATH"}),
+    ],
+)
+def test_clean_environment_hides_variables_from_the_tests(options, expected, tmp_path, monkeypatch):
+    """Both the runs without a mutant and the trials see only the variables that are kept."""
+    monkeypatch.chdir(tmp_path)
+    Path("source.py").write_text("a = 1 < 2\n")
+    Path("command.py").write_text(
+        "import os, sys\nwith open('names.txt', 'a') as f:\n    print(*os.environ, file=f)\n"
+    )
+    environment = {"SECRET": "1", "NEEDED": "1", "LC_ALL": "C", "PATH": os.environ["PATH"]}
+    command = f'"{Path(sys.executable).as_posix()}" command.py'
+    with mock.patch.dict(os.environ, environment):  # Restores all variables afterwards.
+        cli.main(cli.cli_args(["-s", "source.py", "-t", command, "-n", "1", *options]))
+
+    runs = [set(line.split()) for line in Path("names.txt").read_text().splitlines()]
+    assert len(runs) == 3
+    for names in runs:
+        assert names & set(environment) == expected
+
+
+def test_variables_to_keep_can_be_set_in_a_file(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    Path("mutatest.ini").write_text("[mutatest]\ncleanenv = yes\nkeepenv =\n    ONE\n    TWO\n")
+    args = cli.cli_args([])
+    assert args.cleanenv
+    assert args.keepenv == ["ONE", "TWO"]
 
 
 def test_failing_tests_stop_the_run_with_a_message(tmp_path, monkeypatch, capfd):
