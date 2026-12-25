@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://vaibhavkarve.github.io/mutatest2/api/cli/">
       
       
-        <link rel="prev" href="../report/">
+        <link rel="prev" href="../progress/">
       
       
         <link rel="next" href="../../changelog/">
@@ -592,6 +592,34 @@
     
   
     report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../progress/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    progress
   
 
     
@@ -4167,7 +4195,8 @@ the CLI arguments override any INI file settings.</p>
 <span class="normal"><a href="#mutatest.cli.main--source--__codelineno-0-849">849</a></span>
 <span class="normal"><a href="#mutatest.cli.main--source--__codelineno-0-850">850</a></span>
 <span class="normal"><a href="#mutatest.cli.main--source--__codelineno-0-851">851</a></span>
-<span class="normal"><a href="#mutatest.cli.main--source--__codelineno-0-852">852</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest.cli.main--source--__codelineno-0-772" name="mutatest.cli.main--source--__codelineno-0-772"></a><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">argparse</span><span class="o">.</span><span class="n">Namespace</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="normal"><a href="#mutatest.cli.main--source--__codelineno-0-852">852</a></span>
+<span class="normal"><a href="#mutatest.cli.main--source--__codelineno-0-853">853</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest.cli.main--source--__codelineno-0-772" name="mutatest.cli.main--source--__codelineno-0-772"></a><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">argparse</span><span class="o">.</span><span class="n">Namespace</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <a id="mutatest.cli.main--source--__codelineno-0-773" name="mutatest.cli.main--source--__codelineno-0-773"></a><span class="w">    </span><span class="sd">"""Main CLI function to run the mutation trials and report results.</span>
 <a id="mutatest.cli.main--source--__codelineno-0-774" name="mutatest.cli.main--source--__codelineno-0-774"></a>
 <a id="mutatest.cli.main--source--__codelineno-0-775" name="mutatest.cli.main--source--__codelineno-0-775"></a><span class="sd">    Args:</span>
@@ -4210,44 +4239,45 @@ the CLI arguments override any INI file settings.</p>
 <a id="mutatest.cli.main--source--__codelineno-0-812" name="mutatest.cli.main--source--__codelineno-0-812"></a>        <span class="n">ignore_coverage</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">nocov</span><span class="p">,</span>
 <a id="mutatest.cli.main--source--__codelineno-0-813" name="mutatest.cli.main--source--__codelineno-0-813"></a>        <span class="n">max_runtime</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">timeout_factor</span> <span class="o">*</span> <span class="n">clean_runtime_1</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">(),</span>
 <a id="mutatest.cli.main--source--__codelineno-0-814" name="mutatest.cli.main--source--__codelineno-0-814"></a>        <span class="n">multi_processing</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">parallel</span><span class="p">,</span>
-<a id="mutatest.cli.main--source--__codelineno-0-815" name="mutatest.cli.main--source--__codelineno-0-815"></a>    <span class="p">)</span>
-<a id="mutatest.cli.main--source--__codelineno-0-816" name="mutatest.cli.main--source--__codelineno-0-816"></a>
-<a id="mutatest.cli.main--source--__codelineno-0-817" name="mutatest.cli.main--source--__codelineno-0-817"></a>    <span class="n">results_summary</span> <span class="o">=</span> <span class="n">run</span><span class="o">.</span><span class="n">run_mutation_trials</span><span class="p">(</span>
-<a id="mutatest.cli.main--source--__codelineno-0-818" name="mutatest.cli.main--source--__codelineno-0-818"></a>        <span class="n">src_loc</span><span class="o">=</span><span class="n">src_loc</span><span class="p">,</span> <span class="n">test_cmds</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">testcmds</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span>
-<a id="mutatest.cli.main--source--__codelineno-0-819" name="mutatest.cli.main--source--__codelineno-0-819"></a>    <span class="p">)</span>
-<a id="mutatest.cli.main--source--__codelineno-0-820" name="mutatest.cli.main--source--__codelineno-0-820"></a>
-<a id="mutatest.cli.main--source--__codelineno-0-821" name="mutatest.cli.main--source--__codelineno-0-821"></a>    <span class="c1"># Run the pipeline with no mutations last to ensure cleared cache</span>
-<a id="mutatest.cli.main--source--__codelineno-0-822" name="mutatest.cli.main--source--__codelineno-0-822"></a>    <span class="n">clean_runtime_2</span> <span class="o">=</span> <span class="n">run</span><span class="o">.</span><span class="n">clean_trial</span><span class="p">(</span><span class="n">src_loc</span><span class="o">=</span><span class="n">src_loc</span><span class="p">,</span> <span class="n">test_cmds</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">testcmds</span><span class="p">)</span>
-<a id="mutatest.cli.main--source--__codelineno-0-823" name="mutatest.cli.main--source--__codelineno-0-823"></a>
-<a id="mutatest.cli.main--source--__codelineno-0-824" name="mutatest.cli.main--source--__codelineno-0-824"></a>    <span class="n">runtimes</span> <span class="o">=</span> <span class="n">TrialTimes</span><span class="p">(</span>
-<a id="mutatest.cli.main--source--__codelineno-0-825" name="mutatest.cli.main--source--__codelineno-0-825"></a>        <span class="n">clean_trial_1</span><span class="o">=</span><span class="n">clean_runtime_1</span><span class="p">,</span>
-<a id="mutatest.cli.main--source--__codelineno-0-826" name="mutatest.cli.main--source--__codelineno-0-826"></a>        <span class="n">clean_trial_2</span><span class="o">=</span><span class="n">clean_runtime_2</span><span class="p">,</span>
-<a id="mutatest.cli.main--source--__codelineno-0-827" name="mutatest.cli.main--source--__codelineno-0-827"></a>        <span class="n">mutation_trials</span><span class="o">=</span><span class="n">results_summary</span><span class="o">.</span><span class="n">total_runtime</span><span class="p">,</span>
-<a id="mutatest.cli.main--source--__codelineno-0-828" name="mutatest.cli.main--source--__codelineno-0-828"></a>    <span class="p">)</span>
-<a id="mutatest.cli.main--source--__codelineno-0-829" name="mutatest.cli.main--source--__codelineno-0-829"></a>
-<a id="mutatest.cli.main--source--__codelineno-0-830" name="mutatest.cli.main--source--__codelineno-0-830"></a>    <span class="c1"># create the report of results</span>
-<a id="mutatest.cli.main--source--__codelineno-0-831" name="mutatest.cli.main--source--__codelineno-0-831"></a>    <span class="n">cli_report</span> <span class="o">=</span> <span class="n">cli_summary_report</span><span class="p">(</span>
-<a id="mutatest.cli.main--source--__codelineno-0-832" name="mutatest.cli.main--source--__codelineno-0-832"></a>        <span class="n">src_loc</span><span class="o">=</span><span class="n">src_loc</span><span class="p">,</span>
-<a id="mutatest.cli.main--source--__codelineno-0-833" name="mutatest.cli.main--source--__codelineno-0-833"></a>        <span class="n">args</span><span class="o">=</span><span class="n">args</span><span class="p">,</span>
-<a id="mutatest.cli.main--source--__codelineno-0-834" name="mutatest.cli.main--source--__codelineno-0-834"></a>        <span class="n">locs_mutated</span><span class="o">=</span><span class="n">results_summary</span><span class="o">.</span><span class="n">n_locs_mutated</span><span class="p">,</span>
-<a id="mutatest.cli.main--source--__codelineno-0-835" name="mutatest.cli.main--source--__codelineno-0-835"></a>        <span class="n">locs_identified</span><span class="o">=</span><span class="n">results_summary</span><span class="o">.</span><span class="n">n_locs_identified</span><span class="p">,</span>
-<a id="mutatest.cli.main--source--__codelineno-0-836" name="mutatest.cli.main--source--__codelineno-0-836"></a>        <span class="n">runtimes</span><span class="o">=</span><span class="n">runtimes</span><span class="p">,</span>
-<a id="mutatest.cli.main--source--__codelineno-0-837" name="mutatest.cli.main--source--__codelineno-0-837"></a>    <span class="p">)</span>
-<a id="mutatest.cli.main--source--__codelineno-0-838" name="mutatest.cli.main--source--__codelineno-0-838"></a>
-<a id="mutatest.cli.main--source--__codelineno-0-839" name="mutatest.cli.main--source--__codelineno-0-839"></a>    <span class="n">trial_report</span><span class="p">,</span> <span class="n">display_results</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">analyze_mutant_trials</span><span class="p">(</span><span class="n">results_summary</span><span class="o">.</span><span class="n">results</span><span class="p">)</span>
-<a id="mutatest.cli.main--source--__codelineno-0-840" name="mutatest.cli.main--source--__codelineno-0-840"></a>
-<a id="mutatest.cli.main--source--__codelineno-0-841" name="mutatest.cli.main--source--__codelineno-0-841"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"CLI Report:</span><span class="se">\n\n</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">cli_report</span><span class="p">)</span>
-<a id="mutatest.cli.main--source--__codelineno-0-842" name="mutatest.cli.main--source--__codelineno-0-842"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Trial Summary Report:</span><span class="se">\n\n</span><span class="si">%s</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">display_results</span><span class="o">.</span><span class="n">summary</span><span class="p">)</span>
-<a id="mutatest.cli.main--source--__codelineno-0-843" name="mutatest.cli.main--source--__codelineno-0-843"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Detected mutations:</span><span class="si">%s</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">display_results</span><span class="o">.</span><span class="n">detected</span><span class="p">)</span>
-<a id="mutatest.cli.main--source--__codelineno-0-844" name="mutatest.cli.main--source--__codelineno-0-844"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Timedout mutations:</span><span class="si">%s</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">display_results</span><span class="o">.</span><span class="n">timedout</span><span class="p">)</span>
-<a id="mutatest.cli.main--source--__codelineno-0-845" name="mutatest.cli.main--source--__codelineno-0-845"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Surviving mutations:</span><span class="si">%s</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">display_results</span><span class="o">.</span><span class="n">survived</span><span class="p">)</span>
-<a id="mutatest.cli.main--source--__codelineno-0-846" name="mutatest.cli.main--source--__codelineno-0-846"></a>
-<a id="mutatest.cli.main--source--__codelineno-0-847" name="mutatest.cli.main--source--__codelineno-0-847"></a>    <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">output</span><span class="p">:</span>
-<a id="mutatest.cli.main--source--__codelineno-0-848" name="mutatest.cli.main--source--__codelineno-0-848"></a>        <span class="n">report</span><span class="o">.</span><span class="n">write_report</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cli_report</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">trial_report</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">Path</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">output</span><span class="p">))</span>
-<a id="mutatest.cli.main--source--__codelineno-0-849" name="mutatest.cli.main--source--__codelineno-0-849"></a>
-<a id="mutatest.cli.main--source--__codelineno-0-850" name="mutatest.cli.main--source--__codelineno-0-850"></a>    <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">exception</span><span class="p">:</span>
-<a id="mutatest.cli.main--source--__codelineno-0-851" name="mutatest.cli.main--source--__codelineno-0-851"></a>        <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Survivor tolerance check for </span><span class="si">%s</span><span class="s2"> surviving mutants."</span><span class="p">,</span> <span class="n">args</span><span class="o">.</span><span class="n">exception</span><span class="p">)</span>
-<a id="mutatest.cli.main--source--__codelineno-0-852" name="mutatest.cli.main--source--__codelineno-0-852"></a>        <span class="n">exception_processing</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">exception</span><span class="p">,</span> <span class="n">results_summary</span><span class="o">.</span><span class="n">results</span><span class="p">)</span>
+<a id="mutatest.cli.main--source--__codelineno-0-815" name="mutatest.cli.main--source--__codelineno-0-815"></a>        <span class="n">show_progress</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<a id="mutatest.cli.main--source--__codelineno-0-816" name="mutatest.cli.main--source--__codelineno-0-816"></a>    <span class="p">)</span>
+<a id="mutatest.cli.main--source--__codelineno-0-817" name="mutatest.cli.main--source--__codelineno-0-817"></a>
+<a id="mutatest.cli.main--source--__codelineno-0-818" name="mutatest.cli.main--source--__codelineno-0-818"></a>    <span class="n">results_summary</span> <span class="o">=</span> <span class="n">run</span><span class="o">.</span><span class="n">run_mutation_trials</span><span class="p">(</span>
+<a id="mutatest.cli.main--source--__codelineno-0-819" name="mutatest.cli.main--source--__codelineno-0-819"></a>        <span class="n">src_loc</span><span class="o">=</span><span class="n">src_loc</span><span class="p">,</span> <span class="n">test_cmds</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">testcmds</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span>
+<a id="mutatest.cli.main--source--__codelineno-0-820" name="mutatest.cli.main--source--__codelineno-0-820"></a>    <span class="p">)</span>
+<a id="mutatest.cli.main--source--__codelineno-0-821" name="mutatest.cli.main--source--__codelineno-0-821"></a>
+<a id="mutatest.cli.main--source--__codelineno-0-822" name="mutatest.cli.main--source--__codelineno-0-822"></a>    <span class="c1"># Run the pipeline with no mutations last to ensure cleared cache</span>
+<a id="mutatest.cli.main--source--__codelineno-0-823" name="mutatest.cli.main--source--__codelineno-0-823"></a>    <span class="n">clean_runtime_2</span> <span class="o">=</span> <span class="n">run</span><span class="o">.</span><span class="n">clean_trial</span><span class="p">(</span><span class="n">src_loc</span><span class="o">=</span><span class="n">src_loc</span><span class="p">,</span> <span class="n">test_cmds</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">testcmds</span><span class="p">)</span>
+<a id="mutatest.cli.main--source--__codelineno-0-824" name="mutatest.cli.main--source--__codelineno-0-824"></a>
+<a id="mutatest.cli.main--source--__codelineno-0-825" name="mutatest.cli.main--source--__codelineno-0-825"></a>    <span class="n">runtimes</span> <span class="o">=</span> <span class="n">TrialTimes</span><span class="p">(</span>
+<a id="mutatest.cli.main--source--__codelineno-0-826" name="mutatest.cli.main--source--__codelineno-0-826"></a>        <span class="n">clean_trial_1</span><span class="o">=</span><span class="n">clean_runtime_1</span><span class="p">,</span>
+<a id="mutatest.cli.main--source--__codelineno-0-827" name="mutatest.cli.main--source--__codelineno-0-827"></a>        <span class="n">clean_trial_2</span><span class="o">=</span><span class="n">clean_runtime_2</span><span class="p">,</span>
+<a id="mutatest.cli.main--source--__codelineno-0-828" name="mutatest.cli.main--source--__codelineno-0-828"></a>        <span class="n">mutation_trials</span><span class="o">=</span><span class="n">results_summary</span><span class="o">.</span><span class="n">total_runtime</span><span class="p">,</span>
+<a id="mutatest.cli.main--source--__codelineno-0-829" name="mutatest.cli.main--source--__codelineno-0-829"></a>    <span class="p">)</span>
+<a id="mutatest.cli.main--source--__codelineno-0-830" name="mutatest.cli.main--source--__codelineno-0-830"></a>
+<a id="mutatest.cli.main--source--__codelineno-0-831" name="mutatest.cli.main--source--__codelineno-0-831"></a>    <span class="c1"># create the report of results</span>
+<a id="mutatest.cli.main--source--__codelineno-0-832" name="mutatest.cli.main--source--__codelineno-0-832"></a>    <span class="n">cli_report</span> <span class="o">=</span> <span class="n">cli_summary_report</span><span class="p">(</span>
+<a id="mutatest.cli.main--source--__codelineno-0-833" name="mutatest.cli.main--source--__codelineno-0-833"></a>        <span class="n">src_loc</span><span class="o">=</span><span class="n">src_loc</span><span class="p">,</span>
+<a id="mutatest.cli.main--source--__codelineno-0-834" name="mutatest.cli.main--source--__codelineno-0-834"></a>        <span class="n">args</span><span class="o">=</span><span class="n">args</span><span class="p">,</span>
+<a id="mutatest.cli.main--source--__codelineno-0-835" name="mutatest.cli.main--source--__codelineno-0-835"></a>        <span class="n">locs_mutated</span><span class="o">=</span><span class="n">results_summary</span><span class="o">.</span><span class="n">n_locs_mutated</span><span class="p">,</span>
+<a id="mutatest.cli.main--source--__codelineno-0-836" name="mutatest.cli.main--source--__codelineno-0-836"></a>        <span class="n">locs_identified</span><span class="o">=</span><span class="n">results_summary</span><span class="o">.</span><span class="n">n_locs_identified</span><span class="p">,</span>
+<a id="mutatest.cli.main--source--__codelineno-0-837" name="mutatest.cli.main--source--__codelineno-0-837"></a>        <span class="n">runtimes</span><span class="o">=</span><span class="n">runtimes</span><span class="p">,</span>
+<a id="mutatest.cli.main--source--__codelineno-0-838" name="mutatest.cli.main--source--__codelineno-0-838"></a>    <span class="p">)</span>
+<a id="mutatest.cli.main--source--__codelineno-0-839" name="mutatest.cli.main--source--__codelineno-0-839"></a>
+<a id="mutatest.cli.main--source--__codelineno-0-840" name="mutatest.cli.main--source--__codelineno-0-840"></a>    <span class="n">trial_report</span><span class="p">,</span> <span class="n">display_results</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">analyze_mutant_trials</span><span class="p">(</span><span class="n">results_summary</span><span class="o">.</span><span class="n">results</span><span class="p">)</span>
+<a id="mutatest.cli.main--source--__codelineno-0-841" name="mutatest.cli.main--source--__codelineno-0-841"></a>
+<a id="mutatest.cli.main--source--__codelineno-0-842" name="mutatest.cli.main--source--__codelineno-0-842"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"CLI Report:</span><span class="se">\n\n</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">cli_report</span><span class="p">)</span>
+<a id="mutatest.cli.main--source--__codelineno-0-843" name="mutatest.cli.main--source--__codelineno-0-843"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Trial Summary Report:</span><span class="se">\n\n</span><span class="si">%s</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">display_results</span><span class="o">.</span><span class="n">summary</span><span class="p">)</span>
+<a id="mutatest.cli.main--source--__codelineno-0-844" name="mutatest.cli.main--source--__codelineno-0-844"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Detected mutations:</span><span class="si">%s</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">display_results</span><span class="o">.</span><span class="n">detected</span><span class="p">)</span>
+<a id="mutatest.cli.main--source--__codelineno-0-845" name="mutatest.cli.main--source--__codelineno-0-845"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Timedout mutations:</span><span class="si">%s</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">display_results</span><span class="o">.</span><span class="n">timedout</span><span class="p">)</span>
+<a id="mutatest.cli.main--source--__codelineno-0-846" name="mutatest.cli.main--source--__codelineno-0-846"></a>    <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Surviving mutations:</span><span class="si">%s</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">display_results</span><span class="o">.</span><span class="n">survived</span><span class="p">)</span>
+<a id="mutatest.cli.main--source--__codelineno-0-847" name="mutatest.cli.main--source--__codelineno-0-847"></a>
+<a id="mutatest.cli.main--source--__codelineno-0-848" name="mutatest.cli.main--source--__codelineno-0-848"></a>    <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">output</span><span class="p">:</span>
+<a id="mutatest.cli.main--source--__codelineno-0-849" name="mutatest.cli.main--source--__codelineno-0-849"></a>        <span class="n">report</span><span class="o">.</span><span class="n">write_report</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cli_report</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">trial_report</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">Path</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">output</span><span class="p">))</span>
+<a id="mutatest.cli.main--source--__codelineno-0-850" name="mutatest.cli.main--source--__codelineno-0-850"></a>
+<a id="mutatest.cli.main--source--__codelineno-0-851" name="mutatest.cli.main--source--__codelineno-0-851"></a>    <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">exception</span><span class="p">:</span>
+<a id="mutatest.cli.main--source--__codelineno-0-852" name="mutatest.cli.main--source--__codelineno-0-852"></a>        <span class="n">LOGGER</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Survivor tolerance check for </span><span class="si">%s</span><span class="s2"> surviving mutants."</span><span class="p">,</span> <span class="n">args</span><span class="o">.</span><span class="n">exception</span><span class="p">)</span>
+<a id="mutatest.cli.main--source--__codelineno-0-853" name="mutatest.cli.main--source--__codelineno-0-853"></a>        <span class="n">exception_processing</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">exception</span><span class="p">,</span> <span class="n">results_summary</span><span class="o">.</span><span class="n">results</span><span class="p">)</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
