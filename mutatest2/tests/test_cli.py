@@ -23,7 +23,13 @@ from hypothesis import given
 import mutatest2.cli
 from mutatest2 import cli
 from mutatest2.cli import ParserActionMap, RunMode, SurvivingMutantException, TrialTimes
-from mutatest2.run import Config, MutantReport, MutantTrialResult, ResultsSummary
+from mutatest2.run import (
+    BaselineTestException,
+    Config,
+    MutantReport,
+    MutantTrialResult,
+    ResultsSummary,
+)
 from mutatest2.tests.conftest import MockArgs
 from mutatest2.transformers import CATEGORIES
 
@@ -995,3 +1001,37 @@ def test_older_files_are_only_used_without_settings_in_pyproject(
     assert args.mode == mode
     assert args.nlocations == (10 if mode == "d" else 3)
     assert ("Move the settings" in caplog.text) == (mode == "f")
+
+
+@pytest.mark.parametrize(
+    "error", [BaselineTestException("They fail.\nCommand: a"), KeyboardInterrupt()]
+)
+def test_report_is_kept_if_the_last_test_run_does_not_pass(
+    error: BaseException,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mock_args: MockArgs,
+    mock_results_summary: ResultsSummary,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """One flaky test, or Ctrl+C, must not lose the results of all trials."""
+    clean_trial: mock.Mock = mock.Mock(side_effect=[timedelta(seconds=3), error])
+    monkeypatch.setattr(mutatest2.cli.run, "clean_trial", clean_trial)
+    monkeypatch.setattr(
+        mutatest2.cli.run, "run_mutation_trials", lambda **kwargs: mock_results_summary
+    )
+    caplog.set_level("INFO", logger="mutatest2.cli")
+    output: Path = tmp_path / "report.rst"
+
+    stop: pytest.ExceptionInfo[BaseException]
+    with pytest.raises(type(error)) as stop:
+        cli.main(mock_args._replace(output=output, exception=1))
+
+    text: str = output.read_text()
+    assert " - Clean trial 1 run time: 0:00:03\n" in text
+    assert " - Clean trial 2 run time: the tests did not pass\n" in text
+    assert " - SURVIVED: 1\n" in text
+    assert "Surviving mutations" in caplog.text
+    if isinstance(error, BaselineTestException):
+        assert "passed before the trials and fail after them" in str(stop.value)
+        assert str(stop.value).endswith("may be wrong.\nCommand: a")
