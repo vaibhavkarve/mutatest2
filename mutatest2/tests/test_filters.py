@@ -1,5 +1,7 @@
 """Tests for the filters."""
 
+import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -7,6 +9,7 @@ from typing import Any
 import pytest
 from coverage import CoverageData
 
+from mutatest2.api import Genome
 from mutatest2.filters import CategoryCodeFilter, CoverageFilter
 from mutatest2.tests.conftest import SourceAndTargets
 from mutatest2.transformers import CATEGORIES, LocIndex
@@ -171,3 +174,98 @@ def test_valid_mutations_are_built_once(
 
     assert kept == (set() if invert else locations)
     assert len(calls) == 1
+
+
+# The names say whether the constant must be covered. Only the first branch of each choice runs.
+CONSTANTS_ON_LINES_OF_THEIR_OWN: str = """
+def ran(choice):
+    if choice:
+        return (
+            True,  # covered
+            None,  # covered
+        )
+    return (
+        True,  # not covered
+        None,  # not covered
+    )
+
+def expression(choice):
+    return (
+        1 if choice
+        else (
+            True,  # not covered
+            None,  # not covered
+        )
+    )
+
+def default(
+    first=True,  # covered
+    second=None,  # covered
+):
+    if first == (
+        True,  # covered
+        None,  # covered
+    ):
+        return [
+            True,  # not covered
+            None,  # not covered
+        ]
+
+def parentheses(choice):
+    if (  # covered
+        choice
+    ):
+        choice = 1
+    else:
+        if (  # not covered
+            choice
+        ):
+            choice = 2
+
+def matched(choice):
+    match (
+        True,  # covered
+        None,  # covered
+    ):
+        case (1, 2):
+            return (
+                True,  # not covered
+                None,  # not covered
+            )
+
+def never():
+    try:
+        pass
+    except ValueError:
+        x = (
+            True,  # not covered
+            None,  # not covered
+        )
+
+ran(1)
+expression(1)
+default()
+parentheses(1)
+matched(1)
+never()
+"""
+
+
+@pytest.mark.slow
+def test_constants_without_a_line_of_their_own_are_covered(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Python reports no line for them, but it does for the expression or statement around them."""
+    monkeypatch.chdir(tmp_path)
+    source: Path = tmp_path / "source.py"
+    source.write_text(CONSTANTS_ON_LINES_OF_THEIR_OWN)
+    subprocess.run([sys.executable, "-m", "coverage", "run", str(source)], check=True)
+
+    genome: Genome = Genome(source, filter_codes=["ct", "if"])
+    lines: list[str] = CONSTANTS_ON_LINES_OF_THEIR_OWN.splitlines()
+    expected: set[int] = {i for i, line in enumerate(lines, 1) if line.endswith("# covered")}
+    others: set[int] = {i for i, line in enumerate(lines, 1) if line.endswith("# not covered")}
+    assert {target.lineno for target in genome.targets} >= expected | others
+    covered: set[int] = {target.lineno for target in genome.covered_targets}
+    assert covered >= expected
+    assert not covered & others

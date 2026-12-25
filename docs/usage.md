@@ -263,7 +263,9 @@ surprises you, run it again without `--select`.
 ## Skip code that isn't tested
 
 If there is a `.coverage` file after the first test run, mutatest2 only mutates lines that it marks as
-covered. A mutant on any other line would survive for certain.
+covered. A mutant on any other line would survive for certain. Python reports no line of their own for
+some constants, such as those of a tuple on several lines. They count as covered if the expression or
+statement around them ran.
 
 ```shell
 mutatest2 --testcmds "pytest --cov=shop"   # record coverage and use it

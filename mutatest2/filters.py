@@ -15,11 +15,13 @@ Both of these filters are implemented in ``Genome`` and ``GenomeGroup`` for basi
 filtering by category code or covered lines.
 """
 
+import ast
 import itertools
 import logging
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, ValuesView
 from pathlib import Path
+from types import CodeType
 from typing import Any
 
 from coverage.data import CoverageData
@@ -53,6 +55,57 @@ class Filter(ABC):
 ####################################################################################################
 # FILTER IMPLEMENTATIONS
 ####################################################################################################
+
+
+def lines_with_code(code: CodeType) -> set[int]:
+    """Find the lines that Python can report as run.
+
+    Args:
+        code: the compiled source
+
+    Returns:
+        The numbers of the lines, also of the functions and classes inside.
+    """
+    lines: set[int] = {line for _, _, line in code.co_lines() if line}
+    constant: object
+    for constant in code.co_consts:
+        if isinstance(constant, CodeType):
+            lines |= lines_with_code(constant)
+    return lines
+
+
+def lines_that_stand_for_others(source: bytes) -> dict[int, set[int]]:
+    """Find the lines that Python never reports as run, although their code runs.
+
+    Python may turn constants on several lines into one, such as those of a tuple. Then it only
+    reports a line of the expression or the statement around them.
+
+    Args:
+        source: the source code
+
+    Returns:
+        For each of these lines, the lines to look at instead: those of the smallest expression
+        around it, or else of the statement, that has any. A line with code of its own is left out,
+        because it's not covered if Python doesn't report it.
+    """
+    tree: ast.Module = ast.parse(source)
+    with_code: set[int] = lines_with_code(compile(tree, "<source>", "exec"))
+    found: dict[int, set[int]] = {}
+
+    def visit(node: ast.AST, around: set[int]) -> None:
+        if isinstance(node, ast.expr | ast.stmt):
+            last: int = node.end_lineno or node.lineno
+            own: set[int] = with_code.intersection(range(node.lineno, last + 1))
+            # A statement doesn't run just because the one around it does.
+            around = own if own or not isinstance(node, ast.expr) else around
+            if node.lineno not in with_code and around:
+                found[node.lineno] = around
+        child: ast.AST
+        for child in ast.iter_child_nodes(node):
+            visit(child, around)
+
+    visit(tree, set())
+    return found
 
 
 class CoverageFilter(Filter):
@@ -142,7 +195,13 @@ class CoverageFilter(Filter):
             str(Path(source_file).resolve()) if resolve_source else str(source_file)
         )
 
-        covered_lines: list[int] = self.coverage_data.lines(measured_file) or []
+        covered_lines: set[int] = set(self.coverage_data.lines(measured_file) or [])
+        if covered_lines and Path(source_file).is_file():
+            line: int
+            others: set[int]
+            for line, others in lines_that_stand_for_others(Path(source_file).read_bytes()).items():
+                if others & covered_lines:
+                    covered_lines.add(line)
 
         if invert:
             return {loc for loc in loc_idxs if loc.lineno not in covered_lines}
