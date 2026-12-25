@@ -1264,13 +1264,13 @@ order:</p>
 </tr>
 <tr>
 <td><code>DETECTED</code></td>
-<td>1</td>
-<td>A test failed, as it should.</td>
+<td>1, 2 or a crash</td>
+<td>A test failed, as it should. With 2, the mutant broke an import of the tests.</td>
 </tr>
 <tr>
 <td><code>ERROR</code></td>
-<td>2</td>
-<td>The test run was interrupted, often because the mutant breaks an import.</td>
+<td>4 or 5</td>
+<td>pytest couldn't start or found no tests, for example because the mutant breaks an import in <code>conftest.py</code>.</td>
 </tr>
 <tr>
 <td><code>TIMEOUT</code></td>
@@ -1280,10 +1280,11 @@ order:</p>
 <tr>
 <td><code>UNKNOWN</code></td>
 <td>any other</td>
-<td>For example, 4 when the mutant breaks an import in <code>conftest.py</code>, or 3 when pytest itself crashes.</td>
+<td>For example, 3 when pytest itself has an internal error.</td>
 </tr>
 </tbody>
 </table>
+<p>The report also says how many mutants were detected by a broken import or a crash of Python.</p>
 <p>Only survivors need your attention. For each one, ask what input would give a different result with
 the change:</p>
 <ul>
