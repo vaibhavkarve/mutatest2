@@ -38,9 +38,15 @@ from mutatest2.transformers import LocIndex
 RETURN_CODE_MAPPINGS: Final[list[tuple[int, str]]] = [
     (0, "SURVIVED"),
     (1, "DETECTED"),
-    (2, "ERROR"),
+    (2, "DETECTED"),
     (3, "UNKNOWN"),
-    (4, "UNKNOWN"),
+    (4, "ERROR"),
+    (5, "ERROR"),
+    (6, "UNKNOWN"),
+    (-1, "DETECTED"),
+    (-11, "DETECTED"),
+    (0xC0000005, "DETECTED"),
+    (0xC0000000, "DETECTED"),
     (run.TIMEOUT_RETURN_CODE, "TIMEOUT"),
 ]
 
@@ -373,9 +379,9 @@ def test_get_genome_group_folder_and_file(tmp_path: Path) -> None:
     [
         (0, Config(break_on_survival=True)),
         (1, Config(break_on_detected=True)),
-        (2, Config(break_on_error=True)),
+        (4, Config(break_on_error=True)),
         (run.TIMEOUT_RETURN_CODE, Config(break_on_timeout=True)),
-        (4, Config(break_on_unknown=True)),
+        (3, Config(break_on_unknown=True)),
     ],
     ids=["survival", "detected", "err", "timeout", "unknown"],  # err, not error, for pytest output
 )
@@ -393,13 +399,13 @@ def test_break_on_check(
     assert not result
 
 
-@pytest.mark.parametrize("return_code", [0, 1, 2, run.TIMEOUT_RETURN_CODE, 4])
+@pytest.mark.parametrize("return_code", [0, 1, 4, run.TIMEOUT_RETURN_CODE, 3])
 def test_break_only_on_the_status_of_the_trial(
     return_code: int, mock_Mutant: MutantReport, mock_LocIdx: LocIndex
 ) -> None:
     """The settings for the other statuses make no difference."""
     settings: list[str] = ["survival", "detected", "error", "timeout", "unknown"]
-    codes: list[int] = [0, 1, 2, run.TIMEOUT_RETURN_CODE, 4]
+    codes: list[int] = [0, 1, 4, run.TIMEOUT_RETURN_CODE, 3]
     config: Config = Config()
     i: int
     name: str
@@ -408,6 +414,23 @@ def test_break_only_on_the_status_of_the_trial(
 
     trial: MutantTrialResult = MutantTrialResult(mock_Mutant, return_code)
     assert not run.trial_output_check_break(trial, config, Path("a.py"), mock_LocIdx)
+
+
+@pytest.mark.parametrize(
+    "code, text",
+    [(1, "Detected at"), (2, "Detected (broken import) at"), (-11, "Detected (crash) at")],
+)
+def test_reason_of_a_detection_is_logged(
+    code: int,
+    text: str,
+    mock_Mutant: MutantReport,
+    mock_LocIdx: LocIndex,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level("INFO", logger="mutatest2.run")
+    trial: MutantTrialResult = MutantTrialResult(mock_Mutant, code)
+    run.trial_output_check_break(trial, Config(), Path("a.py"), mock_LocIdx)
+    assert f"Result: {text} a.py" in caplog.text
 
 
 @pytest.mark.usefixtures("default_pycache")

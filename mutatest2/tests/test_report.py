@@ -100,6 +100,20 @@ def test_analyze_mutant_trials(mock_trial_results: list[MutantTrialResult]) -> N
     assert report == expected
 
 
+def test_report_counts_the_reasons_of_detections(mock_Mutant: MutantReport) -> None:
+    """A failed test needs no reason."""
+    trials: list[MutantTrialResult] = [
+        MutantTrialResult(mock_Mutant, return_code=code) for code in [1, -11, 2, 2, 0]
+    ]
+    report: str
+    _: DisplayResults
+    report, _ = analyze_mutant_trials(trials)
+    assert (
+        " - DETECTED: 4\n   - broken import: 2\n   - crash: 1\n - SURVIVED: 1\n - TOTAL RUNS"
+        in report
+    )
+
+
 def test_write_report(tmp_path: Path) -> None:
     """Ensure the writing and recursive folder creation works."""
     rpt_content: str = "test"
@@ -116,9 +130,9 @@ def test_display_colors_match_the_status(mock_Mutant: MutantReport) -> None:
     codes: dict[str, int] = {
         "SURVIVED": 0,
         "DETECTED": 1,
-        "ERROR": 2,
+        "ERROR": 4,
         "TIMEOUT": TIMEOUT_RETURN_CODE,
-        "UNKNOWN": 4,
+        "UNKNOWN": 3,
     }
     fields: dict[str, str] = {"SURVIVED": "survived", "DETECTED": "detected", "TIMEOUT": "timedout"}
     colors: dict[str, str] = {"SURVIVED": "red", "DETECTED": "green", "TIMEOUT": "yellow"}
