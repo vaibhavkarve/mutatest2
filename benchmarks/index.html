@@ -472,6 +472,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#speedups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Speedups
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#for-developers" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -924,6 +935,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#speedups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Speedups
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#for-developers" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1061,6 +1083,59 @@ slow one.</p>
 </table>
 <p>This grows with the length of the file, because mutatest2 copies and compiles the whole file for each
 mutant. It only matters for files of several thousand lines with very fast tests.</p>
+<h2 id="speedups">Speedups<a class="headerlink" href="#speedups" title="Permanent link">&para;</a></h2>
+<p>Each row is a change that made mutatest2 faster. The two times in a row come from the same machine, one
+right after the other. Other rows may come from other machines, so only compare within a row.</p>
+<table>
+<thead>
+<tr>
+<th>Change</th>
+<th>What was timed</th>
+<th style="text-align: right;">Before, ms</th>
+<th style="text-align: right;">After, ms</th>
+<th style="text-align: right;">Times as fast</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/vaibhavkarve/mutatest2/pull/24">#24</a></td>
+<td>Filter known locations by category, 4,995 lines</td>
+<td style="text-align: right;">44.8</td>
+<td style="text-align: right;">0.336</td>
+<td style="text-align: right;">133</td>
+</tr>
+<tr>
+<td><a href="https://github.com/vaibhavkarve/mutatest2/pull/25">#25</a></td>
+<td>Mutate one location and compile the file, 4,995 lines</td>
+<td style="text-align: right;">223</td>
+<td style="text-align: right;">90.9</td>
+<td style="text-align: right;">2.5</td>
+</tr>
+<tr>
+<td><a href="https://github.com/vaibhavkarve/mutatest2/pull/26">#26</a></td>
+<td>Find the covered locations in 50 files with 99 lines each</td>
+<td style="text-align: right;">124</td>
+<td style="text-align: right;">98.0</td>
+<td style="text-align: right;">1.3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/vaibhavkarve/mutatest2/pull/36">#36</a> and <a href="https://github.com/vaibhavkarve/mutatest2/pull/37">#37</a></td>
+<td>8 trials with <code>--parallel</code></td>
+<td style="text-align: right;">1,920</td>
+<td style="text-align: right;">1,370</td>
+<td style="text-align: right;">1.4</td>
+</tr>
+<tr>
+<td><a href="https://github.com/vaibhavkarve/mutatest2/pull/39">#39</a></td>
+<td>17 trials with our own tests, with the new option <code>--select</code></td>
+<td style="text-align: right;">33,800</td>
+<td style="text-align: right;">15,700</td>
+<td style="text-align: right;">2.2</td>
+</tr>
+</tbody>
+</table>
+<p>The first three save milliseconds in a run that takes seconds or minutes. The time that you wait for
+depends mostly on <a href="#whole-trials">whole trials</a>.</p>
 <h2 id="for-developers">For developers<a class="headerlink" href="#for-developers" title="Permanent link">&para;</a></h2>
 <p>To see whether a change makes mutatest2 faster or slower, run:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>just<span class="w"> </span>bench-compare<span class="w">           </span><span class="c1"># your working tree against origin/main</span>
@@ -1069,6 +1144,7 @@ mutant. It only matters for files of several thousand lines with very fast tests
 <p>It runs the same benchmarks on both versions and prints a table. The <em>Benchmarks</em> workflow does this
 for every pull request that changes the code. It only reports, because the machines are too noisy to
 fail a pull request on.</p>
+<p>If your change makes something faster, add a row to <a href="#speedups">Speedups</a>.</p>
 
 
 
@@ -1089,7 +1165,7 @@ fail a pull request on.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 18:19:58 UTC">December 24, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 19:36:42 UTC">December 24, 2026</span>
   </span>
 
     
