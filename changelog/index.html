@@ -803,6 +803,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#510" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.1.0
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#500" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1521,6 +1532,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#510" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.1.0
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#500" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2216,6 +2238,14 @@
 <p>Releases from 4.0.0 on are of <code>mutatest2</code>, the fork that Vaibhav Karve maintains. Earlier
 releases are of the original <a href="https://github.com/EvanKepner/mutatest"><code>mutatest</code></a> by Evan Kepner.</p>
 <h2 id="fork-releases">Fork releases<a class="headerlink" href="#fork-releases" title="Permanent link">&para;</a></h2>
+<h3 id="510">5.1.0<a class="headerlink" href="#510" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Read settings from a <code>[tool.mutatest2]</code> table in <code>pyproject.toml</code>. A name or a value that is wrong
+  there is an error.</li>
+<li><strong>Deprecated:</strong> settings in <code>mutatest2.ini</code> and <code>setup.cfg</code>. They still work if <code>pyproject.toml</code> has
+  no <code>[tool.mutatest2]</code> table, but version 6 will no longer read them.</li>
+<li>Fix options such as <code>--nlocations=1</code> and <code>-n1</code>, which lost to the setting in a file.</li>
+</ul>
 <h3 id="500">5.0.0<a class="headerlink" href="#500" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Breaking:</strong> use the name <code>mutatest2</code> everywhere, so that <code>mutatest</code> only means the original

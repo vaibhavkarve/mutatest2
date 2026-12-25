@@ -1507,23 +1507,29 @@ the coverage once, and turn it off for the trials:</p>
 </div>
 <p>An old <code>.coverage</code> file is used as well. Delete it if your code has changed since.</p>
 <h2 id="save-the-settings">Save the settings<a class="headerlink" href="#save-the-settings" title="Permanent link">&para;</a></h2>
-<p>Put your options in a <code>mutatest2.ini</code> file, or in a <code>[mutatest2]</code> or <code>[tool:mutatest2]</code> section of
-<code>setup.cfg</code>. Use the long names of the options. Options on the command line win.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="k">[mutatest2]</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="na">src</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">shop</span>
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="na">skip</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">ct bc</span>
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="na">exclude</span><span class="w"> </span><span class="o">=</span>
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="w">    </span><span class="na">shop/__init__.py</span>
-<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="w">    </span><span class="na">shop/legacy.py</span>
-<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="na">mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">sd</span>
-<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="na">nlocations</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">40</span>
-<a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a><span class="na">testcmds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">pytest -x -q -m 'not slow'</span>
-<a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="na">parallel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">yes</span>
+<p>Put your options in a <code>[tool.mutatest2]</code> table in <code>pyproject.toml</code>, in the folder where you run
+<code>mutatest2</code>. Use the long names of the options. Options on the command line win.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="k">[tool.mutatest2]</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="n">src</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"shop"</span>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="n">skip</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"ct"</span><span class="p">,</span><span class="w"> </span><span class="s2">"bc"</span><span class="p">]</span>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="n">exclude</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"shop/__init__.py"</span><span class="p">,</span><span class="w"> </span><span class="s2">"shop/legacy.py"</span><span class="p">]</span>
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="n">mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"sd"</span>
+<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="n">nlocations</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">40</span>
+<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="n">testcmds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"pytest -x -q -m 'not slow'"</span>
+<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="n">parallel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
 </code></pre></div>
+<p>Options that you can repeat, such as <code>exclude</code>, and the category options <code>skip</code> and <code>only</code> take a list.
+On the command line, they replace the whole list in the file. Options without a value, such as <code>parallel</code>,
+are <code>true</code> or <code>false</code>. mutatest2 stops with an error if a name or a value is wrong.</p>
+<div class="admonition note">
+<p class="admonition-title">Coming from <code>mutatest2.ini</code> or <code>setup.cfg</code>?</p>
+<p>Move your settings to <code>pyproject.toml</code>, and write lists, texts and <code>true</code> as above. The older files
+still work if <code>pyproject.toml</code> has no <code>[tool.mutatest2]</code> table, but version 6 will no longer read them.</p>
+</div>
 <p><code>testcmds</code> is a command that mutatest2 runs, and <code>output</code> is a file that it overwrites. Read these files
 before you run <code>mutatest2</code> in a project that you don't trust, as you would with its tests. mutatest2
 shows both settings at the start, and the file that they come from:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>Test command: pytest -x -q -m 'not slow' (set in /home/me/project/mutatest2.ini)
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>Test command: pytest -x -q -m 'not slow' (set in /home/me/project/pyproject.toml)
 </code></pre></div>
 <h2 id="use-it-in-continuous-integration">Use it in continuous integration<a class="headerlink" href="#use-it-in-continuous-integration" title="Permanent link">&para;</a></h2>
 <p><code>--exception</code> makes the command fail when there are too many survivors. The number is the count that
@@ -1638,7 +1644,7 @@ anything:</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 02:04:15 UTC">December 25, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 14:47:31 UTC">December 25, 2026</span>
   </span>
 
     
