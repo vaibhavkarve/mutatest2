@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.1.5 (2026-12-25)
+
+- Label the project AI:X and warn users to use it at their own risk.
+
 ### 5.1.4 (2026-12-25)
 
 - Check that the tests can run side by side before parallel trials.
