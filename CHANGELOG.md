@@ -8,6 +8,8 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 ### 5.1.2 (2026-12-25)
 
 - Check that the tests really load the mutants.
+- Check selected tests on the unchanged code.
+- Fix a test that ran the whole test suite again.
 
 ### 5.1.1 (2026-12-25)
 
