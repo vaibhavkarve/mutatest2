@@ -12,9 +12,11 @@ import logging
 import os
 import re
 import shlex
+import shutil
 import signal
 import sys
 import tomllib
+import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import timedelta
 from pathlib import Path
@@ -104,7 +106,8 @@ class TrialTimes(NamedTuple):
     """Container for trial run times used in summary report."""
 
     clean_trial_1: timedelta
-    clean_trial_2: timedelta | None  # None if the tests failed or were stopped.
+    # None, because the tests don't run again after the trials. This goes away in 6.0.0.
+    clean_trial_2: timedelta | None
     mutation_trials: timedelta
 
 
@@ -339,7 +342,7 @@ def cli_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--timeout_factor",
         help="If a mutation trial running time is beyond this factor multiplied by the "
-        "first clean trial running time then that mutation trial is aborted and "
+        "clean trial running time then that mutation trial is aborted and "
         "logged as a timeout.",
         default=5,
         type=float,
@@ -759,8 +762,7 @@ def cli_summary_report(
 
     Running time details
     --------------------
-     - Clean trial 1 run time: {ct1}
-     - Clean trial 2 run time: {ct2}
+     - Clean trial run time: {ct1}
      - Mutation trials total run time: {mt}
     """
     )
@@ -781,9 +783,6 @@ def cli_summary_report(
         "locs_identified": locs_identified,
         "coverage": f"{coverage:.2f}",
         "ct1": runtimes.clean_trial_1,
-        "ct2": "the tests did not pass"
-        if runtimes.clean_trial_2 is None
-        else runtimes.clean_trial_2,
         "mt": runtimes.mutation_trials,
     }
 
@@ -1074,70 +1073,69 @@ def main(args: argparse.Namespace) -> None:
         os.environ.clear()
         os.environ.update(kept)
 
-    clean_runtime_1: timedelta = stop_at_first_failure(
-        lambda: run.clean_trial(
-            src_loc=src_loc, test_cmds=args.testcmds, show_output=not args.quiet
-        )
-    )
-
-    # Run the mutation trials based on the input argument
-    # set categories if present
-    filter_codes: list[str] = []
-    if len(args.only) > 0 or len(args.skip) > 0:
-        filter_codes = selected_categories(only=args.only, skip=args.skip)
-
-    # Build the running configuration for the mutation trials
-    run_mode: RunMode = RunMode(args.mode)
-
-    config: Config = Config(
-        n_locations=args.nlocations,
-        exclude_files=args.exclude,
-        filter_codes=filter_codes,
-        random_seed=args.rseed,
-        break_on_detected=run_mode.break_on_detection,
-        break_on_survival=run_mode.break_on_survival,
-        break_on_error=run_mode.break_on_error,
-        break_on_unknown=run_mode.break_on_unknown,
-        break_on_timeout=run_mode.break_on_timeout,
-        ignore_coverage=args.nocov,
-        max_runtime=args.timeout_factor * clean_runtime_1.total_seconds(),
-        multi_processing=args.parallel,
-        select_tests=args.select,
-        show_progress=not args.quiet,
-        show_output=not args.quiet,
-    )
-
-    run.check_mutants_are_loaded(src_loc=src_loc, test_cmds=args.testcmds, config=config)
-
-    results_summary: ResultsSummary = run.run_mutation_trials(
-        src_loc=src_loc, test_cmds=args.testcmds, config=config
-    )
-
-    # Run the pipeline with no mutations last to ensure cleared cache
-    clean_runtime_2: timedelta | None = None
+    warm_cache: Path | None = None
+    if args.parallel:
+        warm_cache = run.PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
     try:
-        clean_runtime_2 = run.clean_trial(
-            src_loc=src_loc, test_cmds=args.testcmds, show_output=not args.quiet
+        clean_runtime: timedelta = stop_at_first_failure(
+            lambda: run.first_test_run(
+                src_loc=src_loc,
+                test_cmds=args.testcmds,
+                show_output=not args.quiet,
+                n_locations=args.nlocations,
+                warm_cache=warm_cache,
+            )
         )
-    except run.BaselineTestException as error:
-        details: str = str(error).partition("\n")[2]  # The first line is about the first run.
-        raise run.BaselineTestException(
-            "The tests passed before the trials and fail after them, without any mutation. Either "
-            "a test is flaky, or the trials changed something that it needs. Some of the results "
-            f"in the report may be wrong.\n{details}"
-        ) from error
+
+        # Run the mutation trials based on the input argument
+        # set categories if present
+        filter_codes: list[str] = []
+        if len(args.only) > 0 or len(args.skip) > 0:
+            filter_codes = selected_categories(only=args.only, skip=args.skip)
+
+        # Build the running configuration for the mutation trials
+        run_mode: RunMode = RunMode(args.mode)
+
+        config: Config = Config(
+            n_locations=args.nlocations,
+            exclude_files=args.exclude,
+            filter_codes=filter_codes,
+            random_seed=args.rseed,
+            break_on_detected=run_mode.break_on_detection,
+            break_on_survival=run_mode.break_on_survival,
+            break_on_error=run_mode.break_on_error,
+            break_on_unknown=run_mode.break_on_unknown,
+            break_on_timeout=run_mode.break_on_timeout,
+            ignore_coverage=args.nocov,
+            max_runtime=args.timeout_factor * clean_runtime.total_seconds(),
+            multi_processing=args.parallel,
+            warm_cache=warm_cache,
+            select_tests=args.select,
+            show_progress=not args.quiet,
+            show_output=not args.quiet,
+        )
+
+        run.check_mutants_are_loaded(src_loc=src_loc, test_cmds=args.testcmds, config=config)
+
+        with run.keep_coverage_file():
+            results_summary: ResultsSummary = run.run_mutation_trials(
+                src_loc=src_loc, test_cmds=args.testcmds, config=config
+            )
     finally:
-        # Whatever ends the last run of the tests, the results of the trials are not lost.
-        report_results(
-            src_loc,
-            args,
-            results_summary,
-            TrialTimes(
-                clean_trial_1=clean_runtime_1,
-                clean_trial_2=clean_runtime_2,
-                mutation_trials=results_summary.total_runtime,
-            ),
-        )
+        if warm_cache:
+            shutil.rmtree(warm_cache, ignore_errors=True)
+            run.remove_parallel_cache_folder()
+
+    report_results(
+        src_loc,
+        args,
+        results_summary,
+        TrialTimes(
+            clean_trial_1=clean_runtime,
+            clean_trial_2=None,
+            mutation_trials=results_summary.total_runtime,
+        ),
+    )
 
     if args.exception:
         LOGGER.info("Survivor tolerance check for %s surviving mutants.", args.exception)

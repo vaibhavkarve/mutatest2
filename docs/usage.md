@@ -372,8 +372,6 @@ Don't use `--debug` where others can read the logs. It also prints what the test
 
 - **The first test run fails.** Your tests must pass before there is anything to measure. Run the same
   command by hand.
-- **The tests fail after the trials.** They passed before, so a test is flaky, or the trials changed
-  something that it needs. You still get the report, but some of its results may be wrong.
 - **A run was killed.** mutatest2 cleans up when you stop it with Ctrl+C or `kill`. It can't do that
   after `kill -9` or a power cut. Without `--parallel`, one mutant may then still be in a `__pycache__`
   folder. Your source is unchanged, but Python would run the mutant. Delete the `__pycache__` folders,

@@ -66,6 +66,7 @@ right after the other. Other rows may come from other machines, so only compare 
 | [#26](https://github.com/vaibhavkarve/mutatest2/pull/26) | Find the covered locations in 50 files with 99 lines each | 124 | 98.0 | 1.3 |
 | [#36](https://github.com/vaibhavkarve/mutatest2/pull/36) and [#37](https://github.com/vaibhavkarve/mutatest2/pull/37) | 8 trials with `--parallel` | 1,920 | 1,370 | 1.4 |
 | [#39](https://github.com/vaibhavkarve/mutatest2/pull/39) | 17 trials with our own tests, with the new option `--select` | 33,800 | 15,700 | 2.2 |
+| [#106](https://github.com/vaibhavkarve/mutatest2/pull/106) | 8 trials with `--parallel`, 40 tests that take 0.1 s each | 23,500 | 15,000 | 1.6 |
 | [#107](https://github.com/vaibhavkarve/mutatest2/pull/107) | 8 trials one by one, 40 tests that take 0.1 s each | 43,700 | 26,200 | 1.7 |
 
 The first three save milliseconds in a run that takes seconds or minutes. The time that you wait for

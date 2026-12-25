@@ -113,7 +113,7 @@ flowchart TB
     F --> G[Run the tests]
     G --> H[Record the exit code and delete the cache file]
     H -->|next mutation| E
-    H -->|done| I[Run the tests again, unchanged, and report]
+    H -->|done| I[Report]
 ```
 
 ### Mutating the tree, not the text
