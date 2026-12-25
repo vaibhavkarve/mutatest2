@@ -195,8 +195,7 @@ def test_main(
 
         Running time details
         --------------------
-         - Clean trial 1 run time: 0:00:01.000002
-         - Clean trial 2 run time: 0:00:01.000002
+         - Clean trial run time: 0:00:01.000002
          - Mutation trials total run time: 0:00:06
 
         Overall mutation trial summary
@@ -710,7 +709,7 @@ def test_clean_environment_hides_variables_from_the_tests(
     runs: list[set[str]] = [
         set(line.split()) for line in Path("names.txt").read_text().splitlines()
     ]
-    assert len(runs) == 3
+    assert len(runs) == 2
     names: set[str]
     for names in runs:
         assert names & set(environment) == expected
@@ -1049,36 +1048,67 @@ def test_older_files_are_only_used_without_settings_in_pyproject(
     assert ("Move the settings" in caplog.text) == (mode == "f")
 
 
-@pytest.mark.parametrize(
-    "error", [BaselineTestException("They fail.\nCommand: a"), KeyboardInterrupt()]
-)
-def test_report_is_kept_if_the_last_test_run_does_not_pass(
-    error: BaseException,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    mock_args: MockArgs,
-    mock_results_summary: ResultsSummary,
-    caplog: pytest.LogCaptureFixture,
+@pytest.mark.usefixtures("default_pycache")
+@pytest.mark.parametrize("options, runs", [([], 1), (["--parallel"], 3), (["-n", "2"], 1)])
+def test_unchanged_tests_run_once(
+    options: list[str], runs: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """One flaky test, or Ctrl+C, must not lose the results of all trials."""
-    clean_trial: mock.Mock = mock.Mock(side_effect=[timedelta(seconds=3), error])
-    monkeypatch.setattr(mutatest2.cli.run, "clean_trial", clean_trial)
-    monkeypatch.setattr(mutatest2.cli.run, "check_mutants_are_loaded", lambda **kwargs: None)
-    monkeypatch.setattr(
-        mutatest2.cli.run, "run_mutation_trials", lambda **kwargs: mock_results_summary
+    """Parallel runs use as many copies at the same time as there are trials."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(os, "cpu_count", lambda: 3)
+    Path("source.py").write_text("a = 1 + 2\nb = 1 + 2\nc = 1 + 2\nd = 1 + 2\n")
+    Path("command.py").write_text(
+        "import os, source\n"
+        "values = [source.a, source.b, source.c, source.d]\n"
+        "print(values == [3] * 4, file=open(f'{os.getpid()}.txt', 'w'))\n"
+        "print(os.environ.get('COVERAGE_FILE'), file=open('.coverage', 'a'))\n"
     )
-    caplog.set_level("INFO", logger="mutatest2.cli")
-    output: Path = tmp_path / "report.rst"
+    command: str = f'"{Path(sys.executable).as_posix()}" command.py'
+    arguments: list[str] = ["-s", "source.py", "-t", command, "--nocov", "-o", "report.rst"]
 
-    stop: pytest.ExceptionInfo[BaseException]
-    with pytest.raises(type(error)) as stop:
-        cli.main(mock_args._replace(output=output, exception=1))
+    cli.main(cli.cli_args([*arguments, *options], search_config_files=False))
 
-    text: str = output.read_text()
-    assert " - Clean trial 1 run time: 0:00:03\n" in text
-    assert " - Clean trial 2 run time: the tests did not pass\n" in text
-    assert " - SURVIVED: 1\n" in text
-    assert "Surviving mutations" in caplog.text
-    if isinstance(error, BaselineTestException):
-        assert "passed before the trials and fail after them" in str(stop.value)
-        assert str(stop.value).endswith("may be wrong.\nCommand: a")
+    texts: list[str] = [file.read_text() for file in tmp_path.glob("*.txt")]
+    assert texts.count("True\n") == runs
+    assert len(texts) > runs
+    report: str = Path("report.rst").read_text()
+    assert " - Clean trial run time: 0:00:0" in report
+    # Nothing is left of the trials.
+    assert len(Path(".coverage").read_text().splitlines()) == runs
+    assert not cli.run.PARALLEL_PYCACHE_DIR.exists()
+
+
+@pytest.mark.usefixtures("default_pycache")
+def test_copies_do_not_write_to_the_same_coverage_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only the first copy uses the file of the settings. The folder for the others exists."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("COVERAGE_FILE", raising=False)
+    code: str = """
+import os, pathlib
+file = pathlib.Path(os.environ.get("COVERAGE_FILE", "usual"))
+file.write_text("coverage")
+pathlib.Path(f"{os.getpid()}.txt").write_text(file.name)
+"""
+    cli.run.parallel_clean_trial(Path("cache/first"), [sys.executable, "-c", code], False, 3)
+    names: list[str] = sorted(file.read_text() for file in Path.cwd().glob("*.txt"))
+    assert names == [".coverage", ".coverage", "usual"]
+
+
+@pytest.mark.usefixtures("default_pycache")
+@pytest.mark.parametrize("condition", ["True", "'PYTHONPYCACHEPREFIX' in os.environ"])
+def test_message_tells_whether_parallel_trials_are_the_problem(
+    condition: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("source.py").write_text("a = 1 + 2\n")
+    code: str = f"import os, sys; sys.exit({condition})"
+    command: str = f'"{Path(sys.executable).as_posix()}" -c "{code}"'
+    options: list[str] = ["-s", "source.py", "-t", command, "--parallel"]
+    message: str = "without any mutation" if condition == "True" else "conditions of --parallel"
+
+    with pytest.raises(BaselineTestException, match=message):
+        cli.main(cli.cli_args(options, search_config_files=False))
+
+    assert not cli.run.PARALLEL_PYCACHE_DIR.exists()

@@ -62,6 +62,8 @@ class Config:
     ignore_coverage: bool = False
     max_runtime: float = 10
     multi_processing: bool = False
+    # The cache that parallel trials start with. If None, run the unchanged tests to fill one.
+    warm_cache: Path | None = None
     show_progress: bool = False
     select_tests: bool = False
     show_output: bool = True
@@ -386,9 +388,60 @@ def clean_trial(src_loc: Path, test_cmds: list[str], show_output: bool = True) -
     return end - start
 
 
+def copies_at_the_same_time(n_locations: int) -> int:
+    """Count the parallel trials that run at the same time.
+
+    Args:
+        n_locations: the number of locations to mutate
+
+    Returns:
+        The number of processors, or of locations if there are fewer.
+    """
+    return max(1, min(os.cpu_count() or 1, n_locations))
+
+
+def first_test_run(
+    src_loc: Path,
+    test_cmds: list[str],
+    show_output: bool,
+    n_locations: int,
+    warm_cache: Path | None,
+) -> timedelta:
+    """Run the unchanged tests once, under the conditions of the trials.
+
+    Args:
+        src_loc: the source location, whose old cache files are removed
+        test_cmds: the test command
+        show_output: whether to show what the tests print
+        n_locations: the number of locations that will be mutated at most
+        warm_cache: for parallel trials, the folder to fill with cache files. None for trials one by
+            one.
+
+    Returns:
+        The time that the tests took
+
+    Raises:
+        BaselineTestException: if the tests don't pass.
+    """
+    if warm_cache is None:
+        return clean_trial(src_loc=src_loc, test_cmds=test_cmds, show_output=show_output)
+
+    # A mutant may be left from a run that was killed.
+    cache.remove_existing_cache_files(src_loc)
+    create_parallel_cache_folder()
+    try:
+        return parallel_clean_trial(
+            warm_cache, test_cmds, show_output, copies_at_the_same_time(n_locations)
+        )
+    except BaselineTestException:
+        # If the tests fail in any case, say that instead of blaming the parallel run.
+        clean_trial(src_loc=src_loc, test_cmds=test_cmds, show_output=show_output)
+        raise
+
+
 def parallel_clean_trial(
     cache_folder: Path, test_cmds: list[str], show_output: bool = True, copies: int = 1
-) -> None:
+) -> timedelta:
     """Run the test suite without a mutant, but under the conditions of parallel trials.
 
     Some tests depend on where the cache is. Others share something, such as a port or a file, and
@@ -404,7 +457,7 @@ def parallel_clean_trial(
             next to ``cache_folder``, which are removed.
 
     Returns:
-        None
+        The time until all copies ended
 
     Raises:
         BaselineTestException: if the tests do not pass.
@@ -418,10 +471,11 @@ def parallel_clean_trial(
     folders: list[Path] = [cache_folder.resolve()] + [
         cache_folder.resolve().with_name(uuid.uuid4().hex) for _ in range(copies - 1)
     ]
+    start: datetime = datetime.now(tz=UTC)
     try:
         failed: tuple[int, bytes] | None = run_at_the_same_time(test_cmds, folders, show_output)
         if failed is None:
-            return
+            return datetime.now(tz=UTC) - start
 
         # One copy alone shows whether the tests fail because of the others.
         disturbed: bool = (
@@ -458,6 +512,8 @@ def run_at_the_same_time(
 ) -> tuple[int, bytes] | None:
     """Run the test suite once for each cache folder, all at the same time.
 
+    If the tests measure coverage, only the first copy writes to the usual coverage file.
+
     Args:
         test_cmds: the test command
         cache_folders: the cache folder of each copy
@@ -479,10 +535,14 @@ def run_at_the_same_time(
             output: IO[bytes]
             for folder, output in zip(cache_folders, outputs, strict=True):
                 target: IO[bytes] | None = None if show_output and not processes else output
+                env: dict[str, str] = os.environ | {"PYTHONPYCACHEPREFIX": str(folder)}
+                if processes:
+                    folder.mkdir(parents=True, exist_ok=True)
+                    env["COVERAGE_FILE"] = str(folder / ".coverage")
                 processes.append(
                     subprocess.Popen(
                         test_cmds,
-                        env=os.environ | {"PYTHONPYCACHEPREFIX": str(folder)},
+                        env=env,
                         stdout=target,
                         stderr=target,
                         start_new_session=True,
@@ -508,8 +568,8 @@ def run_at_the_same_time(
 def keep_coverage_file() -> Generator[None, None, None]:
     """Put the ``.coverage`` file back as it was, or remove it if there was none.
 
-    If the tests measure coverage, a run with broken code deletes the file or spoils its content.
-    The trials need the coverage of the unchanged code.
+    If the tests measure coverage, a run with a mutant or with broken code deletes the file or
+    spoils its content. The trials and later runs need the coverage of the unchanged code.
 
     Yields:
         None
@@ -1146,7 +1206,7 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
         sample_space, config.n_locations
     )
 
-    clean_cache: Path = PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
+    clean_cache: Path = config.warm_cache or PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
     trial_runner: TRIAL_RUNNER_TYPE = (
         functools.partial(create_mutation_run_parallelcache_trial, warm_cache=clean_cache)
         if config.multi_processing
@@ -1186,11 +1246,11 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
     try:
         if config.multi_processing:
             try:
-                # This also fills the cache that every trial starts with.
-                # As many copies as there will be trials at the same time.
-                create_parallel_cache_folder()
-                copies: int = max(1, min(os.cpu_count() or 1, len(mutation_sample)))
-                parallel_clean_trial(clean_cache, test_cmds, config.show_output, copies)
+                if config.warm_cache is None:
+                    # This also fills the cache that every trial starts with.
+                    create_parallel_cache_folder()
+                    copies: int = copies_at_the_same_time(len(mutation_sample))
+                    parallel_clean_trial(clean_cache, test_cmds, config.show_output, copies)
                 results = run_parallel_trials(
                     ggrp, mutation_sample, test_cmds, config, trial_runner
                 )
