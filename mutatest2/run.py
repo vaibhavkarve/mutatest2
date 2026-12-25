@@ -84,13 +84,26 @@ class MutantTrialResult(NamedTuple):
     @property
     def status(self) -> str:
         """The status that the return code stands for, based on pytest return codes."""
+        if self.reason:
+            return "DETECTED"
         trial_status: dict[int, str] = {
             0: "SURVIVED",
             1: "DETECTED",
-            2: "ERROR",
+            4: "ERROR",
+            5: "ERROR",
             TIMEOUT_RETURN_CODE: "TIMEOUT",
         }
         return trial_status.get(self.return_code, "UNKNOWN")
+
+    @property
+    def reason(self) -> str:
+        """How the tests detected the mutant if no test failed, or else an empty string."""
+        if self.return_code == 2:
+            return "broken import"
+        # A signal that ends a process gives a negative number, and on Windows a large one.
+        if TIMEOUT_RETURN_CODE < self.return_code < 0 or self.return_code >= 0xC0000000:
+            return "crash"
+        return ""
 
 
 class ResultsSummary(NamedTuple):
@@ -747,7 +760,8 @@ def trial_output_check_break(
 
         @property
         def output_desc(self) -> str:
-            return f"Result: {self.status.capitalize()} at "
+            reason: str = f" ({trial_results.reason})" if trial_results.reason else ""
+            return f"Result: {self.status.capitalize()}{reason} at "
 
     switch_data: list[SwitchDatum] = [
         SwitchDatum(status="SURVIVED", break_config_attr="break_on_survival", color="red"),

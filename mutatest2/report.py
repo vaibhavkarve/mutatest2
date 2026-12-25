@@ -107,6 +107,9 @@ def analyze_mutant_trials(trial_results: list[MutantTrialResult]) -> tuple[str, 
     n: str | int
     for s, n in status.items():
         report_sections.append(f" - {s}: {n}")
+        if s == "DETECTED":
+            reasons: Counter[str] = Counter(t.reason for t in trial_results if t.reason)
+            report_sections.extend(f"   - {reason}: {k}" for reason, k in sorted(reasons.items()))
 
     # prepare display of summary results, no color applied
     display_summary: str = "\n".join(report_sections)

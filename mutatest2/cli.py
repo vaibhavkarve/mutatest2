@@ -401,8 +401,9 @@ def cli_epilog() -> str:
      - Specify custom test commands as a string e.g. 'pytest -m "not slow"' for running only
        the test suite without the marked "slow" tests. Shlex.split() is used to parse the
        entered command string. Mutant status e.g. SURVIVED vs. DETECTED is based on the
-       return code of the command. Return code 0 = SURVIVED, 1 = DETECTED, 2 = ERROR, and
-       all others are UNKNOWN. Stdout is shown from the command if --debug mode is enabled.
+       return code of the command. Return code 0 = SURVIVED, 1, 2 or a crash = DETECTED, 4
+       and 5 = ERROR, and all others are UNKNOWN. Stdout is shown from the command if --debug
+       mode is enabled.
 
     Exception:
     ----------

@@ -102,10 +102,12 @@ Each trial gets a status from the exit code of the test command. The codes are t
 | Status | Exit code | What it means |
 | --- | --- | --- |
 | `SURVIVED` | 0 | The tests passed, so they didn't notice the change. **Look at these.** |
-| `DETECTED` | 1 | A test failed, as it should. |
-| `ERROR` | 2 | The test run was interrupted, often because the mutant breaks an import. |
+| `DETECTED` | 1, 2 or a crash | A test failed, as it should. With 2, the mutant broke an import of the tests. |
+| `ERROR` | 4 or 5 | pytest couldn't start or found no tests, for example because the mutant breaks an import in `conftest.py`. |
 | `TIMEOUT` | none | The tests took too long, for example because the mutant loops forever. |
-| `UNKNOWN` | any other | For example, 4 when the mutant breaks an import in `conftest.py`, or 3 when pytest itself crashes. |
+| `UNKNOWN` | any other | For example, 3 when pytest itself has an internal error. |
+
+The report also says how many mutants were detected by a broken import or a crash of Python.
 
 Only survivors need your attention. For each one, ask what input would give a different result with
 the change:
