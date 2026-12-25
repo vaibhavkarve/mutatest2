@@ -5,6 +5,19 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 4.1.7 (2026-12-25)
+
+- Run parallel trials from threads that share the parsed source.
+- Show a progress bar for the mutation trials.
+
+### 4.1.6 (2026-12-25)
+
+- Share a warm bytecode cache between parallel trials.
+
+### 4.1.5 (2026-12-24)
+
+- Check that the tests pass under parallel conditions before parallel trials.
+
 ### 4.1.4 (2026-12-24)
 
 - Remove mutants from the cache when a run is stopped.
