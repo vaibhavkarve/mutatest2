@@ -1486,6 +1486,8 @@ record that first:</p>
 <p>This works with pytest and <a href="https://pytest-cov.readthedocs.io/">pytest-cov</a>, and saves the most when you
 have many tests. All tests still run for code outside of functions and code that a fixture runs,
 because many tests can depend on it.</p>
+<p>Some tests only pass when another test runs before them. If the selected tests detect a mutant, mutatest2
+runs them once on your unchanged code. If they fail there too, it runs all tests for that mutant.</p>
 <p>Record again when your code or your tests have changed. Some tests can be missed: those that run your
 code in another process, or that use a value which an earlier test left in a cache. If a survivor
 surprises you, run it again without <code>--select</code>.</p>
@@ -1584,8 +1586,11 @@ read the logs can read both.</p>
 </code></pre></div>
 </li>
 <li>
-<p><strong>Every mutant survives.</strong> Check that your tests import the code from the folder you gave as
-  <code>--src</code>, and not an installed copy.</p>
+<p><strong>The tests still pass when all code is broken on purpose.</strong> Before the trials, mutatest2 replaces all
+  your code in the cache with code that only raises an error. If the tests still pass, they can't
+  detect any mutant, so mutatest2 stops. Check that your tests import the code from the folder you gave
+  as <code>--src</code>, and not an installed copy. Also leave out options that make Python use other cache files,
+  such as <code>python -O</code>.</p>
 </li>
 </ul>
 <h2 id="the-python-api">The Python API<a class="headerlink" href="#the-python-api" title="Permanent link">&para;</a></h2>
@@ -1646,7 +1651,7 @@ anything:</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 16:22:47 UTC">December 25, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 16:22:55 UTC">December 25, 2026</span>
   </span>
 
     
