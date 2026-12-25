@@ -2,7 +2,7 @@
 
 Coverage can record which test ran which line, in what it calls contexts. ``pytest --cov
 --cov-context=test`` does this. ``find_tests`` reads them and ``run_selected_tests`` passes them on
-to pytest, through the plugin in ``mutatest.pytest_plugin``.
+to pytest, through the plugin in ``mutatest2.pytest_plugin``.
 
 A test that is left out by mistake would make a mutant look like a survivor. So whenever it is not
 certain which tests reach a line, all of them run.
@@ -21,9 +21,9 @@ from typing import Any, Final
 
 from coverage.data import CoverageData
 
-from mutatest import pytest_plugin
-from mutatest.api import Genome, GenomeGroupTarget
-from mutatest.transformers import LocIndex
+from mutatest2 import pytest_plugin
+from mutatest2.api import Genome, GenomeGroupTarget
+from mutatest2.transformers import LocIndex
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
 
@@ -138,7 +138,7 @@ def only_run(tests: frozenset[str]) -> Generator[None, None, None]:
         None, while ``trial_environment`` includes the settings
     """
     folder: str
-    with tempfile.TemporaryDirectory(prefix="mutatest-") as folder:
+    with tempfile.TemporaryDirectory(prefix="mutatest2-") as folder:
         file: Path = Path(folder) / "tests.json"
         file.write_text(json.dumps(sorted(tests)), encoding="utf-8")
 

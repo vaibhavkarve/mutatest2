@@ -13,10 +13,10 @@ from unittest import mock
 import pytest
 from coverage import CoverageData
 
-from mutatest import pytest_plugin, selection
-from mutatest.api import GenomeGroup
-from mutatest.run import Config, ResultsSummary, run_mutation_trials
-from mutatest.transformers import LocIndex
+from mutatest2 import pytest_plugin, selection
+from mutatest2.api import GenomeGroup
+from mutatest2.run import Config, ResultsSummary, run_mutation_trials
+from mutatest2.transformers import LocIndex
 
 SOURCE: Final[str] = """\
 LIMIT = 1 + 1
@@ -75,7 +75,7 @@ PYTEST: Final[list[str]] = [sys.executable, "-m", "pytest", "-q", "-p", "no:cach
 def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A module and its tests, one of which writes a line to a file each time it runs."""
     monkeypatch.chdir(tmp_path)
-    # These tests may run with coverage or under mutatest. The project has its own settings.
+    # These tests may run with coverage or under mutatest2. The project has its own settings.
     name: str
     for name in ["PYTEST_ADDOPTS", pytest_plugin.FILE]:
         monkeypatch.delenv(name, raising=False)
@@ -196,7 +196,7 @@ def test_only_run_is_for_the_trials_in_the_block(
     with selection.only_run(frozenset({"b", "a"})):
         environment: dict[str, str] = selection.trial_environment()
         options: list[str] = environment.pop("PYTEST_ADDOPTS").split()
-        assert options == ["-v"] * bool(before) + ["-x", "-p", "mutatest.pytest_plugin"]
+        assert options == ["-v"] * bool(before) + ["-x", "-p", "mutatest2.pytest_plugin"]
         file: Path = Path(environment.pop(pytest_plugin.FILE))
         assert file.read_text() == '["a", "b"]'
         assert environment == {k: v for k, v in original.items() if k != "PYTEST_ADDOPTS"}

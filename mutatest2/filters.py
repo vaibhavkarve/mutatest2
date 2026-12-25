@@ -24,8 +24,8 @@ from typing import Any
 
 from coverage.data import CoverageData
 
-from mutatest import transformers
-from mutatest.transformers import CATEGORIES, LocIndex
+from mutatest2 import transformers
+from mutatest2.transformers import CATEGORIES, LocIndex
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
 

@@ -68,7 +68,7 @@ jobs:
       # package needs a file or a dependency that users don't get.
       - name: Run the installed command
         working-directory: ${{ runner.temp }}
-        run: uvx --isolated --from "$GITHUB_WORKSPACE"/dist/*.whl mutatest --help
+        run: uvx --isolated --from "$GITHUB_WORKSPACE"/dist/*.whl mutatest2 --help
 
   docs:
     name: Build docs

@@ -8,7 +8,7 @@ from typing import TextIO
 import pytest
 from freezegun import freeze_time
 
-from mutatest.report import (
+from mutatest2.report import (
     DisplayResults,
     ReportedMutants,
     analyze_mutant_trials,
@@ -17,7 +17,7 @@ from mutatest.report import (
     get_status_summary,
     write_report,
 )
-from mutatest.run import TIMEOUT_RETURN_CODE, MutantReport, MutantTrialResult, colorize_output
+from mutatest2.run import TIMEOUT_RETURN_CODE, MutantReport, MutantTrialResult, colorize_output
 
 
 @pytest.mark.parametrize("status", ["SURVIVED", "DETECTED", "ERROR", "TIMEOUT", "UNKNOWN"])

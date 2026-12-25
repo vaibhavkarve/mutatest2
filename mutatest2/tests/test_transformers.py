@@ -12,8 +12,8 @@ from typing import Any, Final
 
 import pytest
 
-from mutatest.api import Genome
-from mutatest.transformers import LocIndex, MutateAST, get_mutations_for_target
+from mutatest2.api import Genome
+from mutatest2.transformers import LocIndex, MutateAST, get_mutations_for_target
 
 NEEDS_312: pytest.MarkDecorator = pytest.mark.skipif(
     sys.version_info < (3, 12), reason="New syntax in Python 3.12."
@@ -377,13 +377,13 @@ def test_log_messages_are_only_built_when_printed(caplog: pytest.LogCaptureFixtu
 
     tree: ast.Module = ast.parse("a += 1\nb = a + 1\nif a == 1 or a is None:\n    b = c[1:]\n")
 
-    caplog.set_level(logging.INFO, logger="mutatest.transformers")
+    caplog.set_level(logging.INFO, logger="mutatest2.transformers")
     quiet: SourceName = SourceName()
     MutateAST(readonly=True, src_file=quiet).visit(tree)
     assert quiet.formatted == 0
     assert not caplog.messages
 
-    caplog.set_level(logging.DEBUG, logger="mutatest.transformers")
+    caplog.set_level(logging.DEBUG, logger="mutatest2.transformers")
     MutateAST(readonly=True, src_file=SourceName()).visit(tree)
     assert "visit_BinOp: source.py: (2, 4): no mutations applied." in caplog.messages
 

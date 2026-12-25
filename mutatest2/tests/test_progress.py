@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from mutatest.progress import ProgressBar, progress_bar
-from mutatest.run import Config, run_mutation_trials
+from mutatest2.progress import ProgressBar, progress_bar
+from mutatest2.run import Config, run_mutation_trials
 
 
 class Terminal(io.StringIO):
@@ -72,7 +72,7 @@ def test_log_messages_stay_on_stdout(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(logging.root, "handlers", [logging.StreamHandler(stdout)])
     bar: ProgressBar
     with progress_bar(2, show=True) as bar:
-        logging.getLogger("mutatest").warning("a message")
+        logging.getLogger("mutatest2").warning("a message")
         bar.update()
     assert "a message\n" in stdout.getvalue()
     assert "Mutating" in terminal.getvalue()

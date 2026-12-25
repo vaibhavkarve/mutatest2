@@ -10,7 +10,7 @@ from typing import Any, Final
 import pytest
 from hypothesis import given
 
-from mutatest.tests.strategies import MODULES
+from mutatest2.tests.strategies import MODULES
 
 SCRIPT: Final[Path] = Path(__file__).parents[2] / "scripts" / "check_annotations.py"
 

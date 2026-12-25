@@ -17,7 +17,7 @@ How to work on `mutatest2`. These rules apply to every change, whoever or whatev
   fixes and formatting.
 - Test only the oldest and newest supported Python versions (3.11 and 3.14), locally and in CI.
 - To run a subset of tests, pass `--no-cov`, for example
-  `uv run pytest mutatest/tests/test_run.py --no-cov`. Skip the slow ones with `-m "not slow"`.
+  `uv run pytest mutatest2/tests/test_run.py --no-cov`. Skip the slow ones with `-m "not slow"`.
 - For a change that may affect speed, run `just bench-compare` and put its table in the pull
   request. If something got faster, also add a row to the *Speedups* table in `docs/benchmarks.md`.
 - Every merge to `main` publishes a new patch version to PyPI by itself, and that can't be undone.
@@ -31,13 +31,13 @@ How to work on `mutatest2`. These rules apply to every change, whoever or whatev
 ## Attribution
 
 - Evan Kepner is the original author. Keep the credit in `README.md`, `AUTHORS.md`, `LICENSE`,
-  `pyproject.toml`, `mutatest/__init__.py` and the docs.
-- The package on PyPI is `mutatest2`. The import name and the command are both `mutatest`, as in the
-  original. Don't rename them.
+  `pyproject.toml`, `mutatest2/__init__.py` and the docs.
+- This project is always called `mutatest2`: the package on PyPI, the import, the command, the
+  settings, the docs and the logo. Write `mutatest` only for Evan Kepner's original library.
 
 ## Code
 
-- Every public module, class and function outside `mutatest/tests/` has a Google-style docstring and
+- Every public module, class and function outside `mutatest2/tests/` has a Google-style docstring and
   full type annotations. ruff and ty enforce this.
 - Every variable has a type annotation too, everywhere in the repository, including tests and
   benchmarks. Declare the variables of loops, `with ... as` and unpacking on a line of their own
@@ -45,14 +45,14 @@ How to work on `mutatest2`. These rules apply to every change, whoever or whatev
   of comprehensions, lambdas and `except ... as` are exempt, because Python can't annotate them.
 - Keep runtime dependencies to `coverage` and `tqdm`. A runtime import of anything else must be
   declared in `pyproject.toml`. CI starts the built wheel in a clean environment to check this.
-- Don't read files from outside the `mutatest` folder at run time. They aren't in the wheel.
-- Never write to a user's source files. Mutants go to the `__pycache__` or to `.mutatest_cache`.
+- Don't read files from outside the `mutatest2` folder at run time. They aren't in the wheel.
+- Never write to a user's source files. Mutants go to the `__pycache__` or to `.mutatest2_cache`.
 
 ## Tests
 
 - 100% line and branch coverage is enforced on every run. No new `# pragma: no cover`.
 - Consider a [Hypothesis](https://hypothesis.readthedocs.io/) property first for every new test.
-  `mutatest/tests/strategies.py` generates small Python modules.
+  `mutatest2/tests/strategies.py` generates small Python modules.
 - Tests that run trials in this process must change to a temporary folder first. Otherwise they read
   the `.coverage` file of this repository.
 
@@ -66,7 +66,7 @@ a test or be able to say why the change makes no difference.
   then fails the run and looks detected. `just mutate` passes `--no-cov` for this reason.
 - `--parallel` sets `PYTHONPYCACHEPREFIX`. A test that assumes that cache files are next to the source
   fails for every mutant. Use the `default_pycache` fixture in such a test.
-- Don't unset `PYTHONPYCACHEPREFIX` in a test that starts `mutatest` as a command. The command would
+- Don't unset `PYTHONPYCACHEPREFIX` in a test that starts `mutatest2` as a command. The command would
   then run the original code, not the mutant.
 
 ## Docs

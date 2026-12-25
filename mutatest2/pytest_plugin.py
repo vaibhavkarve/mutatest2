@@ -1,6 +1,6 @@
 """A pytest plugin that runs only the tests that are named in a file.
 
-``mutatest --select`` loads this in the test command. It must not import anything outside of the
+``mutatest2 --select`` loads this in the test command. It must not import anything outside of the
 standard library, because it is loaded in every trial.
 """
 
@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Final
 
 # The environment variable with the path of the file.
-FILE: Final[str] = "MUTATEST_TESTS_FILE"
+FILE: Final[str] = "MUTATEST2_TESTS_FILE"
 
 
 def pytest_collection_modifyitems(config: Any, items: list[Any]) -> None:

@@ -23,17 +23,17 @@ import hypothesis.strategies as st
 import pytest
 from hypothesis import assume, given
 
-from mutatest import run
-from mutatest.api import Genome, GenomeGroup, GenomeGroupTarget, Mutant
-from mutatest.run import (
+from mutatest2 import run
+from mutatest2.api import Genome, GenomeGroup, GenomeGroupTarget, Mutant
+from mutatest2.run import (
     BaselineTestException,
     Config,
     MutantReport,
     MutantTrialResult,
     ResultsSummary,
 )
-from mutatest.tests.conftest import FileAndTest
-from mutatest.transformers import LocIndex
+from mutatest2.tests.conftest import FileAndTest
+from mutatest2.transformers import LocIndex
 
 RETURN_CODE_MAPPINGS: Final[list[tuple[int, str]]] = [
     (0, "SURVIVED"),
@@ -562,7 +562,7 @@ def test_stopped_command_cleans_up(
     monkeypatch.delenv("PYTHONPYCACHEPREFIX", raising=False)
     Path("source.py").write_text("a = 1 + 2\nb = 1 + 2\n")
     Path("command.py").write_text(WAITS_WITH_A_MUTANT)
-    command: list[str] = [sys.executable, "-c", "from mutatest.cli import cli_main; cli_main()"]
+    command: list[str] = [sys.executable, "-c", "from mutatest2.cli import cli_main; cli_main()"]
     command += ["-s", "source.py", "-m", "f", "-t", f"'{sys.executable}' command.py", *options]
     process: subprocess.Popen[bytes] = subprocess.Popen(command, start_new_session=True)
     try:
@@ -784,7 +784,7 @@ def test_parallel_run_stops_if_the_tests_need_the_default_cache(
     def trials() -> ResultsSummary:
         return run.run_mutation_trials(Path("source.py"), [sys.executable, "-c", code], config)
 
-    # mutatest may be running itself in parallel, and then the variable is already set.
+    # mutatest2 may be running itself in parallel, and then the variable is already set.
     with mock.patch.dict(os.environ):
         os.environ.pop("PYTHONPYCACHEPREFIX", None)
         if parallel:
@@ -973,7 +973,7 @@ def test_parallel_results_are_in_the_order_of_the_sample(
     """The first location takes longest, so it finishes last."""
     Path("source.py").write_text("a = 1 + 1\nb = 1 + 1\nc = 1 + 1\n")
     Path("command.py").write_text("import source, time\ntime.sleep(1 if source.a != 2 else 0)\n")
-    caplog.set_level("INFO", logger="mutatest.run")
+    caplog.set_level("INFO", logger="mutatest2.run")
     config: Config = Config(n_locations=9, break_on_survival=True, multi_processing=True)
 
     summary: ResultsSummary = run.run_mutation_trials(

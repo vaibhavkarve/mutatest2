@@ -5,9 +5,9 @@ from typing import Final
 
 import pytest
 
-import mutatest
+import mutatest2
 
-HERE: Final[Path] = Path(mutatest.__file__).parent / "tests"
+HERE: Final[Path] = Path(mutatest2.__file__).parent / "tests"
 
 
 def test_all_op_types(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -21,7 +21,7 @@ def test_all_op_types(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.chdir(tmp_path)
 
     cmds: list[str] = [
-        "mutatest",
+        "mutatest2",
         "-s",
         "all_op_types.py",
         "-t",

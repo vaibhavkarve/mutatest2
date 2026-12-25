@@ -7,9 +7,9 @@ from typing import Any
 import pytest
 from coverage import CoverageData
 
-from mutatest.filters import CategoryCodeFilter, CoverageFilter
-from mutatest.tests.conftest import SourceAndTargets
-from mutatest.transformers import CATEGORIES, LocIndex
+from mutatest2.filters import CategoryCodeFilter, CoverageFilter
+from mutatest2.tests.conftest import SourceAndTargets
+from mutatest2.transformers import CATEGORIES, LocIndex
 
 ####################################################################################################
 # COVERAGE FILTER TESTS

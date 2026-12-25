@@ -1,12 +1,12 @@
 [project]
 name = "mutatest2"
-version = "4.1.13"
+version = "5.0.0"
 description = "Fork of mutatest. Python mutation testing: test your tests!"
 requires-python = ">=3.11"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "AUTHORS.md"]
-keywords = ["mutatest", "mutation", "testing", "test", "mutant", "mutate", "pytest"]
+keywords = ["mutatest2", "mutation", "testing", "test", "mutant", "mutate", "pytest"]
 authors = [
   { name = "Evan Kepner", email = "EvanKepner@users.noreply.github.com" },
   { name = "Vaibhav Karve", email = "vkarve@protonmail.com" },
@@ -49,7 +49,7 @@ Changelog = "https://github.com/vaibhavkarve/mutatest2/blob/main/CHANGELOG.md"
 "Upstream Documentation" = "https://mutatest.readthedocs.io/"
 
 [project.scripts]
-mutatest = "mutatest.cli:cli_main"
+mutatest2 = "mutatest2.cli:cli_main"
 
 [dependency-groups]
 dev = [
@@ -74,7 +74,7 @@ docs = [
 default-groups = ["dev", "docs"]
 
 [tool.uv.build-backend]
-module-name = "mutatest"
+module-name = "mutatest2"
 module-root = ""
 
 [build-system]
@@ -82,19 +82,19 @@ requires = ["uv_build>=0.14.0,<0.15.0"]
 build-backend = "uv_build"
 
 [tool.pytest.ini_options]
-testpaths = ["mutatest/tests"]
+testpaths = ["mutatest2/tests"]
 junit_family = "legacy"
 # Every test run measures line and branch coverage and fails below the threshold. Pass
-# `--no-cov` to run a subset of the tests, or to run them under mutatest: a mutant that only
+# `--no-cov` to run a subset of the tests, or to run them under mutatest2: a mutant that only
 # lowers the coverage must not count as detected.
-addopts = "-ra --cov=mutatest --cov-branch --cov-report=term-missing:skip-covered --cov-fail-under=100"
+addopts = "-ra --cov=mutatest2 --cov-branch --cov-report=term-missing:skip-covered --cov-fail-under=100"
 markers = [
   "slow: slow tests, usually because pytest is running sub-trials on mutated temp caches.",
   "coverage: tests that create mock coverage files.",
 ]
 
 [tool.coverage.run]
-omit = ["mutatest/tests/*", "mutatest/_devtools.py"]
+omit = ["mutatest2/tests/*", "mutatest2/_devtools.py"]
 
 [tool.coverage.report]
 exclude_also = ["raise NotImplementedError", 'if __name__ == "__main__":']
@@ -110,10 +110,10 @@ select = ["E", "F", "W", "I", "B", "UP", "D", "ANN"]
 ignore = ["ANN401"]
 
 [tool.ruff.lint.per-file-ignores]
-"mutatest/tests/**" = ["D"]
+"mutatest2/tests/**" = ["D"]
 "benchmarks/test_*.py" = ["D"]
 # The visitors are named after the nodes they print.
-"mutatest/_devtools.py" = ["D102"]
+"mutatest2/_devtools.py" = ["D102"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -122,7 +122,7 @@ convention = "google"
 python-version = "3.11"
 
 [tool.ty.src]
-include = ["mutatest", "benchmarks", "scripts"]
+include = ["mutatest2", "benchmarks", "scripts"]
 
 [tool.ty.rules]
 all = "error"
@@ -135,14 +135,14 @@ truthiness-test-of-none-union = "ignore"
 error-on-warning = true
 
 [[tool.ty.overrides]]
-include = ["mutatest/tests/**"]
+include = ["mutatest2/tests/**"]
 
 [tool.ty.overrides.rules]
 dynamic-function-decorator-return = "ignore"
 unsound-return = "ignore"
 
 [[tool.ty.overrides]]
-include = ["mutatest/tests/**", "benchmarks/**"]
+include = ["mutatest2/tests/**", "benchmarks/**"]
 
 [tool.ty.overrides.rules]
 # Every variable is annotated, also with the result of a library that has no types of its own, such

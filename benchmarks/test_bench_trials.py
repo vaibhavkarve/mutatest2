@@ -10,14 +10,14 @@ from typing import Final
 import pytest
 from pytest_benchmark.fixture import BenchmarkFixture
 
-from mutatest.run import Config, ResultsSummary, run_mutation_trials
+from mutatest2.run import Config, ResultsSummary, run_mutation_trials
 
 PYTEST: Final[list[str]] = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
-# A command that does nothing, so that what is left is the time that mutatest itself needs.
+# A command that does nothing, so that what is left is the time that mutatest2 itself needs.
 NOTHING: Final[list[str]] = [sys.executable, "-S", "-c", "pass"]
 
 
-@pytest.mark.benchmark(group="tests without mutatest")
+@pytest.mark.benchmark(group="tests without mutatest2")
 def test_plain_pytest(benchmark: BenchmarkFixture, small_project: Path) -> None:
     benchmark.pedantic(
         subprocess.run,
@@ -28,7 +28,7 @@ def test_plain_pytest(benchmark: BenchmarkFixture, small_project: Path) -> None:
     )
 
 
-@pytest.mark.benchmark(group="tests without mutatest")
+@pytest.mark.benchmark(group="tests without mutatest2")
 def test_plain_pytest_with_empty_cache(benchmark: BenchmarkFixture, small_project: Path) -> None:
     """Every parallel trial starts like this: Python compiles all that the tests import."""
     folders: Iterator[int] = iter(range(100))

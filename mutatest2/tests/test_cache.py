@@ -14,7 +14,7 @@ import hypothesis.strategies as st
 import pytest
 from hypothesis import example, given
 
-from mutatest.cache import (
+from mutatest2.cache import (
     check_cache_invalidation_mode,
     create_cache_dirs,
     get_cache_file_loc,

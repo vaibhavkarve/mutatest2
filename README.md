@@ -49,7 +49,7 @@ original. The fork adds support for Python 3.11 and newer, and is maintained by
 ## Installation and usage
 
 1. Install it next to your project's tests, for example with `python3 -m pip install mutatest2`.
-2. In the folder of your project, run `mutatest`. It finds your package and runs `pytest`.
+2. In the folder of your project, run `mutatest2`. It finds your package and runs `pytest`.
 
 For example, this function has a test for a small order and one for a large order:
 
@@ -66,7 +66,7 @@ def test_shipping():
     assert shipping(100) == 0
 ```
 
-The tests pass, and they cover every line. But `mutatest` finds that they don't notice when `>=`
+The tests pass, and they cover every line. But `mutatest2` finds that they don't notice when `>=`
 becomes `>`:
 
 ```text

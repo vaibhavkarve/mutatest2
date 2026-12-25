@@ -1,1 +1,1 @@
-::: mutatest.pytest_plugin
+::: mutatest2.pytest_plugin

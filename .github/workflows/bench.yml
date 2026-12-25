@@ -5,8 +5,8 @@ name: Benchmarks
 on:
   pull_request:
     paths:
-      - "mutatest/**"
-      - "!mutatest/tests/**"
+      - "mutatest2/**"
+      - "!mutatest2/tests/**"
       - "benchmarks/**"
       - "pyproject.toml"
       - "uv.lock"

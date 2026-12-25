@@ -1,1 +1,1 @@
-::: mutatest.report
+::: mutatest2.report

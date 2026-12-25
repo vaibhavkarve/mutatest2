@@ -43,8 +43,8 @@ test flags="-n auto":
 mutate locations="40" *flags:
     uv run pytest -q -m "not slow" --cov-fail-under=0
     PYTHONPYCACHEPREFIX=$(mktemp -d) uv run pytest -q -x -m "not slow" --no-cov -p no:cacheprovider
-    uv run mutatest --parallel --src mutatest --nlocations {{ locations }} \
-        $(printf -- '--exclude %s ' mutatest/__init__.py mutatest/_devtools.py mutatest/tests/*.py) \
+    uv run mutatest2 --parallel --src mutatest2 --nlocations {{ locations }} \
+        $(printf -- '--exclude %s ' mutatest2/__init__.py mutatest2/_devtools.py mutatest2/tests/*.py) \
         --testcmds "pytest -q -x -m 'not slow' --no-cov -p no:cacheprovider" {{ flags }}
 
 # Run the benchmarks once and print their timings. Example: just bench "-k mutate"
@@ -61,6 +61,11 @@ bench-compare base="origin/main":
     base=$(mktemp -d)
     trap 'git worktree remove --force "$base"' EXIT
     git worktree add --quiet --detach "$base" "{{ base }}"
+    # Before 5.0.0 the import name was `mutatest`. Rename it, or both sides would time the head.
+    if [ ! -d "$base/mutatest2" ]; then
+        mv "$base/mutatest" "$base/mutatest2"
+        find "$base/mutatest2" -name '*.py' -exec sed -i 's/\bmutatest\b/mutatest2/g' {} +
+    fi
     # The base comes first on the path, so its copy of the library is the one that is timed.
     for side in base head; do
         PYTHONPATH="${!side}" uv run pytest benchmarks --no-cov -p no:cacheprovider \
@@ -79,7 +84,7 @@ build:
 
 # Remove cache and build files.
 clean:
-    rm -rf .hypothesis .coverage .benchmarks .mutatest_cache site dist
+    rm -rf .hypothesis .coverage .benchmarks .mutatest2_cache site dist
     find . -name __pycache__ -type d -prune -not -path "./.venv/*" -exec rm -rf {} +
 
 # Build the docs and push them to GitHub Pages. The Release workflow does this on every release; use

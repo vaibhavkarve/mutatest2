@@ -12,7 +12,7 @@ class NodeLister(ast.NodeVisitor):  # pragma: no cover
 
     Use interactively by passing an AST e.g.
 
-    >>> tree = mutatest.transformers.get_ast_from_src("somefile.py")
+    >>> tree = mutatest2.transformers.get_ast_from_src("somefile.py")
     >>> NodeLister().visit(tree)
     """
 

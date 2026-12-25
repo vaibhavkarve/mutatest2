@@ -140,8 +140,8 @@ class MutateBase(ast.NodeTransformer):
         base class is used directly, constants are not visited.
 
         Args:
-            target_idx: Location index for the mutatest in the AST
-            mutation: the mutatest to apply, may be a type or a value
+            target_idx: Location index for the mutation in the AST
+            mutation: the mutation to apply, may be a type or a value
             readonly: flag for read-only operations, used to visit nodes instead of transform
             src_file: Source file name, used for logging purposes
         """
@@ -666,7 +666,7 @@ class MutateAST(ConstantMixin, MutateBase):
 def get_compatible_operation_sets() -> list[MutationOpSet]:
     """Utility function to return a list of compatible AST mutations with names.
 
-    All of the mutation transformation sets that are supported by mutatest are defined here.
+    All of the mutation transformation sets that are supported by mutatest2 are defined here.
     See: https://docs.python.org/3/library/ast.html#abstract-grammar
 
     This is used to create the search space in finding mutations for a target, and
@@ -795,7 +795,7 @@ def get_mutations_for_target(target: LocIndex) -> set[Any]:
     potential_ops: set[Any]
     for potential_ops in search_space:
         if target.op_type in potential_ops:
-            LOGGER.debug("Potential mutatest operations found for target: %s", target.op_type)
+            LOGGER.debug("Potential mutation operations found for target: %s", target.op_type)
             mutation_ops = potential_ops.copy()
             mutation_ops.remove(target.op_type)
 

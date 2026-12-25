@@ -1,1 +1,1 @@
-::: mutatest.cli
+::: mutatest2.cli

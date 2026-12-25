@@ -12,7 +12,7 @@ from typing import Final
 
 import pytest
 
-from mutatest import cli
+from mutatest2 import cli
 
 USAGE: Final[Path] = Path(__file__).parents[2] / "docs" / "usage.md"
 

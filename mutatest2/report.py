@@ -7,8 +7,8 @@ from operator import attrgetter
 from pathlib import Path
 from typing import Any, NamedTuple, TextIO
 
-from mutatest import run
-from mutatest.run import MutantReport, MutantTrialResult
+from mutatest2 import run
+from mutatest2.run import MutantReport, MutantTrialResult
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
 
