@@ -16,6 +16,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import uuid
 from collections.abc import Callable, Collection, Generator, Mapping
@@ -25,7 +26,7 @@ from multiprocessing.pool import IMapIterator, ThreadPool
 from operator import attrgetter
 from pathlib import Path
 from types import CodeType, FrameType
-from typing import Any, Final, NamedTuple, TypeAlias
+from typing import IO, Any, Final, NamedTuple, TypeAlias
 
 from mutatest2 import cache, selection
 from mutatest2.api import Genome, GenomeGroup, GenomeGroupTarget, Mutant
@@ -373,18 +374,21 @@ def clean_trial(src_loc: Path, test_cmds: list[str], show_output: bool = True) -
 
 
 def parallel_clean_trial(
-    cache_folder: Path, test_cmds: list[str], show_output: bool = True
+    cache_folder: Path, test_cmds: list[str], show_output: bool = True, copies: int = 1
 ) -> None:
-    """Run the test suite without a mutant, but with its cache elsewhere as in a parallel trial.
+    """Run the test suite without a mutant, but under the conditions of parallel trials.
 
-    Some tests depend on where the cache is. They fail in every parallel trial, and then every
-    mutant looks detected.
+    Some tests depend on where the cache is. Others share something, such as a port or a file, and
+    disturb each other when they run at the same time. They fail in parallel trials, and then
+    mutants look detected.
 
     Args:
         cache_folder: the folder to use for the cache, which is created if needed. Afterwards it
             holds the cache files of all code that the tests import.
         test_cmds: test running commands for subprocess.run()
         show_output: whether to show what the tests print
+        copies: how many times to run the test suite at the same time. The others use cache folders
+            next to ``cache_folder``, which are removed.
 
     Returns:
         None
@@ -392,20 +396,99 @@ def parallel_clean_trial(
     Raises:
         BaselineTestException: if the tests do not pass.
     """
-    LOGGER.info("Running clean trial with the cache in another folder, as in parallel trials")
-
-    parallel_env: dict[str, str] = os.environ | {"PYTHONPYCACHEPREFIX": str(cache_folder.resolve())}
-    clean_run: subprocess.CompletedProcess[bytes] = subprocess.run(
-        test_cmds, env=parallel_env, capture_output=not show_output, check=False
+    LOGGER.info(
+        "Running clean trial with the cache in another folder and %s at the same time, as in "
+        "parallel trials",
+        copies,
     )
 
-    if clean_run.returncode != 0:
-        raise BaselineTestException(
-            f"The tests pass, but not under the conditions of --parallel (exit code "
-            f"{clean_run.returncode}), so every mutant would look detected.\n"
-            f"Parallel trials set PYTHONPYCACHEPREFIX to keep their cache files apart. Fix the "
-            f"tests that depend on where the cache is, or run without --parallel."
+    folders: list[Path] = [cache_folder.resolve()] + [
+        cache_folder.resolve().with_name(uuid.uuid4().hex) for _ in range(copies - 1)
+    ]
+    try:
+        failed: tuple[int, bytes] | None = run_at_the_same_time(test_cmds, folders, show_output)
+        if failed is None:
+            return
+
+        # One copy alone shows whether the tests fail because of the others.
+        disturbed: bool = (
+            copies > 1 and run_at_the_same_time(test_cmds, folders[:1], show_output=False) is None
         )
+    finally:
+        folder: Path
+        for folder in folders[1:]:
+            shutil.rmtree(folder, ignore_errors=True)
+
+    return_code: int
+    output: bytes
+    return_code, output = failed
+    if show_output:
+        LOGGER.info("Output of the tests that failed:\n%s", output.decode(errors="replace"))
+
+    if disturbed:
+        raise BaselineTestException(
+            f"The tests pass alone, but not when {copies} copies of them run at the same time "
+            f"(exit code {return_code}), so mutants would look detected with --parallel.\n"
+            f"Tests may share something, such as a port, a file or a database, or one of them may "
+            f"be flaky. Fix or leave out these tests, or run without --parallel."
+        )
+    raise BaselineTestException(
+        f"The tests pass, but not under the conditions of --parallel (exit code "
+        f"{return_code}), so every mutant would look detected.\n"
+        f"Parallel trials set PYTHONPYCACHEPREFIX to keep their cache files apart. Fix the "
+        f"tests that depend on where the cache is, or run without --parallel."
+    )
+
+
+def run_at_the_same_time(
+    test_cmds: list[str], cache_folders: list[Path], show_output: bool
+) -> tuple[int, bytes] | None:
+    """Run the test suite once for each cache folder, all at the same time.
+
+    Args:
+        test_cmds: the test command
+        cache_folders: the cache folder of each copy
+        show_output: whether to show what the first copy prints
+
+    Returns:
+        None if all copies pass, or else the exit code and the output of the first that failed. The
+        output is empty if it was already shown.
+    """
+    processes: list[subprocess.Popen[bytes]] = []
+    stack: contextlib.ExitStack[bool | None]
+    with contextlib.ExitStack() as stack:
+        # Files, because a pipe that nobody reads can fill up and block the tests.
+        outputs: list[IO[bytes]] = [
+            stack.enter_context(tempfile.TemporaryFile()) for _ in cache_folders
+        ]
+        try:
+            folder: Path
+            output: IO[bytes]
+            for folder, output in zip(cache_folders, outputs, strict=True):
+                target: IO[bytes] | None = None if show_output and not processes else output
+                processes.append(
+                    subprocess.Popen(
+                        test_cmds,
+                        env=os.environ | {"PYTHONPYCACHEPREFIX": str(folder)},
+                        stdout=target,
+                        stderr=target,
+                        start_new_session=True,
+                    )
+                )
+            return_codes: list[int] = [process.wait() for process in processes]
+        finally:
+            process: subprocess.Popen[bytes]
+            for process in processes:
+                if process.returncode is None:
+                    stop_process_group(process)
+                    process.wait()
+
+        return_code: int
+        for return_code, output in zip(return_codes, outputs, strict=True):
+            if return_code != 0:
+                output.seek(0)
+                return return_code, output.read()
+    return None
 
 
 def check_mutants_are_loaded(src_loc: Path, test_cmds: list[str], config: Config) -> None:
@@ -946,7 +1029,7 @@ def run_parallel_trials(
     # the whole run hang.
     bar: ProgressBar
     with progress_bar(len(mutation_sample), config.show_progress) as bar:
-        pool: ThreadPool = ThreadPool()
+        pool: ThreadPool = ThreadPool(os.cpu_count())
         try:
             # Threads take one location at a time, so none of them waits while others have a queue.
             finished: IMapIterator[tuple[int, list[MutantTrialResult]]] = pool.imap_unordered(
@@ -1057,7 +1140,9 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
         if config.multi_processing:
             try:
                 # This also fills the cache that every trial starts with.
-                parallel_clean_trial(clean_cache, test_cmds, config.show_output)
+                # As many copies as there will be trials at the same time.
+                copies: int = max(1, min(os.cpu_count() or 1, len(mutation_sample)))
+                parallel_clean_trial(clean_cache, test_cmds, config.show_output, copies)
                 results = run_parallel_trials(
                     ggrp, mutation_sample, test_cmds, config, trial_runner
                 )

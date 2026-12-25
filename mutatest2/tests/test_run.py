@@ -985,6 +985,89 @@ def test_parallel_results_are_in_the_order_of_the_sample(
     assert progress == [f"Finished {i} of 3 locations." for i in [1, 2, 3]]
 
 
+# Fails if another copy runs at the same time, such as a test that uses a fixed port.
+NEEDS_TO_BE_ALONE: Final[str] = """
+import os, sys, time
+try:
+    os.mkdir("lock")
+except FileExistsError:
+    sys.exit("the lock is taken")
+time.sleep(2)
+os.rmdir("lock")
+"""
+
+
+@pytest.mark.parametrize("locations", [1, 2])
+def test_parallel_run_stops_if_the_tests_disturb_each_other(
+    locations: int,
+    change_to_tmp: None,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Without this, mutants would look detected. One trial at a time disturbs nothing."""
+    monkeypatch.setattr(os, "cpu_count", lambda: 3)
+    caplog.set_level("INFO", logger="mutatest2.run")
+    Path("source.py").write_text("a = 1 + 2\nb = 1 + 2\n")
+    config: Config = Config(n_locations=locations, break_on_survival=True, multi_processing=True)
+    command: list[str] = [sys.executable, "-c", NEEDS_TO_BE_ALONE]
+
+    if locations == 1:
+        summary: ResultsSummary = run.run_mutation_trials(Path("source.py"), command, config)
+        assert [trial.status for trial in summary.results] == ["SURVIVED"]
+    else:
+        with pytest.raises(BaselineTestException, match=r"not when 2 copies .* \(exit code 1\)"):
+            run.run_mutation_trials(Path("source.py"), command, config)
+    assert not run.PARALLEL_PYCACHE_DIR.exists()
+
+
+@pytest.mark.parametrize("show_output", [False, True])
+def test_output_of_the_copy_that_failed_is_shown(
+    show_output: bool,
+    change_to_tmp: None,
+    capfd: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The first copy prints as usual. The output of the others is only shown if they fail."""
+    caplog.set_level("INFO", logger="mutatest2.run")
+    code: str = """
+import os, sys
+first = os.environ["PYTHONPYCACHEPREFIX"].endswith("first")
+print("first" if first else "second")
+sys.exit(0 if first else 3)
+"""
+    with pytest.raises(BaselineTestException, match="2 copies"):
+        run.parallel_clean_trial(Path("first"), [sys.executable, "-c", code], show_output, 2)
+    assert capfd.readouterr().out.split() == ["first"] * show_output
+    assert ("second" in caplog.text) == show_output
+
+
+def test_interrupted_copies_are_stopped(
+    change_to_tmp: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """They have process groups of their own, so Ctrl+C in a terminal doesn't reach them."""
+    started: list[subprocess.Popen[bytes]] = []
+    wait: Callable[..., int] = subprocess.Popen.wait
+
+    def interrupted_wait(self: subprocess.Popen[bytes], timeout: float | None = None) -> int:
+        started.append(self)
+        if len(started) == 1:
+            raise KeyboardInterrupt
+        return wait(self, timeout)
+
+    monkeypatch.setattr(subprocess.Popen, "wait", interrupted_wait)
+    with pytest.raises(KeyboardInterrupt):
+        run.run_at_the_same_time(SLEEP, [Path("a"), Path("b")], show_output=False)
+    assert len(set(started)) == 2
+    assert all(process.returncode for process in started)
+
+
+def test_message_when_several_copies_need_the_default_cache(change_to_tmp: None) -> None:
+    """One copy alone fails too, so the message doesn't say that the tests disturb each other."""
+    code: str = "import sys; sys.exit(5 if sys.pycache_prefix else 0)"
+    with pytest.raises(BaselineTestException, match=r"--parallel \(exit code 5\)"):
+        run.parallel_clean_trial(Path("first"), [sys.executable, "-c", code], False, 2)
+
+
 @pytest.mark.usefixtures("default_pycache")
 @pytest.mark.parametrize("parallel", [False, True])
 @pytest.mark.parametrize("code, loaded", [("import package.b", True), ("", False)])
