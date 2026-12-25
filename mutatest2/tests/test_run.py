@@ -1066,3 +1066,43 @@ def test_message_when_several_copies_need_the_default_cache(change_to_tmp: None)
     code: str = "import sys; sys.exit(5 if sys.pycache_prefix else 0)"
     with pytest.raises(BaselineTestException, match=r"--parallel \(exit code 5\)"):
         run.parallel_clean_trial(Path("first"), [sys.executable, "-c", code], False, 2)
+
+
+@pytest.mark.usefixtures("default_pycache")
+@pytest.mark.parametrize("parallel", [False, True])
+@pytest.mark.parametrize("code, loaded", [("import package.b", True), ("", False)])
+def test_check_that_the_tests_load_the_mutants(
+    parallel: bool, code: str, loaded: bool, change_to_tmp: None
+) -> None:
+    """One file that the tests import is enough. Nothing is left in the cache, or else in it."""
+    package: Path = Path("package")
+    package.mkdir()
+    name: str
+    for name in ["a", "b", "excluded"]:
+        (package / f"{name}.py").write_text("x = 1 + 2\n")
+    config: Config = Config(
+        multi_processing=parallel, exclude_files=[(package / "excluded.py").resolve()]
+    )
+    command: list[str] = [sys.executable, "-c", code]
+
+    if loaded:
+        run.check_mutants_are_loaded(package, command, config)
+    else:
+        error: pytest.ExceptionInfo[BaselineTestException]
+        with pytest.raises(BaselineTestException) as error:
+            run.check_mutants_are_loaded(package, command, config)
+        assert ("-E or -I" in str(error.value)) == parallel
+
+    assert not list(Path.cwd().rglob("*.pyc"))
+    assert not run.PARALLEL_PYCACHE_DIR.exists()
+
+    # Tests that only load an excluded file can't detect a mutant.
+    with pytest.raises(BaselineTestException):
+        run.check_mutants_are_loaded(
+            package, [sys.executable, "-c", "import package.excluded"], config
+        )
+
+
+def test_no_check_without_source_files(change_to_tmp: None) -> None:
+    Path("empty").mkdir()
+    run.check_mutants_are_loaded(Path("empty"), [sys.executable, "-c", ""], Config())

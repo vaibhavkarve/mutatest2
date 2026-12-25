@@ -102,7 +102,7 @@ class TrialTimes(NamedTuple):
     """Container for trial run times used in summary report."""
 
     clean_trial_1: timedelta
-    clean_trial_2: timedelta
+    clean_trial_2: timedelta | None  # None if the tests failed or were stopped.
     mutation_trials: timedelta
 
 
@@ -776,7 +776,9 @@ def cli_summary_report(
         "locs_identified": locs_identified,
         "coverage": f"{coverage:.2f}",
         "ct1": runtimes.clean_trial_1,
-        "ct2": runtimes.clean_trial_2,
+        "ct2": "the tests did not pass"
+        if runtimes.clean_trial_2 is None
+        else runtimes.clean_trial_2,
         "mt": runtimes.mutation_trials,
     }
 
@@ -1069,21 +1071,57 @@ def main(args: argparse.Namespace) -> None:
         show_output=not args.quiet,
     )
 
+    run.check_mutants_are_loaded(src_loc=src_loc, test_cmds=args.testcmds, config=config)
+
     results_summary: ResultsSummary = run.run_mutation_trials(
         src_loc=src_loc, test_cmds=args.testcmds, config=config
     )
 
     # Run the pipeline with no mutations last to ensure cleared cache
-    clean_runtime_2: timedelta = run.clean_trial(
-        src_loc=src_loc, test_cmds=args.testcmds, show_output=not args.quiet
-    )
+    clean_runtime_2: timedelta | None = None
+    try:
+        clean_runtime_2 = run.clean_trial(
+            src_loc=src_loc, test_cmds=args.testcmds, show_output=not args.quiet
+        )
+    except run.BaselineTestException as error:
+        details: str = str(error).partition("\n")[2]  # The first line is about the first run.
+        raise run.BaselineTestException(
+            "The tests passed before the trials and fail after them, without any mutation. Either "
+            "a test is flaky, or the trials changed something that it needs. Some of the results "
+            f"in the report may be wrong.\n{details}"
+        ) from error
+    finally:
+        # Whatever ends the last run of the tests, the results of the trials are not lost.
+        report_results(
+            src_loc,
+            args,
+            results_summary,
+            TrialTimes(
+                clean_trial_1=clean_runtime_1,
+                clean_trial_2=clean_runtime_2,
+                mutation_trials=results_summary.total_runtime,
+            ),
+        )
 
-    runtimes: TrialTimes = TrialTimes(
-        clean_trial_1=clean_runtime_1,
-        clean_trial_2=clean_runtime_2,
-        mutation_trials=results_summary.total_runtime,
-    )
+    if args.exception:
+        LOGGER.info("Survivor tolerance check for %s surviving mutants.", args.exception)
+        exception_processing(args.exception, results_summary.results)
 
+
+def report_results(
+    src_loc: Path, args: argparse.Namespace, results_summary: ResultsSummary, runtimes: TrialTimes
+) -> None:
+    """Show the results, and write them to a file if the user asked for one.
+
+    Args:
+        src_loc: the source location
+        args: argparse arguments
+        results_summary: the results of the trials
+        runtimes: the times of the clean trials and the mutation trials
+
+    Returns:
+        None, reports output
+    """
     # create the report of results
     cli_report: str = cli_summary_report(
         src_loc=src_loc,
@@ -1105,7 +1143,3 @@ def main(args: argparse.Namespace) -> None:
 
     if args.output:
         report.write_report(f"{cli_report}\n{trial_report}", Path(args.output))
-
-    if args.exception:
-        LOGGER.info("Survivor tolerance check for %s surviving mutants.", args.exception)
-        exception_processing(args.exception, results_summary.results)

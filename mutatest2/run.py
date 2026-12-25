@@ -25,7 +25,7 @@ from datetime import UTC, datetime, timedelta
 from multiprocessing.pool import IMapIterator, ThreadPool
 from operator import attrgetter
 from pathlib import Path
-from types import FrameType
+from types import CodeType, FrameType
 from typing import IO, Any, Final, NamedTuple, TypeAlias
 
 from mutatest2 import cache, selection
@@ -489,6 +489,77 @@ def run_at_the_same_time(
                 output.seek(0)
                 return return_code, output.read()
     return None
+
+
+def check_mutants_are_loaded(src_loc: Path, test_cmds: list[str], config: Config) -> None:
+    """Check that the tests run the code in the cache, where the mutants go.
+
+    If they don't, no test can detect a mutant, and all of them would survive. This puts code that
+    only raises an error in the cache of every source file. The tests must then fail.
+
+    Args:
+        src_loc: the source location path for mutation
+        test_cmds: the test commands to execute
+        config: the running config object
+
+    Returns:
+        None
+
+    Raises:
+        BaselineTestException: if the tests pass.
+    """
+    LOGGER.info("Checking that the tests load the mutants")
+
+    ggrp: GenomeGroup = GenomeGroup()
+    if src_loc.is_file():
+        ggrp.add_file(src_loc)
+    else:
+        ggrp.add_folder(src_loc, exclude_files=config.exclude_files)
+    if not ggrp:
+        return
+
+    code: CodeType = compile(
+        "raise RuntimeError('mutatest2 checks that the tests load the mutants')",
+        "mutatest2",
+        "exec",
+    )
+    env: dict[str, str] = dict(os.environ)
+    parallel_cache: Path = Path.cwd() / PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
+    if config.multi_processing:
+        env["PYTHONPYCACHEPREFIX"] = str(parallel_cache)
+
+    with STOPPING.after_trial():
+        try:
+            source: Path
+            for source in ggrp:
+                cache_file: Path = cache.get_cache_file_loc(source.resolve())
+                if config.multi_processing:
+                    cache_file = parallel_cache.joinpath(
+                        *source.resolve().parent.parts[1:], cache_file.name
+                    )
+                stats: os.stat_result = source.stat()
+                cache.create_cache_dirs(cache_file)
+                cache.write_cache_file(
+                    cache_file, code, stats.st_mtime, stats.st_size, stats.st_mode | 0o200
+                )
+            return_code: int | None = run_with_timeout(
+                test_cmds, config.max_runtime + MULTI_PROC_TIMEOUT_BUFFER, env
+            )
+        finally:
+            if config.multi_processing:
+                shutil.rmtree(parallel_cache, ignore_errors=True)
+                remove_parallel_cache_folder()
+            else:
+                for source in ggrp:
+                    cache.remove_existing_cache_files(source)
+
+    if return_code == 0:
+        raise BaselineTestException(
+            f"The tests still pass when all code in {src_loc} is broken on purpose, so they can't "
+            "detect any mutant.\nCheck that the tests import the code from there, and not an "
+            "installed copy. Python must also read its usual cache files, so don't run the tests "
+            "with options such as -O" + (", -E or -I." if config.multi_processing else ".")
+        )
 
 
 ####################################################################################################

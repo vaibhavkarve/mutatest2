@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.1.1 (2026-12-25)
+
+- Keep the report when the last test run fails.
+
 ### 5.1.0
 
 - Read settings from a `[tool.mutatest2]` table in `pyproject.toml`. A name or a value that is wrong
