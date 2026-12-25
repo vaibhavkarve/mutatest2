@@ -804,6 +804,30 @@ def test_run_stops_if_the_tests_do_not_load_the_mutants(
     trials.assert_not_called()
 
 
+@pytest.mark.slow
+def test_only_covered_locations_are_mutated(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The first test run records the coverage, and nothing may change it before the trials."""
+    monkeypatch.chdir(tmp_path)
+    name: str
+    for name in [name for name in os.environ if name.startswith(("COV", "PYTEST"))]:
+        monkeypatch.delenv(name)
+    Path("source.py").write_text(
+        "def add(a, b):\n    return a + b\n\n\ndef unused(a, b):\n    return a - b\n"
+    )
+    Path("test_source.py").write_text(
+        "import source\n\n\ndef test_add():\n    assert source.add(1, 2) == 3\n"
+    )
+    command: str = f'"{Path(sys.executable).as_posix()}" -m pytest -q --cov=source'
+    options: list[str] = ["-s", "source.py", "-t", command, "-m", "f", "-o", "report.rst"]
+
+    cli.main(cli.cli_args(options, search_config_files=False))
+
+    report: str = Path("report.rst").read_text()
+    assert " - DETECTED: 6\n - TOTAL RUNS: 6\n" in report
+
+
 def test_nothing_comes_from_a_file_without_a_file() -> None:
     assert cli.cli_args(["-n", "3"], search_config_files=False).set_in_file == {}
 

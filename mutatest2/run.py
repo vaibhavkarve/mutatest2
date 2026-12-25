@@ -491,6 +491,27 @@ def run_at_the_same_time(
     return None
 
 
+@contextlib.contextmanager
+def keep_coverage_file() -> Generator[None, None, None]:
+    """Put the ``.coverage`` file back as it was, or remove it if there was none.
+
+    If the tests measure coverage, a run with broken code deletes the file or spoils its content.
+    The trials need the coverage of the unchanged code.
+
+    Yields:
+        None
+    """
+    coverage_file: Path = Path(".coverage")
+    content: bytes | None = coverage_file.read_bytes() if coverage_file.is_file() else None
+    try:
+        yield
+    finally:
+        if content is None:
+            coverage_file.unlink(missing_ok=True)
+        else:
+            coverage_file.write_bytes(content)
+
+
 def check_mutants_are_loaded(src_loc: Path, test_cmds: list[str], config: Config) -> None:
     """Check that the tests run the code in the cache, where the mutants go.
 
@@ -528,7 +549,7 @@ def check_mutants_are_loaded(src_loc: Path, test_cmds: list[str], config: Config
     if config.multi_processing:
         env["PYTHONPYCACHEPREFIX"] = str(parallel_cache)
 
-    with STOPPING.after_trial():
+    with STOPPING.after_trial(), keep_coverage_file():
         try:
             source: Path
             for source in ggrp:

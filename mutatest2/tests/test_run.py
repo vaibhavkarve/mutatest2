@@ -1103,6 +1103,25 @@ def test_check_that_the_tests_load_the_mutants(
         )
 
 
+@pytest.mark.usefixtures("default_pycache")
+@pytest.mark.parametrize("before", [None, b"coverage"])
+@pytest.mark.parametrize("command", ["remove", "write"])
+def test_check_keeps_the_coverage_file(
+    before: bytes | None, command: str, change_to_tmp: None
+) -> None:
+    """The run with broken code must not change which locations are covered."""
+    Path("source.py").write_text("a = 1 + 2\n")
+    coverage_file: Path = Path(".coverage")
+    if before:
+        coverage_file.write_bytes(before)
+    action: str = "unlink(missing_ok=True)" if command == "remove" else "write_bytes(b'broken')"
+    code: str = f"import pathlib; pathlib.Path('.coverage').{action}; import source"
+
+    run.check_mutants_are_loaded(Path("source.py"), [sys.executable, "-c", code], Config())
+
+    assert (coverage_file.read_bytes() if coverage_file.exists() else None) == before
+
+
 def test_no_check_without_source_files(change_to_tmp: None) -> None:
     Path("empty").mkdir()
     run.check_mutants_are_loaded(Path("empty"), [sys.executable, "-c", ""], Config())
