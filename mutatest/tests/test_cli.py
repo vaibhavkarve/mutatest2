@@ -654,6 +654,8 @@ def test_quiet_run_prints_neither_the_command_nor_its_output(
     # Without this, pytest's own handler stays in place and nothing sets the level.
     monkeypatch.setattr(logging.root, "handlers", [])
     monkeypatch.setattr(logging.root, "level", logging.WARNING)
+    # A terminal would get a progress bar.
+    monkeypatch.setattr(sys.stderr, "isatty", lambda: True)
     monkeypatch.setattr(sys, "argv", ["mutatest", "--quiet", *options])
     if exit_code:
         with pytest.raises(SystemExit) as stop:

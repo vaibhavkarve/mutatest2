@@ -89,6 +89,7 @@ nav:
       - filters: api/filters.md
       - cache: api/cache.md
       - report: api/report.md
+      - progress: api/progress.md
       - cli: api/cli.md
   - Changelog: changelog.md
 

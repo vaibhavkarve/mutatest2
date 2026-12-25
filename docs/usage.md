@@ -177,6 +177,9 @@ with `--timeout_factor`. With `--parallel`, each trial gets 10 more seconds.
 `--parallel` first runs your tests once more, to fill a cache that all trials start with. This pays off
 after a few trials for each processor. See [Benchmarks](benchmarks.md#whole-trials).
 
+A progress bar shows how many locations are finished and about how long the rest will take. It goes to
+stderr, and only if that is a terminal, so there is no bar in the logs of continuous integration.
+
 ## Use a faster test command
 
 A shorter test run makes every trial shorter. `--testcmds` takes any command:
@@ -272,7 +275,7 @@ read the logs can read both.
 
 - **Pass secrets as environment variables**, and never as part of `--testcmds`. mutatest2 doesn't print
   environment variables, but your tests might.
-- **Use `--quiet`** to print only errors. This hides the command, the output of the tests and the results.
+- **Use `--quiet`** to print only errors. This hides the command, the output of the tests, the progress bar and the results.
   To see the results, write them to a file with `--output`. That file contains the test command.
 
 Don't use `--debug` where others can read the logs. It also prints what the tests print for every mutant.
