@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.1.3 (2026-12-25)
+
+- Ignore coverage thresholds in trials with selected tests.
+
 ### 5.1.2 (2026-12-25)
 
 - Check that the tests really load the mutants.
