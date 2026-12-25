@@ -1,6 +1,6 @@
 """The command line interface.
 
-This module defines the entry point for running ``mutatest`` from the command line and the full
+This module defines the entry point for running ``mutatest2`` from the command line and the full
 main trial routine - clean trials, mutations trials, reporting results.
 """
 
@@ -19,9 +19,9 @@ from pathlib import Path
 from textwrap import dedent
 from typing import Any, NamedTuple
 
-import mutatest
-from mutatest import cache, report, run, transformers
-from mutatest.run import Config, MutantTrialResult
+import mutatest2
+from mutatest2 import cache, report, run, transformers
+from mutatest2.run import Config, MutantTrialResult
 
 LOGGER = logging.getLogger(__name__)
 FORMAT = "%(asctime)s: %(message)s"
@@ -38,8 +38,8 @@ class SettingsFile(NamedTuple):
 
 # SETTINGS_FILES is the search hierarchy for configuration files
 SETTINGS_FILES = [
-    SettingsFile(Path("mutatest.ini"), ["mutatest"]),
-    SettingsFile(Path("setup.cfg"), ["mutatest", "tool:mutatest"]),
+    SettingsFile(Path("mutatest2.ini"), ["mutatest2"]),
+    SettingsFile(Path("setup.cfg"), ["mutatest2", "tool:mutatest2"]),
 ]
 
 
@@ -182,8 +182,8 @@ def cli_parser() -> argparse.ArgumentParser:
         The ArgumentParser
     """
     parser = argparse.ArgumentParser(
-        prog="Mutatest",
-        description=("Python mutation testing. Mutatest will manipulate local __pycache__ files."),
+        prog="mutatest2",
+        description=("Python mutation testing. mutatest2 will manipulate local __pycache__ files."),
         formatter_class=argparse.RawTextHelpFormatter,
         epilog=cli_epilog(),
     )
@@ -317,7 +317,7 @@ def cli_epilog() -> str:
     Exclude:
     --------
      - Useful for excluding files that are not included in test coverage. You can set the arg
-       multiple times for additional files e.g. mutatest -e src/__init__.py -e src/_devtools.py
+       multiple times for additional files e.g. mutatest2 -e src/__init__.py -e src/_devtools.py
        would exclude both src/__init__.py and src/_devtools.py from mutation processing.
 
     Mode:
@@ -330,7 +330,7 @@ def cli_epilog() -> str:
           at a location move to the next one.
      - sd: break on the first SURVIVOR or DETECTION (fastest, and least thorough).
 
-     The API for mutatest.run.run_mutation_trials offers finer control over the
+     The API for mutatest2.run.run_mutation_trials offers finer control over the
      run method beyond the CLI.
 
     Output:
@@ -342,7 +342,7 @@ def cli_epilog() -> str:
     ----
      - This can be a file or a directory. If it is a directory it is recursively searched for .py
        files. Note that the __pycache__ file associated with the file (or sub-files in a directory)
-       will be manipulated during mutation testing. If this argument is unspecified, mutatest will
+       will be manipulated during mutation testing. If this argument is unspecified, mutatest2 will
        look for Python packages in the current folder, and use the first one in alphabetical
        order.
 
@@ -358,7 +358,7 @@ def cli_epilog() -> str:
     ----------
      - A count of survivors for raising an exception after the trials. This is useful if you want
        to raise a system-exit error in automatic running of the trials. For example, you could
-       have a continuous integration pipeline stage that runs mutatest over an important section
+       have a continuous integration pipeline stage that runs mutatest2 over an important section
        of tests (optionally specifying a random seed or categories) and cause a system exit if
        a set number of allowable survivors is exceeded.
 
@@ -368,8 +368,8 @@ def cli_epilog() -> str:
        A buffer of 10s is added to the calculated timeout (based on the clean trial run time and
        timeout_factor argument) to avoid false timeouts with dispatch scheduling on fast test
        trials in subprocess execution. Parallel pycache is managed by setting the environment
-       variable PYTHONPYCACHEPREFIX to a subdirectory in '.mutatest_cache/' for each trial.
-       These cache files, and the '.mutatest_cache/' directory, are removed after running.
+       variable PYTHONPYCACHEPREFIX to a subdirectory in '.mutatest2_cache/' for each trial.
+       These cache files, and the '.mutatest2_cache/' directory, are removed after running.
     """
     )
 
@@ -392,8 +392,8 @@ def cli_epilog() -> str:
 
     meta_info = dedent(
         """
-    Mutatest information
-    ====================
+    mutatest2 information
+    =====================
      - Version: {version}
      - License: {license}
      - URL: {url}
@@ -402,9 +402,9 @@ def cli_epilog() -> str:
     ).format_map(
         {
             "version": importlib.metadata.version("mutatest2"),
-            "license": mutatest.__license__,
+            "license": mutatest2.__license__,
             "url": HOMEPAGE,
-            "copyright": mutatest.__copyright__,
+            "copyright": mutatest2.__copyright__,
         }
     )
 
@@ -428,10 +428,10 @@ def get_parser_actions(parser: argparse.ArgumentParser) -> ParserActionMap:
         # action-types:
 
         {argparse._HelpAction: ['help'],
-         mutatest.cli.ValidCategoryAction: ['skip', 'only'],
+         mutatest2.cli.ValidCategoryAction: ['skip', 'only'],
          argparse._AppendAction: ['exclude'],
          argparse._StoreAction: ['mode', 'output', 'src', 'testcmds'],
-         mutatest.cli.PositiveIntegerAction: ['nlocations', 'rseed', 'exception'],
+         mutatest2.cli.PositiveIntegerAction: ['nlocations', 'rseed', 'exception'],
          argparse._StoreTrueAction: ['debug', 'nocov']}
 
         # actions:
@@ -483,7 +483,7 @@ def read_ini_config(
 
     Args:
         config_path: path to the INI config file
-        sections: sections of config file to return, default to ['mutatest'] if None
+        sections: sections of config file to return, default to ['mutatest2'] if None
 
     Returns:
         config section proxy
@@ -491,9 +491,9 @@ def read_ini_config(
     Raises:
         KeyError: if none of the ``sections`` is in ``config_path``.
     """
-    sections = sections or ["mutatest"]
+    sections = sections or ["mutatest2"]
     config = configparser.ConfigParser()
-    # ensures [  mutatest  ] is valid like [mutatest] in a section key
+    # ensures [  mutatest2  ] is valid like [mutatest2] in a section key
     config.SECTCRE = re.compile(r"\[ *(?P<header>[^]]+?) *\]")
 
     config.read(config_path)
@@ -578,8 +578,8 @@ def cli_summary_report(
     """
     cli_summary_template = dedent(
         """\
-    Mutatest diagnostic summary
-    ===========================
+    mutatest2 diagnostic summary
+    ============================
      - Source location: {src_loc}
      - Test commands: {testcmds}
      - Mode: {mode}

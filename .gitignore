@@ -5,7 +5,7 @@ htmlcov/
 pip-wheel-metadata/
 .ipynb
 .ipynb_checkpoints/*
-.mutatest*
+.mutatest2*
 TRASH/
 notebooks/
 

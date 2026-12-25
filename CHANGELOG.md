@@ -5,6 +5,17 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.0.0
+
+- **Breaking:** use the name `mutatest2` everywhere, so that `mutatest` only means the original
+  library by Evan Kepner. To upgrade:
+    - Run the `mutatest2` command instead of `mutatest`.
+    - Import from `mutatest2` instead of `mutatest`.
+    - Rename `mutatest.ini` to `mutatest2.ini`, and its `[mutatest]` section to `[mutatest2]`. In
+      `setup.cfg`, use `[mutatest2]` or `[tool:mutatest2]`. The old names are ignored.
+    - The cache folder of `--parallel` is now `.mutatest2_cache`. Update your `.gitignore`.
+- The logo of the docs site spells out the name.
+
 ### 4.1.5 (2026-12-24)
 
 - Check that the tests pass under parallel conditions before parallel trials.

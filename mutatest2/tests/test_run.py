@@ -19,10 +19,10 @@ import hypothesis.strategies as st
 import pytest
 from hypothesis import assume, given
 
-from mutatest import run
-from mutatest.api import Genome, GenomeGroup, GenomeGroupTarget
-from mutatest.run import BaselineTestException, Config, MutantTrialResult
-from mutatest.transformers import LocIndex
+from mutatest2 import run
+from mutatest2.api import Genome, GenomeGroup, GenomeGroupTarget
+from mutatest2.run import BaselineTestException, Config, MutantTrialResult
+from mutatest2.transformers import LocIndex
 
 RETURN_CODE_MAPPINGS = [
     (0, "SURVIVED"),
@@ -479,7 +479,7 @@ def test_stopped_command_cleans_up(name, whole_group, options, change_to_tmp, mo
     monkeypatch.delenv("PYTHONPYCACHEPREFIX", raising=False)
     Path("source.py").write_text("a = 1 + 2\nb = 1 + 2\n")
     Path("command.py").write_text(WAITS_WITH_A_MUTANT)
-    command = [sys.executable, "-c", "from mutatest.cli import cli_main; cli_main()"]
+    command = [sys.executable, "-c", "from mutatest2.cli import cli_main; cli_main()"]
     command += ["-s", "source.py", "-m", "f", "-t", f"'{sys.executable}' command.py", *options]
     process = subprocess.Popen(command, start_new_session=True)
     try:
@@ -682,7 +682,7 @@ def test_parallel_run_stops_if_the_tests_need_the_default_cache(parallel, change
     def trials():
         return run.run_mutation_trials(Path("source.py"), [sys.executable, "-c", code], config)
 
-    # mutatest may be running itself in parallel, and then the variable is already set.
+    # mutatest2 may be running itself in parallel, and then the variable is already set.
     with mock.patch.dict(os.environ):
         os.environ.pop("PYTHONPYCACHEPREFIX", None)
         if parallel:

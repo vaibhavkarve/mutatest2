@@ -10,8 +10,16 @@ python3 -m pip install mutatest2
 ```
 
 mutatest2 needs Python 3.11 or newer. Install it in the same environment as your tests, because it
-runs them. The package is called `mutatest2`, and the command and the import are both `mutatest`.
-Don't install it together with the original `mutatest`, which has the same command and import.
+runs them. The package, the command and the import are all called `mutatest2`.
+
+!!! note "Coming from mutatest2 4 or the original mutatest?"
+    Up to version 4, the command, the import and the settings still had the name of the original
+    `mutatest`. Since 5.0.0:
+
+    - Run `mutatest2` instead of `mutatest`, and import from `mutatest2`.
+    - Rename `mutatest.ini` to `mutatest2.ini`, and its `[mutatest]` section to `[mutatest2]`. In
+      `setup.cfg`, use `[mutatest2]` or `[tool:mutatest2]`. The old names are ignored.
+    - The cache folder of `--parallel` is `.mutatest2_cache`. Update your `.gitignore`.
 
 ## A first run
 
@@ -61,7 +69,7 @@ tests/
 Run every mutation of the `shop` package:
 
 ```shell
-mutatest --src shop --mode f --testcmds "python -m pytest -q"
+mutatest2 --src shop --mode f --testcmds "python -m pytest -q"
 ```
 
 mutatest2 first runs the tests without any mutation. Then it changes one operation at a time, and runs
@@ -112,10 +120,10 @@ By default, mutatest2 looks for packages in the current folder and takes the fir
 order. It skips files whose names start with `test_` or end with `_test`.
 
 ```shell
-mutatest --src shop/prices.py                  # one file
-mutatest --src shop --exclude shop/legacy.py   # leave out a file; repeat for more
-mutatest --only cp bl                          # only comparisons and and/or
-mutatest --skip ct                             # everything except constants
+mutatest2 --src shop/prices.py                  # one file
+mutatest2 --src shop --exclude shop/legacy.py   # leave out a file; repeat for more
+mutatest2 --only cp bl                          # only comparisons and and/or
+mutatest2 --skip ct                             # everything except constants
 ```
 
 The two-letter codes are:
@@ -150,10 +158,10 @@ Each trial runs your tests once. The time is about the number of trials times th
 suite, so start small.
 
 ```shell
-mutatest --nlocations 40    # 40 random locations; the default is 10
-mutatest --rseed 7          # choose the same locations again
-mutatest --mode sd          # one mutation per location, the fastest
-mutatest --parallel         # use all processors
+mutatest2 --nlocations 40    # 40 random locations; the default is 10
+mutatest2 --rseed 7          # choose the same locations again
+mutatest2 --mode sd          # one mutation per location, the fastest
+mutatest2 --parallel         # use all processors
 ```
 
 A *location* is one place in the code. It can have several mutations: `+` has six. The mode says when
@@ -183,8 +191,8 @@ import. This takes time in each trial, and pays off most when your tests take se
 A shorter test run makes every trial shorter. `--testcmds` takes any command:
 
 ```shell
-mutatest --testcmds "pytest -x -q -m 'not slow'"
-mutatest --src shop/prices.py --testcmds "pytest -x -q tests/test_prices.py"
+mutatest2 --testcmds "pytest -x -q -m 'not slow'"
+mutatest2 --src shop/prices.py --testcmds "pytest -x -q tests/test_prices.py"
 ```
 
 `-x` is almost always worth it. pytest then stops at the first test that fails, which is all that
@@ -196,8 +204,8 @@ If there is a `.coverage` file after the first test run, mutatest2 only mutates 
 covered. A mutant on any other line would survive for certain.
 
 ```shell
-mutatest --testcmds "pytest --cov=shop"   # record coverage and use it
-mutatest --nocov                          # ignore the .coverage file
+mutatest2 --testcmds "pytest --cov=shop"   # record coverage and use it
+mutatest2 --nocov                          # ignore the .coverage file
 ```
 
 !!! warning "Turn off coverage thresholds"
@@ -208,7 +216,7 @@ mutatest --nocov                          # ignore the .coverage file
 
     ```shell
     pytest --cov=shop
-    mutatest --testcmds "pytest -x -q --no-cov"
+    mutatest2 --testcmds "pytest -x -q --no-cov"
     ```
 
     This is faster too.
@@ -217,11 +225,11 @@ An old `.coverage` file is used as well. Delete it if your code has changed sinc
 
 ## Save the settings
 
-Put your options in a `mutatest.ini` file, or in a `[mutatest]` or `[tool:mutatest]` section of
+Put your options in a `mutatest2.ini` file, or in a `[mutatest2]` or `[tool:mutatest2]` section of
 `setup.cfg`. Use the long names of the options. Options on the command line win.
 
 ```ini
-[mutatest]
+[mutatest2]
 src = shop
 skip = ct bc
 exclude =
@@ -233,7 +241,7 @@ testcmds = pytest -x -q -m 'not slow'
 parallel = yes
 ```
 
-`testcmds` is a command that mutatest2 runs. Read these files before you run `mutatest` in a project
+`testcmds` is a command that mutatest2 runs. Read these files before you run `mutatest2` in a project
 that you don't trust, as you would with its tests.
 
 ## Use it in continuous integration
@@ -242,7 +250,7 @@ that you don't trust, as you would with its tests.
 fails, so this fails at the first one:
 
 ```shell
-mutatest --src shop/prices.py --nlocations 20 --rseed 7 --exception 1
+mutatest2 --src shop/prices.py --nlocations 20 --rseed 7 --exception 1
 ```
 
 Mutation testing the whole package on every commit is usually too slow. Test your most important
@@ -254,13 +262,13 @@ on:
   schedule:
     - cron: "17 5 * * 1"
 jobs:
-  mutatest:
+  mutatest2:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
       - run: uv sync
-      - run: uv run --with mutatest2 mutatest --parallel --nlocations 60 --output report.rst
+      - run: uv run --with mutatest2 mutatest2 --parallel --nlocations 60 --output report.rst
       - run: cat report.rst >> "$GITHUB_STEP_SUMMARY"
 ```
 
@@ -273,7 +281,7 @@ jobs:
 - **A run was killed.** mutatest2 cleans up when you stop it with Ctrl+C or `kill`. It can't do that
   after `kill -9` or a power cut. Without `--parallel`, one mutant may then still be in a `__pycache__`
   folder. Your source is unchanged, but Python would run the mutant. Delete the `__pycache__` folders,
-  or run `mutatest` again, which cleans up when it starts. With `--parallel`, delete `.mutatest_cache`.
+  or run `mutatest2` again, which cleans up when it starts. With `--parallel`, delete `.mutatest2_cache`.
 - **`SOURCE_DATE_EPOCH set`.** Unset this environment variable. With it, Python checks cached files in
   a way that mutatest2 doesn't support.
 - **The tests pass, but not under the conditions of `--parallel`.** Each parallel trial keeps its cache
@@ -292,11 +300,11 @@ jobs:
 The command is built from parts that you can use yourself. These examples continue the first run
 above.
 
-A [`Genome`](api/api.md#mutatest.api.Genome) is one source file. Its `targets` are the places that can
+A [`Genome`](api/api.md#mutatest2.api.Genome) is one source file. Its `targets` are the places that can
 change:
 
 ```pycon
->>> from mutatest.api import Genome
+>>> from mutatest2.api import Genome
 >>> genome = Genome("shop/prices.py")
 >>> for target in sorted(genome.targets, key=lambda t: (t.lineno, t.col_offset)):
 ...     print(target.ast_class, target.lineno, target.op_type)
@@ -324,7 +332,7 @@ anything:
 `run.create_mutation_run_trial` does one whole trial:
 
 ```pycon
->>> from mutatest import run
+>>> from mutatest2 import run
 >>> result = run.create_mutation_run_trial(
 ...     genome, target, ast.Gt, test_cmds=["python", "-m", "pytest", "-q"], max_runtime=30
 ... )
@@ -333,7 +341,7 @@ anything:
 
 ```
 
-- A [`GenomeGroup`](api/api.md#mutatest.api.GenomeGroup) holds all the files of a folder.
-- [`run_mutation_trials`](api/run.md#mutatest.run.run_mutation_trials) runs trials on a sample, as the
-  command does. A [`Config`](api/run.md#mutatest.run.Config) holds its settings.
+- A [`GenomeGroup`](api/api.md#mutatest2.api.GenomeGroup) holds all the files of a folder.
+- [`run_mutation_trials`](api/run.md#mutatest2.run.run_mutation_trials) runs trials on a sample, as the
+  command does. A [`Config`](api/run.md#mutatest2.run.Config) holds its settings.
 - [`transformers`](api/transformers.md) defines the mutations.

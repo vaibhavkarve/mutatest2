@@ -8,10 +8,10 @@ from pathlib import Path
 import hypothesis.strategies as st
 from hypothesis import given, settings
 
-from mutatest.api import Genome
-from mutatest.filters import CategoryCodeFilter
-from mutatest.tests.strategies import MODULES
-from mutatest.transformers import CATEGORIES, LocIndex, MutateAST, get_mutations_for_target
+from mutatest2.api import Genome
+from mutatest2.filters import CategoryCodeFilter
+from mutatest2.tests.strategies import MODULES
+from mutatest2.transformers import CATEGORIES, LocIndex, MutateAST, get_mutations_for_target
 
 # Each example mutates every target of a module, so run fewer of them than usual.
 fewer_examples = settings(max_examples=max(10, settings().max_examples // 2), deadline=None)

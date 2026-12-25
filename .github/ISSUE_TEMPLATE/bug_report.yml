@@ -13,7 +13,7 @@ body:
     id: command
     attributes:
       label: Command and code to reproduce it
-      description: The mutatest command, and the smallest source file and test that show the problem.
+      description: The mutatest2 command, and the smallest source file and test that show the problem.
       render: shell
     validations:
       required: true

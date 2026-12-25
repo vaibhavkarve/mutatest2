@@ -11,7 +11,7 @@ from textwrap import dedent
 
 import pytest
 
-from mutatest import cli
+from mutatest2 import cli
 
 USAGE = Path(__file__).parents[2] / "docs" / "usage.md"
 

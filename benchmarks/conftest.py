@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-import mutatest
+import mutatest2
 
 # One copy of this block has mutation targets in 9 of the 12 categories.
 TARGETS_PER_BLOCK = 11
@@ -22,7 +22,7 @@ def function_{i}(a, b, items=None):
 
 def pytest_report_header() -> str:
     """Show which copy of the library is timed."""
-    return f"benchmarking mutatest from {mutatest.__path__[0]}"
+    return f"benchmarking mutatest2 from {mutatest2.__path__[0]}"
 
 
 def write_module(folder: Path, blocks: int, name: str = "module.py") -> Path:

@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from mutatest.filters import CategoryCodeFilter, CoverageFilter
-from mutatest.transformers import CATEGORIES
+from mutatest2.filters import CategoryCodeFilter, CoverageFilter
+from mutatest2.transformers import CATEGORIES
 
 ####################################################################################################
 # COVERAGE FILTER TESTS

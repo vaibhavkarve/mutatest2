@@ -6,14 +6,14 @@ from textwrap import dedent
 import pytest
 from freezegun import freeze_time
 
-from mutatest.report import (
+from mutatest2.report import (
     analyze_mutant_trials,
     build_report_section,
     get_reported_results,
     get_status_summary,
     write_report,
 )
-from mutatest.run import TIMEOUT_RETURN_CODE, MutantTrialResult, colorize_output
+from mutatest2.run import TIMEOUT_RETURN_CODE, MutantTrialResult, colorize_output
 
 
 @pytest.mark.parametrize("status", ["SURVIVED", "DETECTED", "ERROR", "TIMEOUT", "UNKNOWN"])

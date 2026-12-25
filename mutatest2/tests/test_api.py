@@ -6,9 +6,9 @@ import sys
 import pytest
 from coverage import CoverageData
 
-from mutatest.api import Genome, GenomeGroup, MutationException
-from mutatest.tests.conftest import write_cov_file
-from mutatest.transformers import LocIndex
+from mutatest2.api import Genome, GenomeGroup, MutationException
+from mutatest2.tests.conftest import write_cov_file
+from mutatest2.transformers import LocIndex
 
 ####################################################################################################
 # GENOME AND MUTANT

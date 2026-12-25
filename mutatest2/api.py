@@ -1,4 +1,4 @@
-"""High level objects for interacting with ``mutatest``.
+"""High level objects for interacting with ``mutatest2``.
 
 The primary objects include:
 
@@ -10,7 +10,7 @@ The primary objects include:
 the Abstract Syntax Tree (AST) and the locations within the AST that could be mutated. The
 locations are accessed by the ``targets`` and ``covered_targets`` properties of the ``Genome``,
 the latter being available if a coverage file is set for the ``Genome``.
-Locations are represented as ``LocIndex`` objects from ``mutatest.transformers`` which may be
+Locations are represented as ``LocIndex`` objects from ``mutatest2.transformers`` which may be
 referenced as specific points of mutation.
 
 ``Mutants`` are created from ``Genome.mutate()`` for a specific ``LocIndex`` in the ``Genome``
@@ -42,9 +42,9 @@ from typing import (
     NamedTuple,
 )
 
-from mutatest import cache
-from mutatest.filters import CategoryCodeFilter, CoverageFilter
-from mutatest.transformers import CATEGORIES, LocIndex, MutateAST
+from mutatest2 import cache
+from mutatest2.filters import CategoryCodeFilter, CoverageFilter
+from mutatest2.transformers import CATEGORIES, LocIndex, MutateAST
 
 LOGGER = logging.getLogger(__name__)
 

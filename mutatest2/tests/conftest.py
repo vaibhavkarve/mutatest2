@@ -13,9 +13,9 @@ from typing import NamedTuple
 import coverage
 import pytest
 
-from mutatest.api import Mutant
-from mutatest.run import TIMEOUT_RETURN_CODE, MutantTrialResult, ResultsSummary
-from mutatest.transformers import LocIndex
+from mutatest2.api import Mutant
+from mutatest2.run import TIMEOUT_RETURN_CODE, MutantTrialResult, ResultsSummary
+from mutatest2.transformers import LocIndex
 
 
 class FileAndTest(NamedTuple):
@@ -34,9 +34,9 @@ class FileAndTest(NamedTuple):
 def default_pycache():
     """Put cache files next to the source, as Python does by default.
 
-    ``mutatest --parallel`` sets ``PYTHONPYCACHEPREFIX``, so without this the tests of the default
-    location fail for every mutant when mutatest is run on itself. Don't use this for tests that
-    start mutatest as a command: the command would not see the mutant.
+    ``mutatest2 --parallel`` sets ``PYTHONPYCACHEPREFIX``, so without this the tests of the default
+    location fail for every mutant when mutatest2 is run on itself. Don't use this for tests that
+    start mutatest2 as a command: the command would not see the mutant.
     """
     prefix = sys.pycache_prefix
     sys.pycache_prefix = None

@@ -26,9 +26,9 @@ from pathlib import Path
 from types import FrameType
 from typing import Any, Final, NamedTuple
 
-from mutatest import cache
-from mutatest.api import Genome, GenomeGroup, GenomeGroupTarget
-from mutatest.transformers import LocIndex, get_mutations_for_target
+from mutatest2 import cache
+from mutatest2.api import Genome, GenomeGroup, GenomeGroupTarget
+from mutatest2.transformers import LocIndex, get_mutations_for_target
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
 
@@ -40,7 +40,7 @@ MULTI_PROC_TIMEOUT_BUFFER: Final[int] = 10  # seconds
 TIMEOUT_RETURN_CODE: Final[int] = -1000
 
 # location to hold parallel pycache runs
-PARALLEL_PYCACHE_DIR: Final[Path] = Path(".mutatest_cache")
+PARALLEL_PYCACHE_DIR: Final[Path] = Path(".mutatest2_cache")
 
 
 @dataclass

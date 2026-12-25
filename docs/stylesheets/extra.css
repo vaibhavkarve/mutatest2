@@ -1,0 +1,13 @@
+/* The logo spells out the site name. Where the logo is shown, hide the text that would repeat it. */
+@media screen and (min-width: 76.25em) {
+  .md-header__title:not(.md-header__title--active) .md-header__topic:first-child {
+    visibility: hidden;
+  }
+}
+
+/* In the menu on small screens, the name is below the logo. */
+@media screen and (max-width: 76.234375em) {
+  .md-nav--primary > .md-nav__title[for="__drawer"] {
+    font-size: 0;
+  }
+}

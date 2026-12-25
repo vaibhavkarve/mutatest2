@@ -50,7 +50,7 @@ validation:
   anchors: warn
 
 watch:
-  - mutatest
+  - mutatest2
   - README.md
   - CHANGELOG.md
 
@@ -91,6 +91,9 @@ nav:
       - report: api/report.md
       - cli: api/cli.md
   - Changelog: changelog.md
+
+extra_css:
+  - stylesheets/extra.css
 
 extra_javascript:
   - javascripts/mathjax.js

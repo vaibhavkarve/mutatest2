@@ -2,9 +2,9 @@ import shutil
 import subprocess
 from pathlib import Path
 
-import mutatest
+import mutatest2
 
-HERE = Path(mutatest.__file__).parent / "tests"
+HERE = Path(mutatest2.__file__).parent / "tests"
 
 
 def test_all_op_types(monkeypatch, tmp_path):
@@ -17,5 +17,5 @@ def test_all_op_types(monkeypatch, tmp_path):
     shutil.copy(HERE / "all_op_types.py", tmp_path)
     monkeypatch.chdir(tmp_path)
 
-    cmds = ["mutatest", "-s", "all_op_types.py", "-t", "echo 'fake'", "-n", "500", "-m", "f"]
+    cmds = ["mutatest2", "-s", "all_op_types.py", "-t", "echo 'fake'", "-n", "500", "-m", "f"]
     subprocess.run(cmds, capture_output=False, check=True)

@@ -14,11 +14,11 @@ import pytest
 from freezegun import freeze_time
 from hypothesis import given
 
-import mutatest.cli
-from mutatest import cli
-from mutatest.cli import RunMode, SurvivingMutantException, TrialTimes
-from mutatest.run import MutantTrialResult
-from mutatest.transformers import CATEGORIES
+import mutatest2.cli
+from mutatest2 import cli
+from mutatest2.cli import RunMode, SurvivingMutantException, TrialTimes
+from mutatest2.run import MutantTrialResult
+from mutatest2.transformers import CATEGORIES
 
 
 @pytest.fixture(scope="module")
@@ -59,7 +59,7 @@ def test_get_src_location_pkg(monkeypatch):
 
     # because I use: from setuptools import find_packages
     # therefore the mock of the imported instance
-    monkeypatch.setattr(mutatest.cli, "find_packages", mock_find_packages)
+    monkeypatch.setattr(mutatest2.cli, "find_packages", mock_find_packages)
 
     result = cli.get_src_location()
     assert result.name == "srcdir"
@@ -73,7 +73,7 @@ def test_get_src_location_error(monkeypatch):
 
     # because I use: from setuptools import find_packages
     # therefore the mock of the imported instance
-    monkeypatch.setattr(mutatest.cli, "find_packages", mock_find_packages)
+    monkeypatch.setattr(mutatest2.cli, "find_packages", mock_find_packages)
 
     with pytest.raises(FileNotFoundError):
         _ = cli.get_src_location()
@@ -107,7 +107,7 @@ def mock_get_compatible_sets(monkeypatch):
         categories = EXPECTED_CATEGORIES
         return [MockOpSet(c) for c in categories]
 
-    monkeypatch.setattr(mutatest.cli.transformers, "get_compatible_operation_sets", mock_comp_sets)
+    monkeypatch.setattr(mutatest2.cli.transformers, "get_compatible_operation_sets", mock_comp_sets)
 
 
 def test_selected_categories_empty_lists(mock_get_compatible_sets):
@@ -162,8 +162,8 @@ def test_main(monkeypatch, mock_args, mock_results_summary):
     """As of v0.1.0, if the report structure changes this will need to be updated."""
     expected_final_report = dedent(
         """\
-        Mutatest diagnostic summary
-        ===========================
+        mutatest2 diagnostic summary
+        ============================
          - Source location: {src_loc}
          - Test commands: ['pytest']
          - Mode: s
@@ -233,11 +233,11 @@ def test_main(monkeypatch, mock_args, mock_results_summary):
     def mock_cli_args(*args, **kwargs):
         return mock_args
 
-    monkeypatch.setattr(mutatest.cli.run, "clean_trial", mock_clean_trial)
-    monkeypatch.setattr(mutatest.cli.run, "run_mutation_trials", mock_run_mutation_trials)
+    monkeypatch.setattr(mutatest2.cli.run, "clean_trial", mock_clean_trial)
+    monkeypatch.setattr(mutatest2.cli.run, "run_mutation_trials", mock_run_mutation_trials)
 
     monkeypatch.delenv("SOURCE_DATE_EPOCH", raising=False)
-    monkeypatch.setattr(mutatest.cli, "cli_args", mock_cli_args)
+    monkeypatch.setattr(mutatest2.cli, "cli_args", mock_cli_args)
 
     cli.cli_main()
 
@@ -304,14 +304,14 @@ class MockINI(NamedTuple):
 
 @pytest.fixture
 def mock_ini_file(tmp_path):
-    """Basic ini file with mutatest configuration."""
+    """Basic ini file with mutatest2 configuration."""
     ini_contents = dedent(
         """\
-    [mutatest]
+    [mutatest2]
     skip = ct su ix
     exclude =
-        mutatest/__init__.py
-        mutatest/_devtools.py
+        mutatest2/__init__.py
+        mutatest2/_devtools.py
     mode = sd
     rseed = 567
     testcmds = pytest -m 'not slow'
@@ -330,9 +330,9 @@ def mock_ini_file(tmp_path):
         "su",
         "ix",
         "--exclude",
-        "mutatest/__init__.py",
+        "mutatest2/__init__.py",
         "--exclude",
-        "mutatest/_devtools.py",
+        "mutatest2/_devtools.py",
         "--mode",
         "sd",
         "--rseed",
@@ -350,9 +350,9 @@ def test_read_config_key_error(mock_ini_file):
         _ = cli.read_ini_config(mock_ini_file.ini_file, sections=["missing"])
 
 
-@pytest.mark.parametrize("section", ["mutatest", "tool:mutatest"])
-def test_read_setup_cfg_missing_mutatest_ini(tmp_path, section, monkeypatch):
-    """Setup.cfg will support both [mutatest] and [tool:mutatest] sections."""
+@pytest.mark.parametrize("section", ["mutatest2", "tool:mutatest2"])
+def test_read_setup_cfg_missing_mutatest2_ini(tmp_path, section, monkeypatch):
+    """Setup.cfg will support both [mutatest2] and [tool:mutatest2] sections."""
     ini_contents = dedent(
         f"""\
     [{section}]
@@ -373,15 +373,15 @@ def test_read_setup_cfg_missing_mutatest_ini(tmp_path, section, monkeypatch):
         assert r == e
 
 
-@pytest.mark.parametrize("section", ["mutatest", "tool:mutatest"])
-def test_search_file_order_bad_key_mutatest_ini(tmp_path, section, monkeypatch):
-    """Ensuring the search hierarchy works, if the mutatest.ini is configured without the
-    required [mutatest] key, the setup.cfg is searched next for each key type.
+@pytest.mark.parametrize("section", ["mutatest2", "tool:mutatest2"])
+def test_search_file_order_bad_key_mutatest2_ini(tmp_path, section, monkeypatch):
+    """Ensuring the search hierarchy works, if the mutatest2.ini is configured without the
+    required [mutatest2] key, the setup.cfg is searched next for each key type.
     """
     f1 = "[mypy]\nmval=123"
     f2 = f"[isort]\nival=456\n\n[{section}]\nmode=sd"
 
-    write_order = ["mutatest.ini", "setup.cfg"]
+    write_order = ["mutatest2.ini", "setup.cfg"]
 
     for fp, contents in zip(write_order, [f1, f2], strict=True):
         with open(tmp_path / fp, "w") as fstream:
@@ -421,9 +421,9 @@ def test_parse_ini_config_with_cli_overrides(mock_ini_file):
         "314",
         "--debug",
         "--exclude",
-        "mutatest/__init__.py",
+        "mutatest2/__init__.py",
         "--exclude",
-        "mutatest/_devtools.py",
+        "mutatest2/_devtools.py",
         "--testcmds",
         "pytest -m 'not slow'",
     ]
@@ -527,7 +527,7 @@ def test_constrained_float_action_maximum(capsys):
 
 def test_ini_flags_are_added_when_true(tmp_path, monkeypatch):
     """A flag in the config file is on only if it is set to true."""
-    (tmp_path / "mutatest.ini").write_text("[mutatest]\nparallel = yes\ndebug = no\n")
+    (tmp_path / "mutatest2.ini").write_text("[mutatest2]\nparallel = yes\ndebug = no\n")
     monkeypatch.chdir(tmp_path)
 
     args = cli.cli_args([])
@@ -544,8 +544,8 @@ def test_main_passes_categories_and_checks_survivors(monkeypatch, mock_args, moc
         configs.append(config)
         return mock_results_summary
 
-    monkeypatch.setattr(mutatest.cli.run, "clean_trial", lambda **kwargs: timedelta(seconds=3))
-    monkeypatch.setattr(mutatest.cli.run, "run_mutation_trials", mock_run_mutation_trials)
+    monkeypatch.setattr(mutatest2.cli.run, "clean_trial", lambda **kwargs: timedelta(seconds=3))
+    monkeypatch.setattr(mutatest2.cli.run, "run_mutation_trials", mock_run_mutation_trials)
     args = mock_args._replace(only=["bn", "cp"], skip=["cp"], output=None, exception=1)
 
     with pytest.raises(SurvivingMutantException):
@@ -580,8 +580,8 @@ def test_main_filters_categories_only_if_asked(
         configs.append(config)
         return mock_results_summary
 
-    monkeypatch.setattr(mutatest.cli.run, "clean_trial", lambda **kwargs: timedelta(seconds=3))
-    monkeypatch.setattr(mutatest.cli.run, "run_mutation_trials", mock_run_mutation_trials)
+    monkeypatch.setattr(mutatest2.cli.run, "clean_trial", lambda **kwargs: timedelta(seconds=3))
+    monkeypatch.setattr(mutatest2.cli.run, "run_mutation_trials", mock_run_mutation_trials)
 
     cli.main(mock_args._replace(only=only, skip=skip, output=None))
 
@@ -616,7 +616,7 @@ def test_timeout_factor_limits():
 
 def test_config_files_can_be_ignored(tmp_path, monkeypatch):
     """The config file is not read if it is turned off."""
-    (tmp_path / "mutatest.ini").write_text("[mutatest]\nparallel = yes\n")
+    (tmp_path / "mutatest2.ini").write_text("[mutatest2]\nparallel = yes\n")
     monkeypatch.chdir(tmp_path)
 
     assert cli.cli_args([]).parallel
@@ -628,7 +628,7 @@ def test_failing_tests_stop_the_run_with_a_message(tmp_path, monkeypatch, capfd)
     monkeypatch.chdir(tmp_path)
     Path("source.py").touch()
     command = f'"{Path(sys.executable).as_posix()}" -c "exit(7)"'
-    monkeypatch.setattr(sys, "argv", ["mutatest", "-s", "source.py", "-t", command])
+    monkeypatch.setattr(sys, "argv", ["mutatest2", "-s", "source.py", "-t", command])
 
     with pytest.raises(SystemExit) as stop:
         cli.cli_main()

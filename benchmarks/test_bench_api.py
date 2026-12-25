@@ -8,8 +8,8 @@ from conftest import TARGETS_PER_BLOCK, write_module
 from coverage import CoverageData
 from pytest_benchmark.fixture import BenchmarkFixture
 
-from mutatest.api import Genome, GenomeGroup
-from mutatest.transformers import LocIndex
+from mutatest2.api import Genome, GenomeGroup
+from mutatest2.transformers import LocIndex
 
 # Lines of source: about 100, 1,000 and 5,000.
 SIZES = [11, 111, 555]

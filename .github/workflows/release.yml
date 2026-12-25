@@ -87,7 +87,7 @@ jobs:
         run: uv build
       - name: Run the installed command
         working-directory: ${{ runner.temp }}
-        run: uvx --isolated --from "$GITHUB_WORKSPACE"/dist/*.whl mutatest --help
+        run: uvx --isolated --from "$GITHUB_WORKSPACE"/dist/*.whl mutatest2 --help
       - uses: actions/upload-artifact@v7
         with:
           name: dist
