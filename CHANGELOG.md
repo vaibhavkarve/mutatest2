@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 4.1.9 (2026-12-25)
+
+- Show commands and output paths that come from a settings file.
+
 ### 4.1.8 (2026-12-25)
 
 - Run only the tests that reach the mutated line.
