@@ -17,7 +17,7 @@ import signal
 import sys
 import tomllib
 import uuid
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import timedelta
 from pathlib import Path
 from textwrap import dedent
@@ -31,6 +31,8 @@ from mutatest2.transformers import MutationOpSet
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
 FORMAT: Final[str] = "%(asctime)s: %(message)s"
+# The environment variable with more options for pytest.
+PYTEST_OPTIONS: Final[str] = "PYTEST_ADDOPTS"
 DEBUG_FORMAT: Final[str] = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 HOMEPAGE: Final[str] = "https://vaibhavkarve.github.io/mutatest2/"
 
@@ -1015,6 +1017,35 @@ def cli_main() -> None:
             signal.signal(number, handler)
 
 
+def stop_at_first_failure(run_tests: Callable[[], timedelta]) -> timedelta:
+    """Make pytest stop at the first failure from now on, and leave its cache folder alone.
+
+    One failure is enough to detect a mutant. The options go into the environment of this process,
+    which every test command inherits. Other test commands than pytest ignore them.
+
+    Args:
+        run_tests: runs the unchanged tests, to check that they pass with the options
+
+    Returns:
+        The time that the tests took
+
+    Raises:
+        BaselineTestException: if the tests don't pass without the options either.
+    """
+    before: str = os.environ.get(PYTEST_OPTIONS, "")
+    os.environ[PYTEST_OPTIONS] = f"{before} -x -p no:cacheprovider".strip()
+    try:
+        return run_tests()
+    except run.BaselineTestException:
+        # Some tests need the cache of pytest, or start pytest themselves and expect failures.
+        os.environ[PYTEST_OPTIONS] = before
+        LOGGER.info(
+            "The tests fail when pytest gets the options -x and -p no:cacheprovider. "
+            "Running them again without these options."
+        )
+        return run_tests()
+
+
 def main(args: argparse.Namespace) -> None:
     """Main CLI function to run the mutation trials and report results.
 
@@ -1046,12 +1077,14 @@ def main(args: argparse.Namespace) -> None:
     if args.parallel:
         warm_cache = run.PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
     try:
-        clean_runtime: timedelta = run.first_test_run(
-            src_loc=src_loc,
-            test_cmds=args.testcmds,
-            show_output=not args.quiet,
-            n_locations=args.nlocations,
-            warm_cache=warm_cache,
+        clean_runtime: timedelta = stop_at_first_failure(
+            lambda: run.first_test_run(
+                src_loc=src_loc,
+                test_cmds=args.testcmds,
+                show_output=not args.quiet,
+                n_locations=args.nlocations,
+                warm_cache=warm_cache,
+            )
         )
 
         # Run the mutation trials based on the input argument

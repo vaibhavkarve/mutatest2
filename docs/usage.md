@@ -230,17 +230,19 @@ stderr, and only if that is a terminal, so there is no bar in the logs of contin
 A shorter test run makes every trial shorter. `--testcmds` takes any command:
 
 ```shell
-mutatest2 --testcmds "pytest -x -q -m 'not slow'"
-mutatest2 --src shop/prices.py --testcmds "pytest -x -q tests/test_prices.py"
+mutatest2 --testcmds "pytest -q -m 'not slow'"
+mutatest2 --src shop/prices.py --testcmds "pytest -q tests/test_prices.py"
 ```
 
-`-x` is almost always worth it. pytest then stops at the first test that fails, which is all that
-mutatest2 needs to know.
+pytest stops at the first test that fails, which is all that mutatest2 needs to know. For this, mutatest2
+adds `-x` to the environment variable `PYTEST_ADDOPTS`. It also adds `-p no:cacheprovider`, so that the
+trials don't write to your `.pytest_cache`. If your tests don't pass with these options, mutatest2 runs
+them without. To let pytest go on after a failure, use `--maxfail=1000` in `--testcmds`.
 
 ### Run only the tests that matter
 
 Most tests never reach the mutated line, so they can't detect the mutant. With `--select`, mutatest2 leaves
-them out and stops at the first failure. It needs to know which test runs which line. Let pytest-cov
+them out. It needs to know which test runs which line. Let pytest-cov
 record that first:
 
 ```shell
@@ -283,7 +285,7 @@ mutatest2 --nocov                          # ignore the .coverage file
 
     ```shell
     pytest --cov=shop
-    mutatest2 --testcmds "pytest -x -q --no-cov"
+    mutatest2 --testcmds "pytest -q --no-cov"
     ```
 
     This is faster too. With [`--select`](#run-only-the-tests-that-matter), mutatest2 turns coverage off by
@@ -303,7 +305,7 @@ skip = ["ct", "bc"]
 exclude = ["shop/__init__.py", "shop/legacy.py"]
 mode = "sd"
 nlocations = 40
-testcmds = "pytest -x -q -m 'not slow'"
+testcmds = "pytest -q -m 'not slow'"
 parallel = true
 ```
 
@@ -320,7 +322,7 @@ before you run `mutatest2` in a project that you don't trust, as you would with 
 shows both settings at the start, and the file that they come from:
 
 ```text
-Test command: pytest -x -q -m 'not slow' (set in /home/me/project/pyproject.toml)
+Test command: pytest -q -m 'not slow' (set in /home/me/project/pyproject.toml)
 ```
 
 ## Use it in continuous integration
