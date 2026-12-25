@@ -29,6 +29,7 @@ from typing import Any, Final, NamedTuple
 
 from mutatest import cache
 from mutatest.api import Genome, GenomeGroup, GenomeGroupTarget
+from mutatest.progress import progress_bar
 from mutatest.transformers import LocIndex, get_mutations_for_target
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
@@ -60,6 +61,7 @@ class Config:
     ignore_coverage: bool = False
     max_runtime: float = 10
     multi_processing: bool = False
+    show_progress: bool = False
 
 
 class MutantReport(NamedTuple):
@@ -228,7 +230,7 @@ class Stopping:
 
     @contextlib.contextmanager
     def after_trial(self) -> Generator[None, None, None]:
-        """Put off stopping until the end of this block, which holds one trial.
+        """Put off stopping until the end of this block, which holds one trial or prints something.
 
         Signals only interrupt the main thread. In other threads this does nothing.
 
@@ -844,25 +846,31 @@ def run_parallel_trials(
     # Threads are enough, because the tests run in processes of their own, and they share the parsed
     # source. Worker processes would get signals too, and one that ends at the wrong moment makes
     # the whole run hang.
-    pool = ThreadPool()
-    try:
-        # Threads take one location at a time, so none of them waits while others have a queue.
-        finished = pool.imap_unordered(run_location, enumerate(mutation_sample))
-        while len(results_by_location) < len(mutation_sample):
-            # Without a time limit, a signal just before the wait can go unnoticed.
-            with contextlib.suppress(multiprocessing.TimeoutError):
-                number, location_results = finished.next(timeout=1)
-                results_by_location[number] = location_results
-                LOGGER.info(
-                    "Finished %s of %s locations.", len(results_by_location), len(mutation_sample)
-                )
-    except BaseException:
-        STOPPING.request(lambda: None)
-        raise
-    finally:
-        # Wait for trials that are still cleaning up. After a request, no new ones start.
-        pool.close()
-        pool.join()
+    with progress_bar(len(mutation_sample), config.show_progress) as bar:
+        pool = ThreadPool()
+        try:
+            # Threads take one location at a time, so none of them waits while others have a queue.
+            finished = pool.imap_unordered(run_location, enumerate(mutation_sample))
+            while len(results_by_location) < len(mutation_sample):
+                # Without a time limit, a signal just before the wait can go unnoticed.
+                with contextlib.suppress(multiprocessing.TimeoutError):
+                    number, location_results = finished.next(timeout=1)
+                    results_by_location[number] = location_results
+                    # The other threads need the same locks to print. Don't stop while holding one.
+                    with STOPPING.after_trial():
+                        bar.update()
+                        LOGGER.info(
+                            "Finished %s of %s locations.",
+                            len(results_by_location),
+                            len(mutation_sample),
+                        )
+        except BaseException:
+            STOPPING.request(lambda: None)
+            raise
+        finally:
+            # Wait for trials that are still cleaning up. After a request, no new ones start.
+            pool.close()
+            pool.join()
 
     # The order in which locations finish differs between runs. Report them in a fixed order.
     return [
@@ -925,16 +933,18 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
         else:
             LOGGER.info("Running serial (single processor) dispatch mode.")
 
-            for ggrp_target in mutation_sample:
-                results.extend(
-                    mutation_sample_dispatch(
-                        ggrp_target=ggrp_target,
-                        ggrp=ggrp,
-                        test_cmds=test_cmds,
-                        config=config,
-                        trial_runner=create_mutation_run_trial,
+            with progress_bar(len(mutation_sample), config.show_progress) as bar:
+                for ggrp_target in mutation_sample:
+                    results.extend(
+                        mutation_sample_dispatch(
+                            ggrp_target=ggrp_target,
+                            ggrp=ggrp,
+                            test_cmds=test_cmds,
+                            config=config,
+                            trial_runner=create_mutation_run_trial,
+                        )
                     )
-                )
+                    bar.update()
 
     finally:
         remove_parallel_cache_folder()

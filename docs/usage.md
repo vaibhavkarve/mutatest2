@@ -177,6 +177,9 @@ with `--timeout_factor`. With `--parallel`, each trial gets 10 more seconds.
 `--parallel` first runs your tests once more, to fill a cache that all trials start with. This pays off
 after a few trials for each processor. See [Benchmarks](benchmarks.md#whole-trials).
 
+A progress bar shows how many locations are finished and about how long the rest will take. It goes to
+stderr, and only if that is a terminal, so there is no bar in the logs of continuous integration.
+
 ## Use a faster test command
 
 A shorter test run makes every trial shorter. `--testcmds` takes any command:

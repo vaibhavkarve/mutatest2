@@ -812,6 +812,7 @@ def main(args: argparse.Namespace) -> None:
         ignore_coverage=args.nocov,
         max_runtime=args.timeout_factor * clean_runtime_1.total_seconds(),
         multi_processing=args.parallel,
+        show_progress=True,
     )
 
     results_summary = run.run_mutation_trials(
