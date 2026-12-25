@@ -1267,9 +1267,8 @@ to move on to the next location:</p>
 seed do the same trials. This also holds with <code>--parallel</code>.</p>
 <p>A trial stops as a <code>TIMEOUT</code> when it takes 5 times as long as your tests normally do. Change this
 with <code>--timeout_factor</code>. With <code>--parallel</code>, each trial gets 10 more seconds.</p>
-<p><code>--parallel</code> gives each trial an empty cache folder, so Python must compile everything that your tests
-import. This takes time in each trial, and pays off most when your tests take several seconds. See
-<a href="../benchmarks/#whole-trials">Benchmarks</a>.</p>
+<p><code>--parallel</code> first runs your tests once more, to fill a cache that all trials start with. This pays off
+after a few trials for each processor. See <a href="../benchmarks/#whole-trials">Benchmarks</a>.</p>
 <h2 id="use-a-faster-test-command">Use a faster test command<a class="headerlink" href="#use-a-faster-test-command" title="Permanent link">&para;</a></h2>
 <p>A shorter test run makes every trial shorter. <code>--testcmds</code> takes any command:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>mutatest<span class="w"> </span>--testcmds<span class="w"> </span><span class="s2">"pytest -x -q -m 'not slow'"</span>

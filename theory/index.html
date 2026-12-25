@@ -1177,8 +1177,10 @@ that is left is a cache file, which you can delete.</p>
 <p>Two mutants of the same file can't share one <code>__pycache__</code>. So with <code>--parallel</code>, each trial has a
 cache folder of its own, and mutatest2 points Python at it with
 <a href="https://docs.python.org/3/using/cmdline.html#envvar-PYTHONPYCACHEPREFIX"><code>PYTHONPYCACHEPREFIX</code></a>.
-That folder starts out empty except for the mutant, so Python has to compile everything else that the
-tests import. The <a href="../benchmarks/#whole-trials">benchmarks</a> show what this costs.</p>
+An empty folder would make Python compile everything that the tests import again for each mutant. So
+mutatest2 first runs the tests once without a mutant to fill one cache. Each trial's folder starts with
+hard links to those files, which take almost no time to make, and a mutant in place of one of them. The
+<a href="../benchmarks/#whole-trials">benchmarks</a> show what this saves.</p>
 <h2 id="what-a-sample-tells-you">What a sample tells you<a class="headerlink" href="#what-a-sample-tells-you" title="Permanent link">&para;</a></h2>
 <p>With <span class="arithmatex">\(m\)</span> mutants and a test suite that takes <span class="arithmatex">\(t\)</span> seconds, a full run takes about <span class="arithmatex">\(m \cdot t\)</span> seconds.
 A package with 1,000 mutants and a one-minute test suite would need most of a day. So mutatest2 runs a
@@ -1258,7 +1260,7 @@ biases the share. Use <code>--mode f</code> when you want to estimate a score.</
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 12:55:29 UTC">December 24, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 18:19:58 UTC">December 24, 2026</span>
   </span>
 
     

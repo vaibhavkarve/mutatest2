@@ -873,11 +873,11 @@
 <h1 id="benchmarks">Benchmarks<a class="headerlink" href="#benchmarks" title="Permanent link">&para;</a></h1>
 <p>This page shows where the time goes when you run mutatest2, and which options save the most.</p>
 <p><strong>In short:</strong> almost all of the time is spent running your tests. Finding and creating mutants takes
-milliseconds for ordinary files. For a very fast test suite, <code>--parallel</code> gains nothing on 4 processors,
-because each trial starts with an empty cache.</p>
+milliseconds for ordinary files. <code>--parallel</code> helps even with a very fast test suite, and more with a
+slow one.</p>
 <h2 id="how-these-were-measured">How these were measured<a class="headerlink" href="#how-these-were-measured" title="Permanent link">&para;</a></h2>
 <ul>
-<li>mutatest2 4.0.2 on Python 3.11 and a 4-core Intel Xeon cloud machine, on 24 December 2026.</li>
+<li>mutatest2 4.0.2 (for parallel trials, the version after it) on Python 3.11 and a 4-core Intel Xeon cloud machine, on 24 December 2026.</li>
 <li>The source files are generated. Each function in them has 9 lines and 11 places to mutate.</li>
 <li>Each time is the fastest of several rounds, in milliseconds. This machine is shared, and times
   varied by up to a factor of 2 between runs. Use them as a guide to scale.</li>
@@ -907,7 +907,7 @@ because each trial starts with an empty cache.</p>
 </tr>
 <tr>
 <td>8 trials with <code>--parallel</code></td>
-<td style="text-align: right;">2,329</td>
+<td style="text-align: right;">1,370</td>
 </tr>
 <tr>
 <td>8 trials of a command that does nothing, one by one</td>
@@ -918,11 +918,11 @@ because each trial starts with an empty cache.</p>
 <ul>
 <li><strong>A trial costs about as much as running your tests.</strong> Without tests to run, mutatest2 needs about
   10 ms for each trial, and most of that is starting a process.</li>
-<li><strong>Parallel trials start slowly.</strong> Each has an <a href="../theory/#running-trials-side-by-side">empty cache</a>, so
-  Python compiles pytest and everything else again. That made one run of these tests take
-  3.4 times as long. Here it used up all that 4 processors gained.</li>
-<li><strong>The slower your tests, the more <code>--parallel</code> helps</strong>, because the extra time per trial stays about the
-  same.</li>
+<li><strong>Parallel runs start with one extra run of the tests</strong>, with an <a href="../theory/#running-trials-side-by-side">empty
+  cache</a>. That run took about 850 ms of the time above. The more
+  trials there are, the less it matters.</li>
+<li><strong>Before this, each trial had an empty cache.</strong> Python compiled pytest and everything else again for
+  every mutant, and the 8 trials took 1,920 ms on the same machine, as long as one by one.</li>
 </ul>
 <h2 id="finding-what-to-mutate">Finding what to mutate<a class="headerlink" href="#finding-what-to-mutate" title="Permanent link">&para;</a></h2>
 <table>
@@ -1005,7 +1005,7 @@ fail a pull request on.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 13:12:14 UTC">December 24, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 18:19:58 UTC">December 24, 2026</span>
   </span>
 
     
