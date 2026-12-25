@@ -279,28 +279,34 @@ An old `.coverage` file is used as well. Delete it if your code has changed sinc
 
 ## Save the settings
 
-Put your options in a `mutatest2.ini` file, or in a `[mutatest2]` or `[tool:mutatest2]` section of
-`setup.cfg`. Use the long names of the options. Options on the command line win.
+Put your options in a `[tool.mutatest2]` table in `pyproject.toml`, in the folder where you run
+`mutatest2`. Use the long names of the options. Options on the command line win.
 
-```ini
-[mutatest2]
-src = shop
-skip = ct bc
-exclude =
-    shop/__init__.py
-    shop/legacy.py
-mode = sd
+```toml
+[tool.mutatest2]
+src = "shop"
+skip = ["ct", "bc"]
+exclude = ["shop/__init__.py", "shop/legacy.py"]
+mode = "sd"
 nlocations = 40
-testcmds = pytest -x -q -m 'not slow'
-parallel = yes
+testcmds = "pytest -x -q -m 'not slow'"
+parallel = true
 ```
+
+Options that you can repeat, such as `exclude`, and the category options `skip` and `only` take a list.
+On the command line, they replace the whole list in the file. Options without a value, such as `parallel`,
+are `true` or `false`. mutatest2 stops with an error if a name or a value is wrong.
+
+!!! note "Coming from `mutatest2.ini` or `setup.cfg`?"
+    Move your settings to `pyproject.toml`, and write lists, texts and `true` as above. The older files
+    still work if `pyproject.toml` has no `[tool.mutatest2]` table, but version 6 will no longer read them.
 
 `testcmds` is a command that mutatest2 runs, and `output` is a file that it overwrites. Read these files
 before you run `mutatest2` in a project that you don't trust, as you would with its tests. mutatest2
 shows both settings at the start, and the file that they come from:
 
 ```text
-Test command: pytest -x -q -m 'not slow' (set in /home/me/project/mutatest2.ini)
+Test command: pytest -x -q -m 'not slow' (set in /home/me/project/pyproject.toml)
 ```
 
 ## Use it in continuous integration

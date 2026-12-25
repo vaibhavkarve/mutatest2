@@ -5,6 +5,14 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.1.0
+
+- Read settings from a `[tool.mutatest2]` table in `pyproject.toml`. A name or a value that is wrong
+  there is an error.
+- **Deprecated:** settings in `mutatest2.ini` and `setup.cfg`. They still work if `pyproject.toml` has
+  no `[tool.mutatest2]` table, but version 6 will no longer read them.
+- Fix options such as `--nlocations=1` and `-n1`, which lost to the setting in a file.
+
 ### 5.0.0
 
 - **Breaking:** use the name `mutatest2` everywhere, so that `mutatest` only means the original
