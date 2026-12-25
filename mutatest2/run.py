@@ -1118,7 +1118,19 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
                 "green" if tests else "yellow",
             ),
         )
-        trial_runner = functools.partial(selection.run_selected_tests, trial_runner, tests)
+
+        @functools.cache
+        def passes_unchanged(names: frozenset[str]) -> bool:
+            """Run the selected tests without a mutant. Each set of tests runs only once."""
+            # No trial has a mutant in the usual cache now. Parallel trials have their own caches,
+            # and otherwise the trial that needs this has just removed its mutant.
+            LOGGER.debug("Running %s tests without a mutant", len(names))
+            timeout: float = config.max_runtime + MULTI_PROC_TIMEOUT_BUFFER
+            return run_with_timeout(test_cmds, timeout, selection.trial_environment()) == 0
+
+        trial_runner = functools.partial(
+            selection.run_selected_tests, trial_runner, tests, passes_unchanged=passes_unchanged
+        )
 
     # Run trials through mutations
     LOGGER.info("Starting individual mutation trials!")

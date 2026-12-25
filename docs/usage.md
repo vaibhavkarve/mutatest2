@@ -249,6 +249,9 @@ This works with pytest and [pytest-cov](https://pytest-cov.readthedocs.io/), and
 have many tests. All tests still run for code outside of functions and code that a fixture runs,
 because many tests can depend on it.
 
+Some tests only pass when another test runs before them. If the selected tests detect a mutant, mutatest2
+runs them once on your unchanged code. If they fail there too, it runs all tests for that mutant.
+
 Record again when your code or your tests have changed. Some tests can be missed: those that run your
 code in another process, or that use a value which an earlier test left in a cache. If a survivor
 surprises you, run it again without `--select`.

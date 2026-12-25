@@ -1039,6 +1039,7 @@ def test_report_is_kept_if_the_last_test_run_does_not_pass(
     """One flaky test, or Ctrl+C, must not lose the results of all trials."""
     clean_trial: mock.Mock = mock.Mock(side_effect=[timedelta(seconds=3), error])
     monkeypatch.setattr(mutatest2.cli.run, "clean_trial", clean_trial)
+    monkeypatch.setattr(mutatest2.cli.run, "check_mutants_are_loaded", lambda **kwargs: None)
     monkeypatch.setattr(
         mutatest2.cli.run, "run_mutation_trials", lambda **kwargs: mock_results_summary
     )

@@ -14,7 +14,7 @@ import pytest
 from coverage import CoverageData
 
 from mutatest2 import pytest_plugin, selection
-from mutatest2.api import GenomeGroup
+from mutatest2.api import Genome, GenomeGroup
 from mutatest2.run import Config, ResultsSummary, run_mutation_trials
 from mutatest2.transformers import LocIndex
 
@@ -254,3 +254,65 @@ def test_find_tests_in_several_files(project: Path) -> None:
     assert {(path, idx.lineno): names for (path, idx), names in tests.items()} == {
         (path, 2): {f"tests.py::test_{path.stem}"} for path in paths
     }
+
+
+@pytest.mark.parametrize(
+    "code, unchanged, trials, checks",
+    [(0, True, 1, 0), (1, True, 1, 1), (1, False, 2, 1), (1, None, 1, 0)],
+    ids=["survived", "detected", "tests fail anyway", "no check"],
+)
+def test_failing_selection_is_checked_on_the_unchanged_code(
+    code: int, unchanged: bool | None, trials: int, checks: int
+) -> None:
+    """If the tests fail without a mutant too, the trial runs again with all tests."""
+    environments: list[bool] = []
+
+    def trial_runner(*args: object) -> SimpleNamespace:
+        environments.append(selection.EXTRA_VARIABLES.get() is not None)
+        return SimpleNamespace(return_code=code)
+
+    passes: mock.Mock | None = None if unchanged is None else mock.Mock(return_value=unchanged)
+    genome: Genome = Genome("source.py")
+    target: LocIndex = LocIndex("BinOp", 1, 0, ast.Add)
+    names: frozenset[str] = frozenset({"a"})
+    selection.run_selected_tests(
+        trial_runner, {(Path("source.py"), target): names}, genome, target, passes_unchanged=passes
+    )
+
+    assert environments == [True, False][:trials]
+    if passes:
+        assert passes.mock_calls == [mock.call(names)] * checks
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("parallel", [False, True])
+def test_tests_that_depend_on_each_other_give_the_right_result(
+    project: Path, parallel: bool
+) -> None:
+    """The second test fails without the first, which doesn't reach the mutant."""
+    Path("source.py").write_text("def add(a, b):\n    return a + b\n")
+    Path("test_source.py").write_text(
+        "import source\nSTATE = {}\n"
+        "def test_first():\n    STATE['a'] = 1\n    open('log.txt', 'a').close()\n"
+        "def test_second():\n    assert source.add(STATE['a'], 2) is not None\n"
+    )
+    record_contexts()
+    config: Config = Config(n_locations=1, multi_processing=parallel, select_tests=True)
+    summary: ResultsSummary = run_mutation_trials(Path("source.py"), PYTEST, config)
+    assert [trial.status for trial in summary.results] == ["SURVIVED"] * 6
+
+
+@pytest.mark.slow
+def test_other_tests_do_not_run_for_a_mutant_that_is_detected(project: Path) -> None:
+    """The selected test passes on the unchanged code, so its result counts."""
+    Path("source.py").write_text("def add(a, b):\n    return a + b\n")
+    Path("test_source.py").write_text(
+        "import source\n"
+        "def test_other():\n    print('other', file=open('log.txt', 'a'))\n"
+        "def test_add():\n    assert source.add(1, 2) == 3\n"
+    )
+    record_contexts()
+    config: Config = Config(n_locations=1, select_tests=True)
+    summary: ResultsSummary = run_mutation_trials(Path("source.py"), PYTEST, config)
+    assert [trial.status for trial in summary.results] == ["DETECTED"] * 6
+    assert not Path("log.txt").exists()
