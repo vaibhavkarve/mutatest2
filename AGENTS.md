@@ -19,7 +19,7 @@ How to work on `mutatest2`. These rules apply to every change, whoever or whatev
 - To run a subset of tests, pass `--no-cov`, for example
   `uv run pytest mutatest/tests/test_run.py --no-cov`. Skip the slow ones with `-m "not slow"`.
 - For a change that may affect speed, run `just bench-compare` and put its table in the pull
-  request.
+  request. If something got faster, also add a row to the *Speedups* table in `docs/benchmarks.md`.
 - Every merge to `main` publishes a new patch version to PyPI by itself, and that can't be undone.
 - A breaking change must not go out as a patch. Run `just bump major` and make the change on the
   branch it creates, so that the merge releases that version as is. Changes that break users include
