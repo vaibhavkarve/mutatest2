@@ -5,6 +5,12 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 4.1.11 (2026-12-25)
+
+- Show measured speedups on the Benchmarks page.
+- Compare the parallel speedup with the version before both changes.
+- Leave out a speedup that doesn't show in every run.
+
 ### 4.1.10 (2026-12-25)
 
 - Offer a cleaned environment and warn that mutants run with your permissions.
