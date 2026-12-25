@@ -6,6 +6,7 @@ parameters for the full trial suite. Sampling functions are defined here as well
 """
 
 import contextlib
+import functools
 import itertools
 import logging
 import os
@@ -370,7 +371,8 @@ def parallel_clean_trial(
     mutant looks detected.
 
     Args:
-        cache_folder: the folder to use for the cache, which is created if needed
+        cache_folder: the folder to use for the cache, which is created if needed. Afterwards it
+            holds the cache files of all code that the tests import.
         test_cmds: test running commands for subprocess.run()
         show_output: whether to show what the tests print
 
@@ -633,13 +635,34 @@ def create_mutation_run_trial(
     )
 
 
+def link_or_copy(source: str, destination: str) -> None:
+    """Make a file appear in a second place, without copying its content if possible.
+
+    Args:
+        source: the path of the file
+        destination: the new path
+
+    Returns:
+        None
+    """
+    try:
+        os.link(source, destination)
+    except OSError:  # Not every file system has hard links.
+        shutil.copy2(source, destination)
+
+
 def create_mutation_run_parallelcache_trial(
-    genome: Genome, target_idx: LocIndex, mutation_op: Any, test_cmds: list[str], max_runtime: float
+    genome: Genome,
+    target_idx: LocIndex,
+    mutation_op: Any,
+    test_cmds: list[str],
+    max_runtime: float,
+    warm_cache: Path | None = None,
 ) -> MutantTrialResult:
     """Similar to run.create_mutation_run_trial() but using the parallel cache directory settings.
 
-    Importantly, it has the identical signature to run.create_mutation_run_trial() and is
-    substituted in the run.mutation_sample_dispatch().
+    Importantly, it can be called like run.create_mutation_run_trial() and is substituted in the
+    run.mutation_sample_dispatch().
 
     Args:
         genome: the genome to mutate
@@ -647,6 +670,8 @@ def create_mutation_run_parallelcache_trial(
         mutation_op: the mutation operation
         test_cmds: the test commands to execute with the mutated code
         max_runtime: timeout for the subprocess trial
+        warm_cache: a folder with cache files of unchanged code, so that Python doesn't have to
+            compile it again for this trial. Nothing in the folder is changed.
 
     Returns:
         MutantTrialResult
@@ -668,6 +693,11 @@ def create_mutation_run_parallelcache_trial(
 
     with STOPPING.after_trial():
         try:
+            if warm_cache:
+                # Links are safe because Python, pytest and the function below never write into a
+                # cache file. They write a new file and rename it, so the warm cache never changes.
+                shutil.copytree(warm_cache, parallel_cache, copy_function=link_or_copy)
+
             LOGGER.debug("Writing parallel mutant cache file: %s", parallel_cfile)
             cache.create_cache_dirs(parallel_cfile)
             cache.write_cache_file(
@@ -792,6 +822,56 @@ def remove_parallel_cache_folder() -> None:
             LOGGER.info("%s is not empty and cannot be removed.", str(PARALLEL_PYCACHE_DIR))
 
 
+def run_parallel_trials(
+    ggrp: GenomeGroup,
+    mutation_sample: list[GenomeGroupTarget],
+    test_cmds: list[str],
+    config: Config,
+    trial_runner: TRIAL_RUNNER_TYPE,
+) -> list[MutantTrialResult]:
+    """Run the trials of several locations at the same time.
+
+    Args:
+        ggrp: the GenomeGroup
+        mutation_sample: the locations to mutate
+        test_cmds: the test commands to execute
+        config: the running config object
+        trial_runner: function that runs one trial
+
+    Returns:
+        The results of all trials, in the order of the sample
+    """
+    LOGGER.info("Running parallel (multi-processor) dispatch mode. CPUs: %s", os.cpu_count())
+
+    # Threads are enough, because the tests run in processes of their own. Worker processes would
+    # get signals too, and one that ends at the wrong moment makes the whole run hang.
+    pool = ThreadPool()
+    try:
+        mp_results = pool.starmap_async(
+            mutation_sample_dispatch,
+            itertools.product(
+                mutation_sample,  # map each mutation_sample item as a tuple with other args
+                [ggrp],
+                [test_cmds],
+                [config],
+                [trial_runner],
+            ),
+        )
+        # Without a time limit, a signal just before the wait can go unnoticed.
+        while not mp_results.ready():
+            mp_results.wait(timeout=1)
+        # mp_results.get() will be list of single item lists e.g., [[1], [2], [3]]
+        # this unpacks to to be a flat list [1, 2, 3]
+        return [i for j in mp_results.get() for i in j]
+    except BaseException:
+        STOPPING.request(lambda: None)
+        raise
+    finally:
+        # Wait for trials that are still cleaning up. After a request, no new ones start.
+        pool.close()
+        pool.join()
+
+
 def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> ResultsSummary:
     """This is the main function for running the mutation trials.
 
@@ -832,42 +912,17 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
     try:
         if config.multi_processing:
             clean_cache = PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
+            trial_runner = functools.partial(
+                create_mutation_run_parallelcache_trial, warm_cache=clean_cache
+            )
             try:
+                # This also fills the cache that every trial starts with.
                 parallel_clean_trial(clean_cache, test_cmds, config.show_output)
+                results = run_parallel_trials(
+                    ggrp, mutation_sample, test_cmds, config, trial_runner
+                )
             finally:
                 shutil.rmtree(clean_cache, ignore_errors=True)
-
-            LOGGER.info(
-                "Running parallel (multi-processor) dispatch mode. CPUs: %s", os.cpu_count()
-            )
-
-            # Threads are enough, because the tests run in processes of their own. Worker processes
-            # would get signals too, and one that ends at the wrong moment makes the whole run hang.
-            pool = ThreadPool()
-            try:
-                mp_results = pool.starmap_async(
-                    mutation_sample_dispatch,
-                    itertools.product(
-                        mutation_sample,  # map each mutation_sample item as a tuple with other args
-                        [ggrp],
-                        [test_cmds],
-                        [config],
-                        [create_mutation_run_parallelcache_trial],
-                    ),
-                )
-                # Without a time limit, a signal just before the wait can go unnoticed.
-                while not mp_results.ready():
-                    mp_results.wait(timeout=1)
-                # mp_results.get() will be list of single item lists e.g., [[1], [2], [3]]
-                # this unpacks to to be a flat list [1, 2, 3]
-                results = [i for j in mp_results.get() for i in j]
-            except BaseException:
-                STOPPING.request(lambda: None)
-                raise
-            finally:
-                # Wait for trials that are still cleaning up. After a request, no new ones start.
-                pool.close()
-                pool.join()
 
         else:
             LOGGER.info("Running serial (single processor) dispatch mode.")
