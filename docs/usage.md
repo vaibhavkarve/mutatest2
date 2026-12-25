@@ -370,7 +370,8 @@ Don't use `--debug` where others can read the logs. It also prints what the test
 - **A run was killed.** mutatest2 cleans up when you stop it with Ctrl+C or `kill`. It can't do that
   after `kill -9` or a power cut. Without `--parallel`, one mutant may then still be in a `__pycache__`
   folder. Your source is unchanged, but Python would run the mutant. Delete the `__pycache__` folders,
-  or run `mutatest2` again, which cleans up when it starts. With `--parallel`, delete `.mutatest2_cache`.
+  or run `mutatest2` again, which cleans up when it starts. With `--parallel`, delete `.mutatest2_cache`,
+  which git ignores by itself.
 - **`SOURCE_DATE_EPOCH set`.** Unset this environment variable. With it, Python checks cached files in
   a way that mutatest2 doesn't support.
 - **The tests pass, but not under the conditions of `--parallel`.** Each parallel trial keeps its cache

@@ -187,6 +187,41 @@ def test_parallel_cache_folder_with_other_files_is_kept(
     assert other.exists()
 
 
+def test_git_ignores_the_parallel_cache_folder(change_to_tmp: None) -> None:
+    """Also if the folder stays, because the run was killed or another one still uses it."""
+    subprocess.run(["git", "init", "-q"], check=True)
+    Path(".gitignore").write_text("*.txt\n")
+    Path("source.py").write_text("a = 1 + 2\n")
+    subprocess.run(["git", "add", "."], check=True)
+    Path("command.py").write_text(
+        "import os, source, subprocess\n"
+        "if 'PYTHONPYCACHEPREFIX' in os.environ:\n"
+        "    command = ['git', 'status', '--porcelain', '-uall']\n"
+        "    output = subprocess.check_output(command, text=True)\n"
+        "    open(f'{os.getpid()}.txt', 'w').write(output)\n"
+    )
+    command: list[str] = [sys.executable, "command.py"]
+    config: Config = Config(n_locations=1, break_on_survival=True, multi_processing=True)
+
+    run.check_mutants_are_loaded(Path("source.py"), command, config)
+    assert not run.PARALLEL_PYCACHE_DIR.exists()
+    run.run_mutation_trials(Path("source.py"), command, config)
+    assert not run.PARALLEL_PYCACHE_DIR.exists()
+
+    lines: set[str] = {
+        line for file in Path.cwd().glob("*.txt") for line in file.read_text().splitlines()
+    }
+    assert "?? command.py" in lines
+    assert not [line for line in lines if str(run.PARALLEL_PYCACHE_DIR) in line]
+
+
+def test_parallel_cache_folder_of_another_run_stays_ignored(change_to_tmp: None) -> None:
+    run.create_parallel_cache_folder()
+    (run.PARALLEL_PYCACHE_DIR / "other").mkdir()
+    run.remove_parallel_cache_folder()
+    assert (run.PARALLEL_PYCACHE_DIR / ".gitignore").read_text().endswith("\n*\n")
+
+
 def order_of_trials(
     source: Path, seed: int | None, parallel: bool = False
 ) -> list[tuple[int, str]]:
@@ -939,7 +974,7 @@ sys.exit(10 + source.a if other.read_bytes() == b"other" else 1)
 
     assert trial.return_code == 12
     assert cached_source.read_bytes() == b"the original"
-    assert not run.PARALLEL_PYCACHE_DIR.exists() or not list(run.PARALLEL_PYCACHE_DIR.iterdir())
+    assert [file.name for file in run.PARALLEL_PYCACHE_DIR.iterdir()] == [".gitignore"]
 
 
 def test_parallel_trials_do_not_compile_unchanged_code_again(change_to_tmp: None) -> None:
