@@ -438,3 +438,27 @@ def test_GenomeGroup_covered_targets_needs_a_coverage_file(binop_file: Path) -> 
     ggrp[binop_file].coverage_file = None
     with pytest.raises(TypeError, match="Coverage_file"):
         _: set[GenomeGroupTarget] = ggrp.covered_targets
+
+
+def test_covered_targets_follow_the_filter_and_the_source_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only the coverage is cached, so a change of the other properties always counts."""
+    monkeypatch.chdir(tmp_path)
+    first: Path = tmp_path / "first.py"
+    second: Path = tmp_path / "second.py"
+    first.write_text("a = 1 + 2\nb = 1 < 2\n")
+    second.write_text("a = 1 - 2\n")
+    data: CoverageData = CoverageData(basename=".coverage")
+    data.add_lines({str(first.resolve()): [1, 2], str(second.resolve()): [1]})
+    data.write()
+
+    genome: Genome = Genome(first, filter_codes=["cp"])
+    assert {target.ast_class for target in genome.covered_targets} == {"Compare"}
+    genome.filter_codes = {"bn"}
+    assert {target.ast_class for target in genome.covered_targets} == {"BinOp"}
+    genome.filter_codes = set()
+    assert genome.covered_targets == genome.targets
+
+    genome.source_file = second
+    assert {target.op_type for target in genome.covered_targets} == {ast.Sub}

@@ -199,6 +199,7 @@ class Genome:
         self._source = None
         self._ast = None
         self._targets = None
+        self._covered_targets = None
 
     def _parse(self) -> ast.Module:
         """Parse the source into a new tree, which the caller is free to change.
@@ -244,6 +245,14 @@ class Genome:
              The set of the location index objects from the transformer that could be
              potential mutation targets.
         """
+        return CategoryCodeFilter(codes=self.filter_codes).filter(self._all_targets())
+
+    def _all_targets(self) -> set[LocIndex]:
+        """Find the mutation targets of all categories, whatever the ``filter_codes`` are.
+
+        Returns:
+            The set that is cached, which must not be changed.
+        """
         if self._targets is None:
             ro_mast: MutateAST = MutateAST(
                 target_idx=None, mutation=None, readonly=True, src_file=self.source_file
@@ -251,7 +260,7 @@ class Genome:
             ro_mast.visit(self.ast)
             self._targets = ro_mast.locs
 
-        return CategoryCodeFilter(codes=self.filter_codes).filter(self._targets)
+        return self._targets
 
     ################################################################################################
     # COVERAGE FILTER PROPERTIES
@@ -272,8 +281,8 @@ class Genome:
     def covered_targets(self) -> set[LocIndex]:
         """Targets that are marked as covered based on the ``coverage_file``.
 
-        This is cached locally and updated if the coverage_file is changed. Filtering is not
-        cached and applies any time the filter_codes are changed.
+        This is cached locally and updated if the source_file or the coverage_file is changed.
+        Filtering is not cached and applies any time the filter_codes are changed.
 
         Returns:
             The targets that are covered.
@@ -304,7 +313,7 @@ class Genome:
             raise TypeError("Source_file property is set to NoneType.")
 
         if self._covered_targets is None:
-            self._covered_targets = coverage_filter.filter(self.targets, self.source_file)
+            self._covered_targets = coverage_filter.filter(self._all_targets(), self.source_file)
 
         return CategoryCodeFilter(codes=self.filter_codes).filter(self._covered_targets)
 
