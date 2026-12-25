@@ -4,16 +4,16 @@ import contextlib
 import logging
 import threading
 from collections.abc import Generator
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar, TypeAlias
 
 from tqdm import tqdm
 from tqdm.contrib.logging import logging_redirect_tqdm
 
 # The real class can't take a type argument, only its type stub can.
 if TYPE_CHECKING:
-    BaseBar = tqdm[Any]
+    BaseBar: TypeAlias = tqdm[Any]
 else:
-    BaseBar = tqdm
+    BaseBar: TypeAlias = tqdm
 
 
 class ProgressBar(BaseBar):
@@ -24,8 +24,8 @@ class ProgressBar(BaseBar):
     it needs neither.
     """
 
-    monitor_interval = 0
-    _lock = threading.RLock()
+    monitor_interval: ClassVar[int] = 0
+    _lock: ClassVar[Any] = threading.RLock()
 
 
 @contextlib.contextmanager
@@ -42,6 +42,7 @@ def progress_bar(total: int, show: bool) -> Generator[ProgressBar, None, None]:
     Yields:
         The bar. Call its ``update`` method for each location that is finished.
     """
+    bar: ProgressBar
     with ProgressBar(
         total=total,
         desc="Mutating",

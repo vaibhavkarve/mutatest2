@@ -1,20 +1,23 @@
 """Test configuration, large and shared fixtures."""
 
+import argparse
 import ast
 import contextlib
+import dataclasses
 import sys
+from collections.abc import Callable, Generator, Iterator
+from contextlib import AbstractContextManager
 from datetime import timedelta
 from io import StringIO
 from operator import attrgetter
 from pathlib import Path
 from textwrap import dedent
-from typing import NamedTuple
+from typing import Any, NamedTuple, TextIO
 
 import coverage
 import pytest
 
-from mutatest.api import Mutant
-from mutatest.run import TIMEOUT_RETURN_CODE, MutantTrialResult, ResultsSummary
+from mutatest.run import TIMEOUT_RETURN_CODE, MutantReport, MutantTrialResult, ResultsSummary
 from mutatest.transformers import LocIndex
 
 
@@ -31,14 +34,14 @@ class FileAndTest(NamedTuple):
 
 
 @pytest.fixture(scope="module")
-def default_pycache():
+def default_pycache() -> Iterator[None]:
     """Put cache files next to the source, as Python does by default.
 
     ``mutatest --parallel`` sets ``PYTHONPYCACHEPREFIX``, so without this the tests of the default
     location fail for every mutant when mutatest is run on itself. Don't use this for tests that
     start mutatest as a command: the command would not see the mutant.
     """
-    prefix = sys.pycache_prefix
+    prefix: str | None = sys.pycache_prefix
     sys.pycache_prefix = None
     yield
     sys.pycache_prefix = prefix
@@ -50,12 +53,12 @@ def default_pycache():
 
 
 @pytest.fixture(scope="session")
-def stdoutIO():
+def stdoutIO() -> Callable[..., AbstractContextManager[StringIO]]:
     """Stdout redirection as a context manager to evaluating code mutations."""
 
     @contextlib.contextmanager
-    def stdoutIO(stdout=None):
-        old = sys.stdout
+    def stdoutIO(stdout: StringIO | None = None) -> Generator[StringIO]:
+        old: TextIO = sys.stdout
         if stdout is None:
             stdout = StringIO()
         sys.stdout = stdout
@@ -66,22 +69,17 @@ def stdoutIO():
 
 
 @pytest.fixture(scope="session")
-def mock_Mutant():
+def mock_Mutant() -> MutantReport:
     """Mock mutant definition."""
-    return Mutant(
-        mutant_code=None,
+    return MutantReport(
         src_file=Path("src.py"),
-        cfile=Path("__pycache__") / "src.pyc",
-        loader=None,
-        mode=1,
-        source_stats={"mtime": 1, "size": 1},
         src_idx=LocIndex(ast_class="BinOp", lineno=1, col_offset=2, op_type=ast.Add),
         mutation=ast.Mult,
     )
 
 
 @pytest.fixture(scope="session")
-def mock_trial_results(mock_Mutant):
+def mock_trial_results(mock_Mutant: MutantReport) -> list[MutantTrialResult]:
     """Mock mutant trial results for each status code."""
     return [
         MutantTrialResult(mock_Mutant, return_code=0),  # SURVIVED
@@ -93,7 +91,7 @@ def mock_trial_results(mock_Mutant):
 
 
 @pytest.fixture(scope="session")
-def mock_results_summary(mock_trial_results):
+def mock_results_summary(mock_trial_results: list[MutantTrialResult]) -> ResultsSummary:
     """Mock results summary from multiple trials."""
     return ResultsSummary(
         results=mock_trial_results,
@@ -114,7 +112,7 @@ def write_cov_file(line_data: dict[str, list[int]], fname: str) -> None:
         None
     """
     if coverage.version_info[0] == 4:
-        covdata = coverage.CoverageData()
+        covdata: coverage.CoverageData = coverage.CoverageData()
         covdata.add_lines(line_data)
         covdata.write_file(fname)
 
@@ -130,16 +128,17 @@ def write_cov_file(line_data: dict[str, list[int]], fname: str) -> None:
 ####################################################################################################
 
 
-class MockArgs(NamedTuple):
+@dataclasses.dataclass
+class MockArgs(argparse.Namespace):
     """Container for mocks of the cli arguments."""
 
     skip: list[str] | None
     exclude: list[str] | None
     mode: str | None
     nlocations: int | None
-    output: Path | None
+    output: Path
     rseed: int | None
-    src: Path | None
+    src: Path
     testcmds: list[str] | None
     only: list[str] | None
     exception: int | None
@@ -148,17 +147,21 @@ class MockArgs(NamedTuple):
     nocov: bool | None
     parallel: bool | None
     select: bool | None
-    timeout_factor: int | None
+    timeout_factor: int
     set_in_file: dict[str, Path]
     cleanenv: bool
     keepenv: list[str]
 
+    def _replace(self, **changes: Any) -> "MockArgs":
+        """A copy with some of the arguments changed, like the method of a named tuple."""
+        return dataclasses.replace(self, **changes)
+
 
 @pytest.fixture(scope="session")
-def mock_args(tmp_path_factory, binop_file):
+def mock_args(tmp_path_factory: pytest.TempPathFactory, binop_file: Path) -> MockArgs:
     """Basic fixture with default settings using existing binop_file fixture."""
 
-    folder = tmp_path_factory.mktemp("output")
+    folder: Path = tmp_path_factory.mktemp("output")
 
     return MockArgs(
         skip=[],
@@ -189,20 +192,20 @@ def mock_args(tmp_path_factory, binop_file):
 
 
 @pytest.fixture(scope="session")
-def mock_coverage_file(tmp_path_factory):
+def mock_coverage_file(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     """Mock .coverage file to read into the CoverageOptimizer."""
 
-    folder = tmp_path_factory.mktemp("cov")
+    folder: Path = tmp_path_factory.mktemp("cov")
 
     # aligned to fixture mock_source_and_targets for file3.py used in positive filter.
-    mock_contents = {
+    mock_contents: dict[str, list[int]] = {
         "file1.py": [1],
         "file2.py": [1, 3, 4],
         "file3.py": [1, 2, 4],
     }
 
-    mock_cov_file = folder / ".coverage"
-    str_cov_file = str(mock_cov_file.resolve())
+    mock_cov_file: Path = folder / ".coverage"
+    str_cov_file: str = str(mock_cov_file.resolve())
     write_cov_file(mock_contents, str_cov_file)
 
     yield mock_cov_file
@@ -218,14 +221,14 @@ class SourceAndTargets(NamedTuple):
 
 
 @pytest.fixture(scope="session")
-def mock_source_and_targets():
+def mock_source_and_targets() -> SourceAndTargets:
     """Mock source file with uncovered/covered targets to use with mock_coverage_file.
 
     Covered lines include: 1, 2, 4
     """
     # see mock_coverage_file fixture
-    source_file = Path("file3.py")
-    targets = {
+    source_file: Path = Path("file3.py")
+    targets: set[LocIndex] = {
         LocIndex(ast_class="AugAssign", lineno=1, col_offset=1, op_type="o"),
         LocIndex(ast_class="AugAssign", lineno=2, col_offset=1, op_type="o"),
         LocIndex(ast_class="AugAssign", lineno=3, col_offset=1, op_type="o"),
@@ -241,9 +244,9 @@ def mock_source_and_targets():
 
 
 @pytest.fixture(scope="session")
-def augassign_file(tmp_path_factory):
+def augassign_file(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     """A simple python file with the AugAssign attributes."""
-    contents = dedent(
+    contents: str = dedent(
         """\
     def my_func(a, b):
         a += 6
@@ -255,8 +258,9 @@ def augassign_file(tmp_path_factory):
     """
     )
 
-    fn = tmp_path_factory.mktemp("augassign") / "augassign.py"
+    fn: Path = tmp_path_factory.mktemp("augassign") / "augassign.py"
 
+    output_fn: TextIO
     with open(fn, "w") as output_fn:
         output_fn.write(contents)
 
@@ -266,7 +270,7 @@ def augassign_file(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def augassign_expected_locs():
+def augassign_expected_locs() -> list[LocIndex]:
     """The AugAssign expected location based on the fixture"""
     return [
         LocIndex(ast_class="AugAssign", lineno=2, col_offset=4, op_type="AugAssign_Add"),
@@ -283,9 +287,9 @@ def augassign_expected_locs():
 
 
 @pytest.fixture(scope="session")
-def binop_file(tmp_path_factory):
+def binop_file(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     """A simple python file with binary operations."""
-    contents = dedent(
+    contents: str = dedent(
         """\
     def myfunc(a):
         print("hello", a)
@@ -307,8 +311,9 @@ def binop_file(tmp_path_factory):
     """
     )
 
-    fn = tmp_path_factory.mktemp("binops") / "binops.py"
+    fn: Path = tmp_path_factory.mktemp("binops") / "binops.py"
 
+    output_fn: TextIO
     with open(fn, "w") as output_fn:
         output_fn.write(contents)
 
@@ -318,14 +323,16 @@ def binop_file(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def mock_binop_coverage_file(binop_file, tmp_path_factory):
+def mock_binop_coverage_file(
+    binop_file: Path, tmp_path_factory: pytest.TempPathFactory
+) -> Iterator[Path]:
     """Mock .coverage file based on the binop_file fixture."""
-    fname = str(binop_file.resolve())
-    mock_contents = {fname: [6, 10]}
+    fname: str = str(binop_file.resolve())
+    mock_contents: dict[str, list[int]] = {fname: [6, 10]}
 
-    folder = tmp_path_factory.mktemp("binop_cov")
-    mock_cov_file = folder / ".coverage"
-    str_cov_file = str(mock_cov_file.resolve())
+    folder: Path = tmp_path_factory.mktemp("binop_cov")
+    mock_cov_file: Path = folder / ".coverage"
+    str_cov_file: str = str(mock_cov_file.resolve())
     write_cov_file(mock_contents, str_cov_file)
 
     yield mock_cov_file
@@ -334,7 +341,7 @@ def mock_binop_coverage_file(binop_file, tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def binop_expected_locs():
+def binop_expected_locs() -> set[LocIndex]:
     """Expected target locations for the binop_file fixture in Python 3.7."""
     # Python 3.7
 
@@ -376,14 +383,14 @@ def binop_expected_locs():
 
 
 @pytest.fixture(scope="session")
-def sorted_binop_expected_locs(binop_expected_locs):
+def sorted_binop_expected_locs(binop_expected_locs: set[LocIndex]) -> list[LocIndex]:
     """Sorted expected locs when used in tests for sample generation."""
-    sort_by = attrgetter("lineno", "col_offset", "end_lineno", "end_col_offset")
+    sort_by: attrgetter[Any] = attrgetter("lineno", "col_offset", "end_lineno", "end_col_offset")
     return sorted(binop_expected_locs, key=sort_by)
 
 
 @pytest.fixture(scope="session")
-def mock_LocIdx():
+def mock_LocIdx() -> LocIndex:
     """Mock Single Location Index, not a valid target member of file."""
     return LocIndex(ast_class="BinOp", lineno=1, col_offset=2, op_type=ast.Add)
 
@@ -396,9 +403,9 @@ def mock_LocIdx():
 
 
 @pytest.fixture(scope="session")
-def boolop_file(tmp_path_factory):
+def boolop_file(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     """A simple python file with bool op operations."""
-    contents = dedent(
+    contents: str = dedent(
         """\
     def equal_test(a, b):
         return a and b
@@ -407,8 +414,9 @@ def boolop_file(tmp_path_factory):
     """
     )
 
-    fn = tmp_path_factory.mktemp("boolop") / "boolop.py"
+    fn: Path = tmp_path_factory.mktemp("boolop") / "boolop.py"
 
+    output_fn: TextIO
     with open(fn, "w") as output_fn:
         output_fn.write(contents)
 
@@ -418,10 +426,10 @@ def boolop_file(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def boolop_expected_loc():
+def boolop_expected_loc() -> LocIndex:
     """Expected location index of the boolop fixture"""
-    end_lineno = 2
-    end_col_offset = 18
+    end_lineno: int = 2
+    end_col_offset: int = 18
     return LocIndex(
         ast_class="BoolOp",
         lineno=2,
@@ -433,9 +441,11 @@ def boolop_expected_loc():
 
 
 @pytest.fixture(scope="session")
-def single_binop_file_with_good_test(tmp_path_factory):
+def single_binop_file_with_good_test(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Iterator[FileAndTest]:
     """Single binop file and test file where mutants will be detected."""
-    contents = dedent(
+    contents: str = dedent(
         """\
     def add_five(b):
         return b + 5
@@ -444,7 +454,7 @@ def single_binop_file_with_good_test(tmp_path_factory):
     """
     )
 
-    test_good = dedent(
+    test_good: str = dedent(
         """\
     from single import add_five
 
@@ -453,11 +463,14 @@ def single_binop_file_with_good_test(tmp_path_factory):
     """
     )
 
-    folder = tmp_path_factory.mktemp("single_binops_good")
-    fn = folder / "single.py"
-    good_test_fn = folder / "test_good_single.py"
+    folder: Path = tmp_path_factory.mktemp("single_binops_good")
+    fn: Path = folder / "single.py"
+    good_test_fn: Path = folder / "test_good_single.py"
 
+    f: Path
+    c: str
     for f, c in [(fn, contents), (good_test_fn, test_good)]:
+        output_fn: TextIO
         with open(f, "w") as output_fn:
             output_fn.write(c)
 
@@ -468,9 +481,11 @@ def single_binop_file_with_good_test(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def single_binop_file_with_bad_test(tmp_path_factory):
+def single_binop_file_with_bad_test(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Iterator[FileAndTest]:
     """Single binop file and test file where mutants will survive."""
-    contents = dedent(
+    contents: str = dedent(
         """\
     def add_five(b):
         return b + 5
@@ -479,7 +494,7 @@ def single_binop_file_with_bad_test(tmp_path_factory):
     """
     )
 
-    test_bad = dedent(
+    test_bad: str = dedent(
         """\
     from single import add_five
 
@@ -488,11 +503,14 @@ def single_binop_file_with_bad_test(tmp_path_factory):
     """
     )
 
-    folder = tmp_path_factory.mktemp("single_binops_bad")
-    fn = folder / "single.py"
-    bad_test_fn = folder / "test_single_bad.py"
+    folder: Path = tmp_path_factory.mktemp("single_binops_bad")
+    fn: Path = folder / "single.py"
+    bad_test_fn: Path = folder / "test_single_bad.py"
 
+    f: Path
+    c: str
     for f, c in [(fn, contents), (bad_test_fn, test_bad)]:
+        output_fn: TextIO
         with open(f, "w") as output_fn:
             output_fn.write(c)
 
@@ -503,9 +521,9 @@ def single_binop_file_with_bad_test(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def sleep_timeout(tmp_path_factory):
+def sleep_timeout(tmp_path_factory: pytest.TempPathFactory) -> Iterator[FileAndTest]:
     """A block of code with sleep timeout."""
-    contents = dedent(
+    contents: str = dedent(
         """\
     import time
     def odd_loop(x):
@@ -519,7 +537,7 @@ def sleep_timeout(tmp_path_factory):
     """
     )
 
-    test_timeout = dedent(
+    test_timeout: str = dedent(
         """\
     from timeout import odd_loop
 
@@ -528,11 +546,14 @@ def sleep_timeout(tmp_path_factory):
     """
     )
 
-    folder = tmp_path_factory.mktemp("timeout_while")
-    fn = folder / "timeout.py"
-    bad_test_fn = folder / "test_timeout.py"
+    folder: Path = tmp_path_factory.mktemp("timeout_while")
+    fn: Path = folder / "timeout.py"
+    bad_test_fn: Path = folder / "test_timeout.py"
 
+    f: Path
+    c: str
     for f, c in [(fn, contents), (bad_test_fn, test_timeout)]:
+        output_fn: TextIO
         with open(f, "w") as output_fn:
             output_fn.write(c)
 
@@ -548,9 +569,9 @@ def sleep_timeout(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def compare_file(tmp_path_factory):
+def compare_file(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     """A simple python file with the compare."""
-    contents = dedent(
+    contents: str = dedent(
         """\
     def equal_test(a, b):
         return a == b
@@ -564,8 +585,9 @@ def compare_file(tmp_path_factory):
     """
     )
 
-    fn = tmp_path_factory.mktemp("compare") / "compare.py"
+    fn: Path = tmp_path_factory.mktemp("compare") / "compare.py"
 
+    output_fn: TextIO
     with open(fn, "w") as output_fn:
         output_fn.write(contents)
 
@@ -575,7 +597,7 @@ def compare_file(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def compare_expected_locs():
+def compare_expected_locs() -> list[LocIndex]:
     """The compare expected locations based on the fixture"""
     # Py 3.7
     # Py 3.8
@@ -613,9 +635,9 @@ def compare_expected_locs():
 
 
 @pytest.fixture(scope="session")
-def if_file(tmp_path_factory):
+def if_file(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     """Simple file for if-statement mutations."""
-    contents = dedent(
+    contents: str = dedent(
         """\
     def equal_test(a, b):
         if a == b:
@@ -634,8 +656,9 @@ def if_file(tmp_path_factory):
     """
     )
 
-    fn = tmp_path_factory.mktemp("if_statement") / "if_statement.py"
+    fn: Path = tmp_path_factory.mktemp("if_statement") / "if_statement.py"
 
+    output_fn: TextIO
     with open(fn, "w") as output_fn:
         output_fn.write(contents)
 
@@ -645,7 +668,7 @@ def if_file(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def if_expected_locs():
+def if_expected_locs() -> list[LocIndex]:
     """Expected locations in the if_statement."""
     # Py 3.7
 
@@ -692,9 +715,9 @@ def if_expected_locs():
 
 
 @pytest.fixture(scope="session")
-def index_file(tmp_path_factory):
+def index_file(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     """A simple python file with the index attributes for list slices."""
-    contents = dedent(
+    contents: str = dedent(
         """\
     def my_func(x_list):
         a_list = x_list[-1]
@@ -703,8 +726,9 @@ def index_file(tmp_path_factory):
     """
     )
 
-    fn = tmp_path_factory.mktemp("index") / "index.py"
+    fn: Path = tmp_path_factory.mktemp("index") / "index.py"
 
+    output_fn: TextIO
     with open(fn, "w") as output_fn:
         output_fn.write(contents)
 
@@ -714,7 +738,7 @@ def index_file(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def index_expected_locs():
+def index_expected_locs() -> list[LocIndex]:
     """The index expected location based on the fixture"""
     # Python 3.7
 
@@ -761,9 +785,9 @@ def index_expected_locs():
 
 
 @pytest.fixture(scope="session")
-def const_file(tmp_path_factory):
+def const_file(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     """A simple python file with the const attributes."""
-    contents = dedent(
+    contents: str = dedent(
         """\
     MY_CONSTANT = True
     OTHER_CONST = {"a":1}
@@ -775,8 +799,9 @@ def const_file(tmp_path_factory):
     """
     )
 
-    fn = tmp_path_factory.mktemp("const") / "const.py"
+    fn: Path = tmp_path_factory.mktemp("const") / "const.py"
 
+    output_fn: TextIO
     with open(fn, "w") as output_fn:
         output_fn.write(contents)
 
@@ -786,7 +811,7 @@ def const_file(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def const_expected_locs():
+def const_expected_locs() -> list[LocIndex]:
     """The const expected location based on the fixture"""
     # Python 3.7
 
@@ -833,9 +858,9 @@ def const_expected_locs():
 
 
 @pytest.fixture(scope="session")
-def slice_file(tmp_path_factory):
+def slice_file(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     """A simple python file with the slice attributes."""
-    contents = dedent(
+    contents: str = dedent(
         """\
     def my_func(x_list):
         y_list = x_list[:-1]
@@ -849,8 +874,9 @@ def slice_file(tmp_path_factory):
     """
     )
 
-    fn = tmp_path_factory.mktemp("slice") / "slice.py"
+    fn: Path = tmp_path_factory.mktemp("slice") / "slice.py"
 
+    output_fn: TextIO
     with open(fn, "w") as output_fn:
         output_fn.write(contents)
 
@@ -860,7 +886,7 @@ def slice_file(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def slice_expected_locs():
+def slice_expected_locs() -> list[LocIndex]:
     """The slice expected locations based on the fixture."""
     return [
         LocIndex(ast_class="Slice_Swap", lineno=2, col_offset=13, op_type="Slice_UnboundLower"),

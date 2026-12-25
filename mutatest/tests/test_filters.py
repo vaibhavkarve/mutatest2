@@ -1,11 +1,15 @@
 """Tests for the filters."""
 
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
+from coverage import CoverageData
 
 from mutatest.filters import CategoryCodeFilter, CoverageFilter
-from mutatest.transformers import CATEGORIES
+from mutatest.tests.conftest import SourceAndTargets
+from mutatest.transformers import CATEGORIES, LocIndex
 
 ####################################################################################################
 # COVERAGE FILTER TESTS
@@ -13,31 +17,35 @@ from mutatest.transformers import CATEGORIES
 
 
 @pytest.fixture(scope="module")
-def mock_CoverageFilter(mock_coverage_file):
+def mock_CoverageFilter(mock_coverage_file: Path) -> CoverageFilter:
     """Mock CoverageFilter on the mock_coverage_file defined in conftest."""
     print(mock_coverage_file)
     return CoverageFilter(coverage_file=mock_coverage_file)
 
 
-def test_coverage_file_property(mock_CoverageFilter, mock_coverage_file):
+def test_coverage_file_property(
+    mock_CoverageFilter: CoverageFilter, mock_coverage_file: Path
+) -> None:
     """Coverage file property should be set from initialization in the mock."""
-    covfn = mock_CoverageFilter.coverage_file
+    covfn: Path = mock_CoverageFilter.coverage_file
     assert covfn == mock_coverage_file
 
 
 @pytest.mark.parametrize("fn", ["doesntexist", Path("doesntexist")], ids=["str", "path"])
-def test_unset_coverage_file(fn):
+def test_unset_coverage_file(fn: str | Path) -> None:
     """Accessing coverage data on an unset file raises FileNotFoundError"""
-    ccf = CoverageFilter(coverage_file=fn)
+    ccf: CoverageFilter = CoverageFilter(coverage_file=fn)
     with pytest.raises(FileNotFoundError):
-        _ = ccf.coverage_data
+        _: CoverageData = ccf.coverage_data
 
 
 @pytest.mark.coverage
-def test_setting_the_coverage_file_reads_the_new_one(mock_coverage_file, mock_binop_coverage_file):
+def test_setting_the_coverage_file_reads_the_new_one(
+    mock_coverage_file: Path, mock_binop_coverage_file: Path
+) -> None:
     """Data of the old coverage file is not kept."""
-    ccf = CoverageFilter(coverage_file=mock_coverage_file)
-    before = ccf.coverage_data.measured_files()
+    ccf: CoverageFilter = CoverageFilter(coverage_file=mock_coverage_file)
+    before: set[str] = ccf.coverage_data.measured_files()
 
     ccf.coverage_file = mock_binop_coverage_file
 
@@ -51,16 +59,21 @@ def test_setting_the_coverage_file_reads_the_new_one(mock_coverage_file, mock_bi
     [(False, [1, 2, 4]), (True, [3, 5])],
     ids=["not_inverted_filter", "inverted_filter"],
 )
-def test_filter(mock_CoverageFilter, mock_source_and_targets, invert, expected):
+def test_filter(
+    mock_CoverageFilter: CoverageFilter,
+    mock_source_and_targets: SourceAndTargets,
+    invert: bool,
+    expected: list[int],
+) -> None:
     """Coverage filter inverted and not inverted set filtering."""
     # use resolve_source=False for the mocks of relative file names.
-    results = mock_CoverageFilter.filter(
+    results: set[LocIndex] = mock_CoverageFilter.filter(
         mock_source_and_targets.targets,
         mock_source_and_targets.source_file,
         invert=invert,
         resolve_source=False,
     )
-    result_ln = sorted([r.lineno for r in results])
+    result_ln: list[int] = sorted([r.lineno for r in results])
     assert result_ln == expected
 
     # With an invalid file it will be "all or none" results
@@ -80,10 +93,10 @@ def test_filter(mock_CoverageFilter, mock_source_and_targets, invert, expected):
 ####################################################################################################
 
 
-def test_CategoryCodeFilter_properties():
+def test_CategoryCodeFilter_properties() -> None:
     """Properties of the category codes filter"""
-    test_codes = ["if", "bn"]
-    ccf = CategoryCodeFilter(codes=test_codes)
+    test_codes: list[str] = ["if", "bn"]
+    ccf: CategoryCodeFilter = CategoryCodeFilter(codes=test_codes)
 
     assert ccf.codes == set(test_codes)
     assert ccf.codes.issubset(ccf.valid_codes)
@@ -108,13 +121,19 @@ def test_CategoryCodeFilter_properties():
 
 @pytest.mark.parametrize("invert", [True, False])
 @pytest.mark.parametrize("ast_class", ["BinOp", "AugAssign"])
-def test_CategoryCodeFilter_filter(ast_class, invert, augassign_expected_locs, binop_expected_locs):
+def test_CategoryCodeFilter_filter(
+    ast_class: str,
+    invert: bool,
+    augassign_expected_locs: list[LocIndex],
+    binop_expected_locs: set[LocIndex],
+) -> None:
 
-    all_locs = set(list(augassign_expected_locs) + list(binop_expected_locs))
+    all_locs: set[LocIndex] = set(list(augassign_expected_locs) + list(binop_expected_locs))
 
-    ccf = CategoryCodeFilter(codes=(CATEGORIES[ast_class],))
-    result = ccf.filter(all_locs, invert=invert)
+    ccf: CategoryCodeFilter = CategoryCodeFilter(codes=(CATEGORIES[ast_class],))
+    result: set[LocIndex] = ccf.filter(all_locs, invert=invert)
 
+    r: LocIndex
     for r in result:
         if invert:
             assert r.ast_class != ast_class
@@ -126,27 +145,29 @@ def test_CategoryCodeFilter_filter(ast_class, invert, augassign_expected_locs, b
     assert result == all_locs
 
 
-def test_invalid_code():
+def test_invalid_code() -> None:
     """Invalid codes will raise a TypeError."""
-    ccf = CategoryCodeFilter()
+    ccf: CategoryCodeFilter = CategoryCodeFilter()
     with pytest.raises(ValueError):
         ccf.add_code("asdf")
 
 
 @pytest.mark.parametrize("invert", [False, True])
-def test_valid_mutations_are_built_once(invert, mock_LocIdx, monkeypatch):
+def test_valid_mutations_are_built_once(
+    invert: bool, mock_LocIdx: LocIndex, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Building the set is slow, so it must not be done again for every location."""
-    calls = []
-    original = CategoryCodeFilter.valid_mutations.fget
+    calls: list[CategoryCodeFilter] = []
+    original: Callable[[CategoryCodeFilter], set[Any]] = CategoryCodeFilter.valid_mutations.fget
 
-    def counted(self):
+    def counted(self: CategoryCodeFilter) -> set[Any]:
         calls.append(self)
         return original(self)
 
     monkeypatch.setattr(CategoryCodeFilter, "valid_mutations", property(counted))
-    locations = {mock_LocIdx._replace(lineno=line) for line in range(5)}
+    locations: set[LocIndex] = {mock_LocIdx._replace(lineno=line) for line in range(5)}
 
-    kept = CategoryCodeFilter(codes=["bn"]).filter(locations, invert=invert)
+    kept: set[LocIndex] = CategoryCodeFilter(codes=["bn"]).filter(locations, invert=invert)
 
     assert kept == (set() if invert else locations)
     assert len(calls) == 1

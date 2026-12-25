@@ -1,34 +1,38 @@
 """Tests for report formatting."""
 
 from datetime import UTC, datetime
+from pathlib import Path
 from textwrap import dedent
+from typing import TextIO
 
 import pytest
 from freezegun import freeze_time
 
 from mutatest.report import (
+    DisplayResults,
+    ReportedMutants,
     analyze_mutant_trials,
     build_report_section,
     get_reported_results,
     get_status_summary,
     write_report,
 )
-from mutatest.run import TIMEOUT_RETURN_CODE, MutantTrialResult, colorize_output
+from mutatest.run import TIMEOUT_RETURN_CODE, MutantReport, MutantTrialResult, colorize_output
 
 
 @pytest.mark.parametrize("status", ["SURVIVED", "DETECTED", "ERROR", "TIMEOUT", "UNKNOWN"])
-def test_get_reported_results(status, mock_trial_results):
+def test_get_reported_results(status: str, mock_trial_results: list[MutantTrialResult]) -> None:
     """Ensure status reporting per type returns appropriate lists."""
-    reported = get_reported_results(mock_trial_results, status)
+    reported: ReportedMutants = get_reported_results(mock_trial_results, status)
 
     assert reported.status == status
     assert len(reported.mutants) == 1
 
 
 @freeze_time("2019-01-01")
-def test_get_status_summary(mock_trial_results):
+def test_get_status_summary(mock_trial_results: list[MutantTrialResult]) -> None:
     """Test the status summary based on the trial results."""
-    expected = {
+    expected: dict[str, str | int] = {
         "SURVIVED": 1,
         "DETECTED": 1,
         "ERROR": 1,
@@ -38,21 +42,21 @@ def test_get_status_summary(mock_trial_results):
         "RUN DATETIME": str(datetime(2019, 1, 1, tzinfo=UTC)),
     }
 
-    result = get_status_summary(mock_trial_results)
+    result: dict[str, str | int] = get_status_summary(mock_trial_results)
     print(expected)
 
     assert result == expected
 
 
-def test_build_report_section(mock_Mutant):
+def test_build_report_section(mock_Mutant: MutantReport) -> None:
     """Simplified report section formatting for the report."""
 
-    title = "Title"
-    mutants = [mock_Mutant]
+    title: str = "Title"
+    mutants: list[MutantReport] = [mock_Mutant]
 
-    report = build_report_section(title, mutants)
+    report: str = build_report_section(title, mutants)
 
-    expected = dedent(
+    expected: str = dedent(
         """
 
     Title
@@ -64,9 +68,9 @@ def test_build_report_section(mock_Mutant):
 
 
 @freeze_time("2019-01-01")
-def test_analyze_mutant_trials(mock_trial_results):
+def test_analyze_mutant_trials(mock_trial_results: list[MutantTrialResult]) -> None:
     """Test for the main report summary using the first two entries of mock_trial_results."""
-    expected = dedent(
+    expected: str = dedent(
         """\
     Overall mutation trial summary
     ==============================
@@ -90,30 +94,45 @@ def test_analyze_mutant_trials(mock_trial_results):
      - src.py: (l: 1, c: 2) - mutation from <class 'ast.Add'> to <class 'ast.Mult'>"""
     )
 
+    report: str
+    _: DisplayResults
     report, _ = analyze_mutant_trials(mock_trial_results[:2])
     assert report == expected
 
 
-def test_write_report(tmp_path):
+def test_write_report(tmp_path: Path) -> None:
     """Ensure the writing and recursive folder creation works."""
-    rpt_content = "test"
-    rpt_location = tmp_path / "f1" / "f2" / "f3" / "rpt.rst"
+    rpt_content: str = "test"
+    rpt_location: Path = tmp_path / "f1" / "f2" / "f3" / "rpt.rst"
     write_report(rpt_content, rpt_location)
 
+    f: TextIO
     with open(rpt_location) as f:
         assert f.read() == rpt_content
 
 
-def test_display_colors_match_the_status(mock_Mutant):
+def test_display_colors_match_the_status(mock_Mutant: MutantReport) -> None:
     """Each status has its own colored section, and a status without mutants has none."""
-    codes = {"SURVIVED": 0, "DETECTED": 1, "ERROR": 2, "TIMEOUT": TIMEOUT_RETURN_CODE, "UNKNOWN": 4}
-    fields = {"SURVIVED": "survived", "DETECTED": "detected", "TIMEOUT": "timedout"}
-    colors = {"SURVIVED": "red", "DETECTED": "green", "TIMEOUT": "yellow"}
+    codes: dict[str, int] = {
+        "SURVIVED": 0,
+        "DETECTED": 1,
+        "ERROR": 2,
+        "TIMEOUT": TIMEOUT_RETURN_CODE,
+        "UNKNOWN": 4,
+    }
+    fields: dict[str, str] = {"SURVIVED": "survived", "DETECTED": "detected", "TIMEOUT": "timedout"}
+    colors: dict[str, str] = {"SURVIVED": "red", "DETECTED": "green", "TIMEOUT": "yellow"}
 
+    status: str
+    code: int
     for status, code in codes.items():
+        _: str
+        display: DisplayResults
         _, display = analyze_mutant_trials([MutantTrialResult(mock_Mutant, return_code=code)])
-        section = build_report_section(status, [mock_Mutant])
+        section: str = build_report_section(status, [mock_Mutant])
 
+        other: str
+        field: str
         for other, field in fields.items():
-            expected = colorize_output(section, colors[other]) if other == status else ""
+            expected: str = colorize_output(section, colors[other]) if other == status else ""
             assert getattr(display, field) == expected

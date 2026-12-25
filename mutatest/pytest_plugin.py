@@ -7,10 +7,10 @@ standard library, because it is loaded in every trial.
 import json
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 # The environment variable with the path of the file.
-FILE = "MUTATEST_TESTS_FILE"
+FILE: Final[str] = "MUTATEST_TESTS_FILE"
 
 
 def pytest_collection_modifyitems(config: Any, items: list[Any]) -> None:
@@ -23,12 +23,12 @@ def pytest_collection_modifyitems(config: Any, items: list[Any]) -> None:
     Returns:
         None
     """
-    path = os.environ.get(FILE)
+    path: str | None = os.environ.get(FILE)
     if not path:
         return
 
-    names = set(json.loads(Path(path).read_text(encoding="utf-8")))
-    selected = [item for item in items if item.nodeid in names]
+    names: set[str] = set(json.loads(Path(path).read_text(encoding="utf-8")))
+    selected: list[Any] = [item for item in items if item.nodeid in names]
     if selected:
         config.hook.pytest_deselected(items=[item for item in items if item.nodeid not in names])
         items[:] = selected

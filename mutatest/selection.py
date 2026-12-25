@@ -15,9 +15,9 @@ import logging
 import os
 import tempfile
 from collections.abc import Callable, Generator, Mapping
-from contextvars import ContextVar
+from contextvars import ContextVar, Token
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from coverage.data import CoverageData
 
@@ -25,10 +25,10 @@ from mutatest import pytest_plugin
 from mutatest.api import Genome, GenomeGroupTarget
 from mutatest.transformers import LocIndex
 
-LOGGER = logging.getLogger(__name__)
+LOGGER: logging.Logger = logging.getLogger(__name__)
 
 # pytest-cov names a context after the test and the phase, such as "tests/test_a.py::test_b|run".
-RUN_PHASE = "|run"
+RUN_PHASE: Final[str] = "|run"
 
 # Environment variables for the test command of the current trial. Each thread has its own value, so
 # trials that run at the same time don't get each other's tests.
@@ -57,11 +57,14 @@ def lines_in_functions(tree: ast.Module) -> set[int]:
         The line numbers in the bodies of functions
     """
     lines: set[int] = set()
+    node: ast.AST
     for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            first: ast.stmt
+            last: ast.stmt
             first, last = node.body[0], node.body[-1]
             # A body on the same line as the `def` shares it with code that runs on import.
-            start = max(first.lineno, node.lineno + 1)
+            start: int = max(first.lineno, node.lineno + 1)
             lines.update(range(start, (last.end_lineno or last.lineno) + 1))
     return lines
 
@@ -97,23 +100,27 @@ def find_tests(
     tests: dict[tuple[Path, LocIndex], frozenset[str]] = {}
     readers: dict[Path, CoverageData] = {}
 
+    path: Path
     for path in {target.source_path for target in targets}:
-        genome = genomes[path]
+        genome: Genome = genomes[path]
         if not genome.coverage_file or not genome.coverage_file.exists():
             continue
 
         if genome.coverage_file not in readers:
-            reader = CoverageData(basename=str(genome.coverage_file.resolve()))
+            reader: CoverageData = CoverageData(basename=str(genome.coverage_file.resolve()))
             reader.read()
             readers[genome.coverage_file] = reader
 
-        contexts = readers[genome.coverage_file].contexts_by_lineno(str(path.resolve()))
-        in_functions = lines_in_functions(genome.ast)
+        contexts: dict[int, list[str]] = readers[genome.coverage_file].contexts_by_lineno(
+            str(path.resolve())
+        )
+        in_functions: set[int] = lines_in_functions(genome.ast)
 
+        target: GenomeGroupTarget
         for target in targets:
-            line = target.loc_idx.lineno
+            line: int = target.loc_idx.lineno
             if target.source_path == path and line in in_functions:
-                found = tests_of_contexts(contexts.get(line, []))
+                found: frozenset[str] | None = tests_of_contexts(contexts.get(line, []))
                 if found is not None:
                     tests[path, target.loc_idx] = found
 
@@ -130,12 +137,13 @@ def only_run(tests: frozenset[str]) -> Generator[None, None, None]:
     Yields:
         None, while ``trial_environment`` includes the settings
     """
+    folder: str
     with tempfile.TemporaryDirectory(prefix="mutatest-") as folder:
-        file = Path(folder) / "tests.json"
+        file: Path = Path(folder) / "tests.json"
         file.write_text(json.dumps(sorted(tests)), encoding="utf-8")
 
-        options = f"{os.environ.get('PYTEST_ADDOPTS', '')} -x -p {pytest_plugin.__name__}"
-        token = EXTRA_VARIABLES.set(
+        options: str = f"{os.environ.get('PYTEST_ADDOPTS', '')} -x -p {pytest_plugin.__name__}"
+        token: Token[Mapping[str, str] | None] = EXTRA_VARIABLES.set(
             {"PYTEST_ADDOPTS": options.strip(), pytest_plugin.FILE: str(file)}
         )
         try:
@@ -165,7 +173,9 @@ def run_selected_tests(
     Returns:
         The result of the trial runner
     """
-    selected = tests.get((genome.source_file, target_idx)) if genome.source_file else None
+    selected: frozenset[str] | None = (
+        tests.get((genome.source_file, target_idx)) if genome.source_file else None
+    )
     if selected is None:
         return trial_runner(genome, target_idx, *args)
 

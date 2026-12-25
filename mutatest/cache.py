@@ -13,7 +13,7 @@ from pathlib import Path
 from py_compile import PycInvalidationMode
 from types import CodeType
 
-LOGGER = logging.getLogger(__name__)
+LOGGER: logging.Logger = logging.getLogger(__name__)
 
 
 def check_cache_invalidation_mode() -> PycInvalidationMode:
@@ -58,10 +58,10 @@ def get_cache_file_loc(src_file: str | Path) -> Path:
     if not src_file:
         raise ValueError("src_file cannot be an empty string.")
 
-    cache_file = importlib.util.cache_from_source(str(src_file))
+    cache_file: str = importlib.util.cache_from_source(str(src_file))
 
     if os.path.islink(cache_file):
-        msg = (
+        msg: str = (
             "{} is a symlink and will be changed into a regular file if "
             "import writes a byte-compiled file to it"
         )
@@ -108,13 +108,13 @@ def write_cache_file(cache_file: Path, code: CodeType, mtime: float, size: int, 
     Returns:
         None, creates the cache file on disk.
     """
-    numbers = (0, int(mtime), size)
-    header = importlib.util.MAGIC_NUMBER + b"".join(
+    numbers: tuple[int, int, int] = (0, int(mtime), size)
+    header: bytes = importlib.util.MAGIC_NUMBER + b"".join(
         (number & 0xFFFFFFFF).to_bytes(4, "little") for number in numbers
     )
 
     # Write to another file and rename it, so that the cache file is never there half written.
-    temporary = cache_file.with_name(f"{cache_file.name}.{os.getpid()}")
+    temporary: Path = cache_file.with_name(f"{cache_file.name}.{os.getpid()}")
     try:
         temporary.write_bytes(header + marshal.dumps(code))
         temporary.chmod(mode & 0o666)
@@ -144,12 +144,13 @@ def remove_existing_cache_files(src_loc: Path) -> None:
         Returns:
             None
         """
-        cfile = get_cache_file_loc(srcfile.resolve())
+        cfile: Path = get_cache_file_loc(srcfile.resolve())
         if cfile.exists():
             LOGGER.debug("Removing cache file: %s", cfile)
             os.remove(str(cfile))
 
     if src_loc.is_dir():
+        srcfile: Path
         for srcfile in Path(src_loc).rglob("*.py"):
             remove_cfile(srcfile)
 

@@ -18,16 +18,18 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import timedelta
 from pathlib import Path
 from textwrap import dedent
-from typing import Any, NamedTuple
+from typing import Any, Final, NamedTuple
 
 import mutatest
 from mutatest import cache, report, run, transformers
-from mutatest.run import Config, MutantTrialResult
+from mutatest.report import DisplayResults, ReportedMutants
+from mutatest.run import Config, MutantTrialResult, ResultsSummary
+from mutatest.transformers import MutationOpSet
 
-LOGGER = logging.getLogger(__name__)
-FORMAT = "%(asctime)s: %(message)s"
-DEBUG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-HOMEPAGE = "https://vaibhavkarve.github.io/mutatest2/"
+LOGGER: logging.Logger = logging.getLogger(__name__)
+FORMAT: Final[str] = "%(asctime)s: %(message)s"
+DEBUG_FORMAT: Final[str] = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+HOMEPAGE: Final[str] = "https://vaibhavkarve.github.io/mutatest2/"
 
 
 class SettingsFile(NamedTuple):
@@ -38,7 +40,7 @@ class SettingsFile(NamedTuple):
 
 
 # SETTINGS_FILES is the search hierarchy for configuration files
-SETTINGS_FILES = [
+SETTINGS_FILES: Final[list[SettingsFile]] = [
     SettingsFile(Path("mutatest.ini"), ["mutatest"]),
     SettingsFile(Path("setup.cfg"), ["mutatest", "tool:mutatest"]),
 ]
@@ -46,7 +48,7 @@ SETTINGS_FILES = [
 
 # Environment variables that --cleanenv leaves in place. The tests need them to start, and they
 # don't normally hold secrets.
-SAFE_VARIABLES = frozenset(
+SAFE_VARIABLES: Final[frozenset[str]] = frozenset(
     """
     PATH HOME USER LOGNAME LANG LANGUAGE TERM TZ TMPDIR TEMP TMP LD_LIBRARY_PATH DYLD_LIBRARY_PATH
     VIRTUAL_ENV CONDA_PREFIX PYTHONHOME PYTHONPATH PYTHONPYCACHEPREFIX PYTHONDONTWRITEBYTECODE
@@ -162,8 +164,10 @@ class ValidCategoryAction(argparse.Action):
     ) -> None:
         """Store the categories, or stop with an error if one is not valid."""
         if len(values) > 0:
-            valid_categories = {m.category for m in transformers.get_compatible_operation_sets()}
-            values_set = set(values)
+            valid_categories: set[str] = {
+                m.category for m in transformers.get_compatible_operation_sets()
+            }
+            values_set: set[str] = set(values)
 
             if not values_set.issubset(valid_categories):
                 parser.error(
@@ -195,7 +199,7 @@ def cli_parser() -> argparse.ArgumentParser:
     Returns:
         The ArgumentParser
     """
-    parser = argparse.ArgumentParser(
+    parser: argparse.ArgumentParser = argparse.ArgumentParser(
         prog="Mutatest",
         description=("Python mutation testing. Mutatest will manipulate local __pycache__ files."),
         formatter_class=argparse.RawTextHelpFormatter,
@@ -294,7 +298,7 @@ def cli_parser() -> argparse.ArgumentParser:
         metavar="INT",
         help="Count of survivors to raise Mutation Exception for system exit.",
     )
-    verbosity = parser.add_mutually_exclusive_group()
+    verbosity: argparse._MutuallyExclusiveGroup = parser.add_mutually_exclusive_group()
     verbosity.add_argument(
         "--debug", action="store_true", help="Turn on DEBUG level logging output."
     )
@@ -340,7 +344,7 @@ def cli_parser() -> argparse.ArgumentParser:
 
 def cli_epilog() -> str:
     """Epilog for the help output."""
-    main_epilog = dedent(
+    main_epilog: str = dedent(
         """
     Additional command argument information:
     ========================================
@@ -426,12 +430,13 @@ def cli_epilog() -> str:
     """
     )
 
-    header = "Supported mutation sets"
-    description = (
+    header: str = "Supported mutation sets"
+    description: str = (
         "These are the current operations that are mutated as compatible sets. "
         "Use the category code for only/skip selections."
     )
-    mutation_epilog = [header, "=" * len(header), description, "\n"]
+    mutation_epilog: list[str] = [header, "=" * len(header), description, "\n"]
+    mutop: MutationOpSet
     for mutop in transformers.get_compatible_operation_sets():
         mutation_epilog.extend(
             [
@@ -443,7 +448,7 @@ def cli_epilog() -> str:
             ]
         )
 
-    meta_info = dedent(
+    meta_info: str = dedent(
         """
     Mutatest information
     ====================
@@ -513,6 +518,7 @@ def get_parser_actions(parser: argparse.ArgumentParser) -> ParserActionMap:
     actions: dict[str, str] = {}
     action_types: dict[Any, list[str]] = {}
 
+    action: argparse.Action
     for action in parser._actions:
         # build the actions
         # option_strings is either [-r, --rseed] or [--debug] for short-hand options
@@ -545,13 +551,14 @@ def read_ini_config(
         KeyError: if none of the ``sections`` is in ``config_path``.
     """
     sections = sections or ["mutatest"]
-    config = configparser.ConfigParser()
+    config: configparser.ConfigParser = configparser.ConfigParser()
     # ensures [  mutatest  ] is valid like [mutatest] in a section key
     config.SECTCRE = re.compile(r"\[ *(?P<header>[^]]+?) *\]")
 
     config.read(config_path)
 
     # Attempt sections in the list, if none are matched raise a KeyError
+    section: str
     for section in sections:
         try:
             return config[section]
@@ -574,19 +581,20 @@ def parse_ini_config_with_cli(
     Returns:
         Updated args mixing INI and CLI, with CLI used as the override
     """
-    action_maps = get_parser_actions(parser)
-    final_args_list = [action_maps.actions.get(i, i) for i in cli_args]
+    action_maps: ParserActionMap = get_parser_actions(parser)
+    final_args_list: list[str] = [action_maps.actions.get(i, i) for i in cli_args]
 
     def ws_proc(value: str) -> list[str]:
         """Split a configparser section value on spaces and newlines."""
         return value.replace("\n", " ").split()
 
+    k: str
     for k in ini_config:
-        arg_key = f"--{k}"
+        arg_key: str = f"--{k}"
 
         if arg_key in action_maps.actions.values() and arg_key not in final_args_list:
             if k in action_maps.action_types[ValidCategoryAction]:
-                values = ws_proc(ini_config[k])
+                values: list[str] = ws_proc(ini_config[k])
                 final_args_list.extend([arg_key] + values)
 
             elif k in action_maps.action_types[argparse._StoreTrueAction]:
@@ -629,7 +637,7 @@ def cli_summary_report(
     Returns:
         str
     """
-    cli_summary_template = dedent(
+    cli_summary_template: str = dedent(
         """\
     Mutatest diagnostic summary
     ===========================
@@ -655,12 +663,12 @@ def cli_summary_report(
     """
     )
 
-    coverage = 0.0
+    coverage: float = 0.0
 
     if locs_identified > 0:
         coverage = (locs_mutated / locs_identified) * 100
 
-    fmt_map = {
+    fmt_map: dict[str, Any] = {
         "src_loc": str(src_loc.resolve()),
         "testcmds": args.testcmds,
         "mode": args.mode,
@@ -692,7 +700,9 @@ def find_packages(folder: Path = Path(".")) -> list[str]:
     Returns:
         Sorted names of the subfolders that hold an ``__init__.py``. Folders of tests come last.
     """
-    names = [p.parent.name for p in folder.glob("*/__init__.py") if p.parent.name.isidentifier()]
+    names: list[str] = [
+        p.parent.name for p in folder.glob("*/__init__.py") if p.parent.name.isidentifier()
+    ]
     return sorted(names, key=lambda name: (name in {"test", "tests"}, name))
 
 
@@ -709,7 +719,7 @@ def get_src_location(src_loc: Path | None = None) -> Path:
         FileNotFoundError: if the source location doesn't exist.
     """
     if not src_loc:
-        find_pkgs = find_packages()
+        find_pkgs: list[str] = find_packages()
         if find_pkgs:
             src_loc = Path(find_pkgs[0])
             return src_loc
@@ -733,9 +743,9 @@ def selected_categories(only: list[str], skip: list[str]) -> list[str]:
     Returns:
         Selection set of mutation categories
     """
-    all_mutations = {m.category for m in transformers.get_compatible_operation_sets()}
-    w_set = set(only)
-    b_set = set(skip)
+    all_mutations: set[str] = {m.category for m in transformers.get_compatible_operation_sets()}
+    w_set: set[str] = set(only)
+    b_set: set[str] = set(skip)
 
     if w_set:
         return list(w_set - b_set)
@@ -753,7 +763,7 @@ def clean_environment(environment: Mapping[str, str], keep: Iterable[str]) -> di
     Returns:
         The variables to keep, with their values
     """
-    names = SAFE_VARIABLES.union(keep)
+    names: frozenset[str] = SAFE_VARIABLES.union(keep)
     return {k: v for k, v in environment.items() if k in names or k.startswith("LC_")}
 
 
@@ -770,9 +780,9 @@ def exception_processing(n_survivors: int, trial_results: list[MutantTrialResult
     Raises:
         SurvivingMutantException: if the number of survivors is exceeded.
     """
-    survived = report.get_reported_results(trial_results, "SURVIVED")
+    survived: ReportedMutants = report.get_reported_results(trial_results, "SURVIVED")
     if len(survived.mutants) >= n_survivors:
-        message = run.colorize_output(
+        message: str = run.colorize_output(
             f"Survivor tolerance breached: {len(survived.mutants)} / {n_survivors}", "red"
         )
         raise SurvivingMutantException(message)
@@ -804,16 +814,19 @@ def cli_args(args: Sequence[str], search_config_files: bool = True) -> argparse.
         Parsed args from ArgumentParser. The extra attribute ``set_in_file`` maps the options that
         come from a configuration file to the path of that file.
     """
-    parser = cli_parser()
+    parser: argparse.ArgumentParser = cli_parser()
     parser.set_defaults(set_in_file={})
 
     if search_config_files:
+        ini_config_file: SettingsFile
         for ini_config_file in SETTINGS_FILES:
             if ini_config_file.path.exists():
                 try:
-                    ini_config = read_ini_config(ini_config_file.path, ini_config_file.sections)
-                    ini_cli_args = parse_ini_config_with_cli(parser, ini_config, args)
-                    parsed_args = parser.parse_args(ini_cli_args)
+                    ini_config: configparser.SectionProxy = read_ini_config(
+                        ini_config_file.path, ini_config_file.sections
+                    )
+                    ini_cli_args: list[str] = parse_ini_config_with_cli(parser, ini_config, args)
+                    parsed_args: argparse.Namespace = parser.parse_args(ini_cli_args)
                     # The settings from the file come after the original arguments.
                     parsed_args.set_in_file = {
                         arg.removeprefix("--"): ini_config_file.path.resolve()
@@ -841,12 +854,15 @@ def log_commands_and_output(args: argparse.Namespace) -> None:
     Returns:
         None, logs the settings
     """
-    shown = {"testcmds": ("Test command", shlex.join(args.testcmds))}
+    shown: dict[str, tuple[str, str]] = {"testcmds": ("Test command", shlex.join(args.testcmds))}
     if args.output:
         shown["output"] = ("Report file", str(Path(args.output).resolve()))
 
+    option: str
+    name: str
+    value: str
     for option, (name, value) in shown.items():
-        file = args.set_in_file.get(option)
+        file: Any = args.set_in_file.get(option)
         LOGGER.info("%s: %s%s", name, value, f" (set in {file})" if file else "")
 
 
@@ -854,14 +870,16 @@ def cli_main() -> None:
     """Entry point to run CLI args and execute main function."""
     # Run a quick check at the beginning in case of later OS errors.
     cache.check_cache_invalidation_mode()
-    args = cli_args(sys.argv[1:])
-    previous_handlers = run.exit_on_signals()
+    args: argparse.Namespace = cli_args(sys.argv[1:])
+    previous_handlers: dict[int, Any] = run.exit_on_signals()
     try:
         main(args)
     except run.BaselineTestException as error:
         # The output of the tests is already on the screen, so a traceback would only hide it.
         sys.exit(f"\n{error}")
     finally:
+        number: int
+        handler: Any
         for number, handler in previous_handlers.items():
             signal.signal(number, handler)
 
@@ -875,7 +893,7 @@ def main(args: argparse.Namespace) -> None:
     Returns:
         None, reports output
     """
-    src_loc = get_src_location(args.src)
+    src_loc: Path = get_src_location(args.src)
 
     # set the logging level based on the debug and quiet flags in args
     # when in debug mode the test stdout is not captured by subprocess.run
@@ -888,12 +906,12 @@ def main(args: argparse.Namespace) -> None:
     log_commands_and_output(args)
     if args.cleanenv:
         # Every test command inherits the environment of this process.
-        kept = clean_environment(os.environ, args.keepenv)
+        kept: dict[str, str] = clean_environment(os.environ, args.keepenv)
         LOGGER.info("Hiding %s environment variables from the tests.", len(os.environ) - len(kept))
         os.environ.clear()
         os.environ.update(kept)
 
-    clean_runtime_1 = run.clean_trial(
+    clean_runtime_1: timedelta = run.clean_trial(
         src_loc=src_loc, test_cmds=args.testcmds, show_output=not args.quiet
     )
 
@@ -904,9 +922,9 @@ def main(args: argparse.Namespace) -> None:
         filter_codes = selected_categories(only=args.only, skip=args.skip)
 
     # Build the running configuration for the mutation trials
-    run_mode = RunMode(args.mode)
+    run_mode: RunMode = RunMode(args.mode)
 
-    config = Config(
+    config: Config = Config(
         n_locations=args.nlocations,
         exclude_files=args.exclude,
         filter_codes=filter_codes,
@@ -924,23 +942,23 @@ def main(args: argparse.Namespace) -> None:
         show_output=not args.quiet,
     )
 
-    results_summary = run.run_mutation_trials(
+    results_summary: ResultsSummary = run.run_mutation_trials(
         src_loc=src_loc, test_cmds=args.testcmds, config=config
     )
 
     # Run the pipeline with no mutations last to ensure cleared cache
-    clean_runtime_2 = run.clean_trial(
+    clean_runtime_2: timedelta = run.clean_trial(
         src_loc=src_loc, test_cmds=args.testcmds, show_output=not args.quiet
     )
 
-    runtimes = TrialTimes(
+    runtimes: TrialTimes = TrialTimes(
         clean_trial_1=clean_runtime_1,
         clean_trial_2=clean_runtime_2,
         mutation_trials=results_summary.total_runtime,
     )
 
     # create the report of results
-    cli_report = cli_summary_report(
+    cli_report: str = cli_summary_report(
         src_loc=src_loc,
         args=args,
         locs_mutated=results_summary.n_locs_mutated,
@@ -948,6 +966,8 @@ def main(args: argparse.Namespace) -> None:
         runtimes=runtimes,
     )
 
+    trial_report: str
+    display_results: DisplayResults
     trial_report, display_results = report.analyze_mutant_trials(results_summary.results)
 
     LOGGER.info("CLI Report:\n\n%s", cli_report)

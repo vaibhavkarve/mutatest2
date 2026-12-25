@@ -1,6 +1,7 @@
 """Tests for the cli module."""
 
 import argparse
+import configparser
 import contextlib
 import importlib.metadata
 import logging
@@ -9,7 +10,7 @@ import sys
 from datetime import timedelta
 from pathlib import Path
 from textwrap import dedent
-from typing import NamedTuple
+from typing import Final, NamedTuple, TextIO
 from unittest import mock
 
 import hypothesis.strategies as st
@@ -19,13 +20,14 @@ from hypothesis import given
 
 import mutatest.cli
 from mutatest import cli
-from mutatest.cli import RunMode, SurvivingMutantException, TrialTimes
-from mutatest.run import MutantTrialResult
+from mutatest.cli import ParserActionMap, RunMode, SurvivingMutantException, TrialTimes
+from mutatest.run import Config, MutantReport, MutantTrialResult, ResultsSummary
+from mutatest.tests.conftest import MockArgs
 from mutatest.transformers import CATEGORIES
 
 
 @pytest.fixture(scope="module")
-def mock_TrialTimes():
+def mock_TrialTimes() -> TrialTimes:
     """Mock Trial Time fixture for the CLI."""
     return TrialTimes(
         clean_trial_1=timedelta(days=0, seconds=6, microseconds=0),
@@ -44,9 +46,9 @@ def mock_TrialTimes():
         ("x", False, False, True, True),  # invalid entry defaults to same as 'f'
     ],
 )
-def test_RunMode(mode, bod, bos, boe, bou):
+def test_RunMode(mode: str, bod: bool, bos: bool, boe: bool, bou: bool) -> None:
     """Various run mode configurations based onv v0.1.0 settings."""
-    result = RunMode(mode)
+    result: RunMode = RunMode(mode)
 
     assert result.break_on_detection == bod
     assert result.break_on_survival == bos
@@ -54,24 +56,24 @@ def test_RunMode(mode, bod, bos, boe, bou):
     assert result.break_on_unknown == bou
 
 
-def test_get_src_location_pkg(monkeypatch):
+def test_get_src_location_pkg(monkeypatch: pytest.MonkeyPatch) -> None:
     """Mock a multiple package scenario, only the first one is used."""
 
-    def mock_find_packages(*args, **kwargs):
+    def mock_find_packages(*args: object, **kwargs: object) -> list[str]:
         return ["srcdir", "secondsrcdir"]
 
     # because I use: from setuptools import find_packages
     # therefore the mock of the imported instance
     monkeypatch.setattr(mutatest.cli, "find_packages", mock_find_packages)
 
-    result = cli.get_src_location()
+    result: Path = cli.get_src_location()
     assert result.name == "srcdir"
 
 
-def test_get_src_location_error(monkeypatch):
+def test_get_src_location_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """Mock a missing package scenario, FileNotFoundError is raised."""
 
-    def mock_find_packages(*args, **kwargs):
+    def mock_find_packages(*args: object, **kwargs: object) -> list[str]:
         return []
 
     # because I use: from setuptools import find_packages
@@ -79,19 +81,19 @@ def test_get_src_location_error(monkeypatch):
     monkeypatch.setattr(mutatest.cli, "find_packages", mock_find_packages)
 
     with pytest.raises(FileNotFoundError):
-        _ = cli.get_src_location()
+        _: Path = cli.get_src_location()
 
 
-def test_get_src_location_missing_file(monkeypatch):
+def test_get_src_location_missing_file(monkeypatch: pytest.MonkeyPatch) -> None:
     """If a missing file is passed an exception is raised."""
 
     with pytest.raises(FileNotFoundError):
-        _ = cli.get_src_location(Path("/tmp/filethatdoesnotexist/sdf/asdf/23rjsdfu.py"))
+        _: Path = cli.get_src_location(Path("/tmp/filethatdoesnotexist/sdf/asdf/23rjsdfu.py"))
 
 
-def test_get_src_location_file(monkeypatch, binop_file):
+def test_get_src_location_file(monkeypatch: pytest.MonkeyPatch, binop_file: Path) -> None:
     """If an existing file is passed it is returned without modification."""
-    result = cli.get_src_location(binop_file)
+    result: Path = cli.get_src_location(binop_file)
     assert result.resolve() == binop_file.resolve()
 
 
@@ -99,71 +101,73 @@ class MockOpSet(NamedTuple):
     category: str
 
 
-EXPECTED_CATEGORIES = ["a", "b", "c", "d", "e"]
+EXPECTED_CATEGORIES: Final[list[str]] = ["a", "b", "c", "d", "e"]
 
 
 @pytest.fixture
-def mock_get_compatible_sets(monkeypatch):
+def mock_get_compatible_sets(monkeypatch: pytest.MonkeyPatch) -> None:
     """Mock for compatible operations to return basic list of single letter values."""
 
-    def mock_comp_sets(*args, **kwargs):
-        categories = EXPECTED_CATEGORIES
+    def mock_comp_sets(*args: object, **kwargs: object) -> list[MockOpSet]:
+        categories: list[str] = EXPECTED_CATEGORIES
         return [MockOpSet(c) for c in categories]
 
     monkeypatch.setattr(mutatest.cli.transformers, "get_compatible_operation_sets", mock_comp_sets)
 
 
-def test_selected_categories_empty_lists(mock_get_compatible_sets):
+def test_selected_categories_empty_lists(mock_get_compatible_sets: None) -> None:
     """Empty lists should be the full set."""
-    result = cli.selected_categories([], [])
+    result: list[str] = cli.selected_categories([], [])
     assert sorted(result) == sorted(EXPECTED_CATEGORIES)
 
 
-def test_selected_categories_wlist(mock_get_compatible_sets):
+def test_selected_categories_wlist(mock_get_compatible_sets: None) -> None:
     """Only categories are only selections."""
-    only = ["a", "b"]
-    result = cli.selected_categories(only, [])
+    only: list[str] = ["a", "b"]
+    result: list[str] = cli.selected_categories(only, [])
     assert sorted(result) == sorted(only)
 
 
-def test_selected_categories_blist(mock_get_compatible_sets):
+def test_selected_categories_blist(mock_get_compatible_sets: None) -> None:
     """Skipped categories are the inverse selection."""
-    skipped = ["a", "b", "c"]
-    result = cli.selected_categories([], skipped)
+    skipped: list[str] = ["a", "b", "c"]
+    result: list[str] = cli.selected_categories([], skipped)
     assert sorted(result) == sorted(["d", "e"])
 
 
-def test_selected_categories_wblist(mock_get_compatible_sets):
+def test_selected_categories_wblist(mock_get_compatible_sets: None) -> None:
     """Mixing skip/only list results in the differentiated set."""
-    only = ["a", "b"]
-    skip = ["a"]
-    result = cli.selected_categories(only, skip)
+    only: list[str] = ["a", "b"]
+    skip: list[str] = ["a"]
+    result: list[str] = cli.selected_categories(only, skip)
     assert result == ["b"]
 
 
-def test_selected_categories_wblist_long(mock_get_compatible_sets):
+def test_selected_categories_wblist_long(mock_get_compatible_sets: None) -> None:
     """Mixing skip/only list results in the differentiated set if blist is longer."""
-    only = ["a", "b"]
-    skip = ["a", "d", "e"]
-    result = cli.selected_categories(only, skip)
+    only: list[str] = ["a", "b"]
+    skip: list[str] = ["a", "d", "e"]
+    result: list[str] = cli.selected_categories(only, skip)
     assert result == ["b"]
 
 
-def test_exception_raised(mock_trial_results):
+def test_exception_raised(mock_trial_results: list[MutantTrialResult]) -> None:
     """Mock trials results should have 1 survivor"""
     with pytest.raises(SurvivingMutantException):
         cli.exception_processing(1, mock_trial_results)
 
 
-def test_exception_not_raised(mock_trial_results):
+def test_exception_not_raised(mock_trial_results: list[MutantTrialResult]) -> None:
     """Mock trials results should have 1 survivor"""
     cli.exception_processing(5, mock_trial_results)
 
 
 @freeze_time("2019-01-01")
-def test_main(monkeypatch, mock_args, mock_results_summary):
+def test_main(
+    monkeypatch: pytest.MonkeyPatch, mock_args: MockArgs, mock_results_summary: ResultsSummary
+) -> None:
     """As of v0.1.0, if the report structure changes this will need to be updated."""
-    expected_final_report = dedent(
+    expected_final_report: str = dedent(
         """\
         Mutatest diagnostic summary
         ===========================
@@ -227,13 +231,13 @@ def test_main(monkeypatch, mock_args, mock_results_summary):
          - src.py: (l: 1, c: 2) - mutation from <class 'ast.Add'> to <class 'ast.Mult'>"""
     ).format_map({"src_loc": mock_args.src.resolve()})
 
-    def mock_clean_trial(*args, **kwargs):
+    def mock_clean_trial(*args: object, **kwargs: object) -> timedelta:
         return timedelta(days=0, seconds=1, microseconds=2)
 
-    def mock_run_mutation_trials(*args, **kwargs):
+    def mock_run_mutation_trials(*args: object, **kwargs: object) -> ResultsSummary:
         return mock_results_summary
 
-    def mock_cli_args(*args, **kwargs):
+    def mock_cli_args(*args: object, **kwargs: object) -> MockArgs:
         return mock_args
 
     monkeypatch.setattr(mutatest.cli.run, "clean_trial", mock_clean_trial)
@@ -244,15 +248,16 @@ def test_main(monkeypatch, mock_args, mock_results_summary):
 
     cli.cli_main()
 
+    f: TextIO
     with open(mock_args.output) as f:
-        results = f.read()
+        results: str = f.read()
         assert results == expected_final_report
 
 
-def test_expected_arg_attrs():
+def test_expected_arg_attrs() -> None:
     """With an empty list we should always get args with the specified attributes."""
-    args = cli.cli_args([])
-    expected_args = [
+    args: argparse.Namespace = cli.cli_args([])
+    expected_args: list[str] = [
         "exclude",
         "mode",
         "nlocations",
@@ -263,14 +268,17 @@ def test_expected_arg_attrs():
         "debug",
         "nocov",
     ]
+    e: str
     for e in expected_args:
         assert hasattr(args, e)
 
 
 @pytest.fixture
-def mock_parser():
+def mock_parser() -> argparse.ArgumentParser:
     """Mock parser."""
-    parser = argparse.ArgumentParser(prog="mock_parser", description=("Mock parser"))
+    parser: argparse.ArgumentParser = argparse.ArgumentParser(
+        prog="mock_parser", description=("Mock parser")
+    )
     parser.add_argument("-e", "--exclude", action="append", default=[], help="Append")
     parser.add_argument("-k", "--skip", nargs="*", default=[], help="Nargs")
     parser.add_argument("--debug", action="store_true", help="Store True.")
@@ -278,22 +286,22 @@ def mock_parser():
     return parser
 
 
-def test_get_parser_actions(mock_parser):
+def test_get_parser_actions(mock_parser: argparse.ArgumentParser) -> None:
     """Parser action types based on basic inputs."""
-    expected_actions = {
+    expected_actions: dict[str, str] = {
         "-h": "--help",
         "-e": "--exclude",
         "-k": "--skip",
         "--debug": "--debug",
     }
-    expected_types = {
+    expected_types: dict[type[argparse.Action], list[str]] = {
         argparse._HelpAction: ["help"],
         argparse._AppendAction: ["exclude"],
         argparse._StoreAction: ["skip"],
         argparse._StoreTrueAction: ["debug"],
     }
 
-    parser_actions = cli.get_parser_actions(mock_parser)
+    parser_actions: ParserActionMap = cli.get_parser_actions(mock_parser)
     assert parser_actions.actions == expected_actions
     assert parser_actions.action_types == expected_types
 
@@ -306,9 +314,9 @@ class MockINI(NamedTuple):
 
 
 @pytest.fixture
-def mock_ini_file(tmp_path):
+def mock_ini_file(tmp_path: Path) -> MockINI:
     """Basic ini file with mutatest configuration."""
-    ini_contents = dedent(
+    ini_contents: str = dedent(
         """\
     [mutatest]
     skip = ct su ix
@@ -323,11 +331,12 @@ def mock_ini_file(tmp_path):
     """
     )
 
-    ini_file = tmp_path / "testing.ini"
+    ini_file: Path = tmp_path / "testing.ini"
+    fstream: TextIO
     with open(ini_file, "w") as fstream:
         fstream.write(ini_contents)
 
-    default_args = [
+    default_args: list[str] = [
         "--skip",
         "ct",
         "su",
@@ -347,75 +356,87 @@ def mock_ini_file(tmp_path):
     return MockINI(ini_file, default_args)
 
 
-def test_read_config_key_error(mock_ini_file):
+def test_read_config_key_error(mock_ini_file: MockINI) -> None:
     """Ensure KeyError is raised if missing section from config file."""
     with pytest.raises(KeyError):
-        _ = cli.read_ini_config(mock_ini_file.ini_file, sections=["missing"])
+        _: configparser.SectionProxy = cli.read_ini_config(
+            mock_ini_file.ini_file, sections=["missing"]
+        )
 
 
 @pytest.mark.parametrize("section", ["mutatest", "tool:mutatest"])
-def test_read_setup_cfg_missing_mutatest_ini(tmp_path, section, monkeypatch):
+def test_read_setup_cfg_missing_mutatest_ini(
+    tmp_path: Path, section: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Setup.cfg will support both [mutatest] and [tool:mutatest] sections."""
-    ini_contents = dedent(
+    ini_contents: str = dedent(
         f"""\
     [{section}]
     only = ct su ix"""
     )
 
-    expected = ["ct", "su", "ix"]
+    expected: list[str] = ["ct", "su", "ix"]
 
+    fstream: TextIO
     with open(tmp_path / "setup.cfg", "w") as fstream:
         fstream.write(ini_contents)
 
     monkeypatch.chdir(tmp_path)
-    result = cli.cli_args([])
+    result: argparse.Namespace = cli.cli_args([])
     print(result.__dict__)
 
     assert len(result.only) == 3
+    r: str
+    e: str
     for r, e in zip(result.only, expected, strict=True):
         assert r == e
 
 
 @pytest.mark.parametrize("section", ["mutatest", "tool:mutatest"])
-def test_search_file_order_bad_key_mutatest_ini(tmp_path, section, monkeypatch):
+def test_search_file_order_bad_key_mutatest_ini(
+    tmp_path: Path, section: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Ensuring the search hierarchy works, if the mutatest.ini is configured without the
     required [mutatest] key, the setup.cfg is searched next for each key type.
     """
-    f1 = "[mypy]\nmval=123"
-    f2 = f"[isort]\nival=456\n\n[{section}]\nmode=sd"
+    f1: str = "[mypy]\nmval=123"
+    f2: str = f"[isort]\nival=456\n\n[{section}]\nmode=sd"
 
-    write_order = ["mutatest.ini", "setup.cfg"]
+    write_order: list[str] = ["mutatest.ini", "setup.cfg"]
 
+    fp: str
+    contents: str
     for fp, contents in zip(write_order, [f1, f2], strict=True):
+        fstream: TextIO
         with open(tmp_path / fp, "w") as fstream:
             fstream.write(contents)
 
     monkeypatch.chdir(tmp_path)
-    result = cli.cli_args([])
+    result: argparse.Namespace = cli.cli_args([])
 
     assert result.mode == "sd"
 
 
-def test_read_ini_config_keys(mock_ini_file):
+def test_read_ini_config_keys(mock_ini_file: MockINI) -> None:
     """Ensure the keys align to the mock from reading the file."""
-    section = cli.read_ini_config(mock_ini_file.ini_file)
-    expected_keys = ["skip", "exclude", "mode", "rseed", "testcmds", "debug", "nocov"]
-    result = [k for k in section]
+    section: configparser.SectionProxy = cli.read_ini_config(mock_ini_file.ini_file)
+    expected_keys: list[str] = ["skip", "exclude", "mode", "rseed", "testcmds", "debug", "nocov"]
+    result: list[str] = [k for k in section]
     assert result == expected_keys
 
 
-def test_parse_ini_config_with_cli_empty(mock_ini_file):
+def test_parse_ini_config_with_cli_empty(mock_ini_file: MockINI) -> None:
     """With default empty args the ini file should be the only values"""
-    config = cli.read_ini_config(mock_ini_file.ini_file)
-    parser = cli.cli_parser()
-    result = cli.parse_ini_config_with_cli(parser, config, [])
+    config: configparser.SectionProxy = cli.read_ini_config(mock_ini_file.ini_file)
+    parser: argparse.ArgumentParser = cli.cli_parser()
+    result: list[str] = cli.parse_ini_config_with_cli(parser, config, [])
     assert result == mock_ini_file.args
 
 
-def test_parse_ini_config_with_cli_overrides(mock_ini_file):
+def test_parse_ini_config_with_cli_overrides(mock_ini_file: MockINI) -> None:
     """Input from the CLI will override the values from the ini file."""
-    override = ["--skip", "aa", "-m", "s", "-r", "314", "--debug"]
-    expected = [
+    override: list[str] = ["--skip", "aa", "-m", "s", "-r", "314", "--debug"]
+    expected: list[str] = [
         "--skip",
         "aa",
         "--mode",
@@ -430,9 +451,9 @@ def test_parse_ini_config_with_cli_overrides(mock_ini_file):
         "--testcmds",
         "pytest -m 'not slow'",
     ]
-    config = cli.read_ini_config(mock_ini_file.ini_file)
-    parser = cli.cli_parser()
-    result = cli.parse_ini_config_with_cli(parser, config, override)
+    config: configparser.SectionProxy = cli.read_ini_config(mock_ini_file.ini_file)
+    parser: argparse.ArgumentParser = cli.cli_parser()
+    result: list[str] = cli.parse_ini_config_with_cli(parser, config, override)
     assert result == expected
 
 
@@ -442,23 +463,25 @@ def test_parse_ini_config_with_cli_overrides(mock_ini_file):
 
 
 # no arguments, so no given assumption
-def test_cli_epilog_invariant():
+def test_cli_epilog_invariant() -> None:
     """Property:
     1. cli-epilog always returns a string value for screen printing
     """
-    result = cli.cli_epilog()
+    result: str = cli.cli_epilog()
     assert isinstance(result, str)
     assert len(result) > 1
 
 
 @given(st.integers(), st.integers())
-def test_cli_summary_report_invariant(mock_args, mock_TrialTimes, lm, li):
+def test_cli_summary_report_invariant(
+    mock_args: MockArgs, mock_TrialTimes: TrialTimes, lm: int, li: int
+) -> None:
     """Property:
     1. cli_summary report returns a valid string without errors given any set of integers for
     locs_mutated and locs_identified.
     """
 
-    results = cli.cli_summary_report(
+    results: str = cli.cli_summary_report(
         src_loc=Path("file.py"),
         args=mock_args,
         locs_mutated=lm,
@@ -472,16 +495,17 @@ def test_cli_summary_report_invariant(mock_args, mock_TrialTimes, lm, li):
 
 @pytest.mark.parametrize("n", ["--nlocations", "-n", "-rseed", "-r"])
 @given(st.integers(max_value=-1))
-def test_syserror_negative_n_and_rseed(n, i):
+def test_syserror_negative_n_and_rseed(n: str, i: int) -> None:
     """Property:
     1. Given a negative n-value a SystemExit is raised.
     """
     with pytest.raises(SystemExit):
-        _ = cli.cli_args([n, f"{i}"])
+        _: argparse.Namespace = cli.cli_args([n, f"{i}"])
 
 
-def test_find_packages(tmp_path):
+def test_find_packages(tmp_path: Path) -> None:
     """Packages are sorted by name, and folders of tests come last."""
+    name: str
     for name in ["zebra", "tests", "apple", "not-a-package"]:
         (tmp_path / name).mkdir()
         (tmp_path / name / "__init__.py").touch()
@@ -490,9 +514,9 @@ def test_find_packages(tmp_path):
     assert cli.find_packages(tmp_path) == ["apple", "zebra", "tests"]
 
 
-def test_help_names_version_license_and_authors():
+def test_help_names_version_license_and_authors() -> None:
     """The help text credits the original author and the maintainer."""
-    text = cli.cli_parser().format_help()
+    text: str = cli.cli_parser().format_help()
 
     assert f"Version: {importlib.metadata.version('mutatest2')}" in text
     assert "License: MIT" in text
@@ -509,17 +533,19 @@ def test_help_names_version_license_and_authors():
         (["--skip", "bn", "zz"], "must only hold valid categories"),
     ],
 )
-def test_invalid_arguments_stop_with_a_message(arguments, message, capsys):
+def test_invalid_arguments_stop_with_a_message(
+    arguments: list[str], message: str, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Invalid values are reported by the parser."""
     with pytest.raises(SystemExit):
         cli.cli_args(arguments, search_config_files=False)
     assert message in capsys.readouterr().err
 
 
-def test_constrained_float_action_maximum(capsys):
+def test_constrained_float_action_maximum(capsys: pytest.CaptureFixture[str]) -> None:
     """The maximum is checked, and a value in range is stored."""
-    parser = argparse.ArgumentParser()
-    action = cli.get_constrained_float_action(max_val=2)
+    parser: argparse.ArgumentParser = argparse.ArgumentParser()
+    action: type[argparse.Action] = cli.get_constrained_float_action(max_val=2)
     parser.add_argument("--number", type=float, action=action)
 
     assert parser.parse_args(["--number", "2"]).number == 2
@@ -528,40 +554,47 @@ def test_constrained_float_action_maximum(capsys):
     assert "must be no greater than 2" in capsys.readouterr().err
 
 
-def test_ini_flags_are_added_when_true(tmp_path, monkeypatch):
+def test_ini_flags_are_added_when_true(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A flag in the config file is on only if it is set to true."""
     (tmp_path / "mutatest.ini").write_text("[mutatest]\nparallel = yes\ndebug = no\n")
     monkeypatch.chdir(tmp_path)
 
-    args = cli.cli_args([])
+    args: argparse.Namespace = cli.cli_args([])
 
     assert args.parallel
     assert not args.debug
 
 
-def test_main_passes_categories_and_checks_survivors(monkeypatch, mock_args, mock_results_summary):
+def test_main_passes_categories_and_checks_survivors(
+    monkeypatch: pytest.MonkeyPatch, mock_args: MockArgs, mock_results_summary: ResultsSummary
+) -> None:
     """The categories reach the trials, no report is written, and survivors raise."""
-    configs = []
+    configs: list[Config] = []
 
-    def mock_run_mutation_trials(src_loc, test_cmds, config):
+    def mock_run_mutation_trials(
+        src_loc: Path, test_cmds: list[str], config: Config
+    ) -> ResultsSummary:
         configs.append(config)
         return mock_results_summary
 
     monkeypatch.setattr(mutatest.cli.run, "clean_trial", lambda **kwargs: timedelta(seconds=3))
     monkeypatch.setattr(mutatest.cli.run, "run_mutation_trials", mock_run_mutation_trials)
-    args = mock_args._replace(only=["bn", "cp"], skip=["cp"], output=None, exception=1)
+    args: MockArgs = mock_args._replace(only=["bn", "cp"], skip=["cp"], output=None, exception=1)
 
     with pytest.raises(SurvivingMutantException):
         cli.main(args)
 
+    config: Config
     [config] = configs
     assert config.filter_codes == ["bn"]
     assert config.max_runtime == mock_args.timeout_factor * 3
 
 
-def test_valid_arguments_are_stored():
+def test_valid_arguments_are_stored() -> None:
     """Values that pass the checks are kept. Naming no category is the same as the default."""
-    args = cli.cli_args(["--nlocations", "7", "--only", "--skip", "bn"], search_config_files=False)
+    args: argparse.Namespace = cli.cli_args(
+        ["--nlocations", "7", "--only", "--skip", "bn"], search_config_files=False
+    )
 
     assert args.nlocations == 7
     assert args.only == []
@@ -574,12 +607,19 @@ def test_valid_arguments_are_stored():
     ids=["neither", "only", "skip"],
 )
 def test_main_filters_categories_only_if_asked(
-    monkeypatch, mock_args, mock_results_summary, only, skip, expected
-):
+    monkeypatch: pytest.MonkeyPatch,
+    mock_args: MockArgs,
+    mock_results_summary: ResultsSummary,
+    only: list[str],
+    skip: list[str],
+    expected: list[str],
+) -> None:
     """Without a choice of categories there is no filter."""
-    configs = []
+    configs: list[Config] = []
 
-    def mock_run_mutation_trials(src_loc, test_cmds, config):
+    def mock_run_mutation_trials(
+        src_loc: Path, test_cmds: list[str], config: Config
+    ) -> ResultsSummary:
         configs.append(config)
         return mock_results_summary
 
@@ -592,32 +632,35 @@ def test_main_filters_categories_only_if_asked(
 
 
 @pytest.mark.parametrize("survivors, tolerance, stops", [(1, 2, False), (2, 2, True), (3, 2, True)])
-def test_survivor_tolerance(survivors, tolerance, stops, mock_Mutant):
+def test_survivor_tolerance(
+    survivors: int, tolerance: int, stops: bool, mock_Mutant: MutantReport
+) -> None:
     """The run fails from the given number of survivors on."""
-    results = [MutantTrialResult(mock_Mutant, return_code=0)] * survivors
+    results: list[MutantTrialResult] = [MutantTrialResult(mock_Mutant, return_code=0)] * survivors
 
     with pytest.raises(SurvivingMutantException) if stops else contextlib.nullcontext():
         cli.exception_processing(tolerance, results)
 
 
-def test_summary_shows_a_partial_sample(mock_args, mock_TrialTimes):
+def test_summary_shows_a_partial_sample(mock_args: MockArgs, mock_TrialTimes: TrialTimes) -> None:
     """The share of locations is a percentage with two decimals."""
-    text = cli.cli_summary_report(Path("src"), mock_args, 1, 3, mock_TrialTimes)
+    text: str = cli.cli_summary_report(Path("src"), mock_args, 1, 3, mock_TrialTimes)
     assert "Location sample coverage: 33.33 %" in text
 
 
-def test_timeout_factor_limits():
+def test_timeout_factor_limits() -> None:
     """The limits themselves are allowed."""
     assert cli.cli_args(["--timeout_factor", "1"], search_config_files=False).timeout_factor == 1
 
-    parser = argparse.ArgumentParser()
-    action = cli.get_constrained_float_action(min_val=1, max_val=3)
+    parser: argparse.ArgumentParser = argparse.ArgumentParser()
+    action: type[argparse.Action] = cli.get_constrained_float_action(min_val=1, max_val=3)
     parser.add_argument("--number", type=float, action=action)
+    value: str
     for value in ["1", "2", "3"]:
         assert parser.parse_args(["--number", value]).number == float(value)
 
 
-def test_config_files_can_be_ignored(tmp_path, monkeypatch):
+def test_config_files_can_be_ignored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The config file is not read if it is turned off."""
     (tmp_path / "mutatest.ini").write_text("[mutatest]\nparallel = yes\n")
     monkeypatch.chdir(tmp_path)
@@ -634,49 +677,69 @@ def test_config_files_can_be_ignored(tmp_path, monkeypatch):
         (["--cleanenv", "--keepenv", "NEEDED"], {"NEEDED", "LC_ALL", "PATH"}),
     ],
 )
-def test_clean_environment_hides_variables_from_the_tests(options, expected, tmp_path, monkeypatch):
+def test_clean_environment_hides_variables_from_the_tests(
+    options: list[str], expected: set[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Both the runs without a mutant and the trials see only the variables that are kept."""
     monkeypatch.chdir(tmp_path)
     Path("source.py").write_text("a = 1 < 2\n")
     Path("command.py").write_text(
         "import os, sys\nwith open('names.txt', 'a') as f:\n    print(*os.environ, file=f)\n"
     )
-    environment = {"SECRET": "1", "NEEDED": "1", "LC_ALL": "C", "PATH": os.environ["PATH"]}
-    command = f'"{Path(sys.executable).as_posix()}" command.py'
+    environment: dict[str, str] = {
+        "SECRET": "1",
+        "NEEDED": "1",
+        "LC_ALL": "C",
+        "PATH": os.environ["PATH"],
+    }
+    command: str = f'"{Path(sys.executable).as_posix()}" command.py'
     with mock.patch.dict(os.environ, environment):  # Restores all variables afterwards.
         cli.main(cli.cli_args(["-s", "source.py", "-t", command, "-n", "1", *options]))
 
-    runs = [set(line.split()) for line in Path("names.txt").read_text().splitlines()]
+    runs: list[set[str]] = [
+        set(line.split()) for line in Path("names.txt").read_text().splitlines()
+    ]
     assert len(runs) == 3
+    names: set[str]
     for names in runs:
         assert names & set(environment) == expected
 
 
-def test_variables_to_keep_can_be_set_in_a_file(tmp_path, monkeypatch):
+def test_variables_to_keep_can_be_set_in_a_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.chdir(tmp_path)
     Path("mutatest.ini").write_text("[mutatest]\ncleanenv = yes\nkeepenv =\n    ONE\n    TWO\n")
-    args = cli.cli_args([])
+    args: argparse.Namespace = cli.cli_args([])
     assert args.cleanenv
     assert args.keepenv == ["ONE", "TWO"]
 
 
-def test_failing_tests_stop_the_run_with_a_message(tmp_path, monkeypatch, capfd):
+def test_failing_tests_stop_the_run_with_a_message(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
     """The user sees why the run stopped, without a traceback."""
     monkeypatch.chdir(tmp_path)
     Path("source.py").touch()
-    command = f'"{Path(sys.executable).as_posix()}" -c "exit(7)"'
+    command: str = f'"{Path(sys.executable).as_posix()}" -c "exit(7)"'
     monkeypatch.setattr(sys, "argv", ["mutatest", "-s", "source.py", "-t", command])
 
+    stop: pytest.ExceptionInfo[SystemExit]
     with pytest.raises(SystemExit) as stop:
         cli.cli_main()
 
-    message = str(stop.value)
+    message: str = str(stop.value)
     assert "tests fail without any mutation (exit code 7)" in message
     assert message.endswith("-c 'exit(7)'")
 
 
 @pytest.mark.parametrize("options", [[], ["--testcmds", "pytest"]])
-def test_settings_that_come_from_a_file_are_shown(options, tmp_path, monkeypatch, caplog):
+def test_settings_that_come_from_a_file_are_shown(
+    options: list[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """Somebody else may have written the file, so show which command it is about to run."""
     monkeypatch.chdir(tmp_path)
     Path("mutatest.ini").write_text("[mutatest]\ntestcmds = rm -r 'my files'\noutput = notes.txt\n")
@@ -684,15 +747,17 @@ def test_settings_that_come_from_a_file_are_shown(options, tmp_path, monkeypatch
 
     cli.log_commands_and_output(cli.cli_args(options))
 
-    source = f" (set in {tmp_path.resolve() / 'mutatest.ini'})"
+    source: str = f" (set in {tmp_path.resolve() / 'mutatest.ini'})"
     assert caplog.messages == [
         "Test command: pytest" if options else f"Test command: rm -r 'my files'{source}",
         f"Report file: {Path('notes.txt').resolve()}{source}",
     ]
 
 
-def test_settings_are_shown_before_the_first_test_run(mock_args, monkeypatch, caplog):
-    def stop(**kwargs):
+def test_settings_are_shown_before_the_first_test_run(
+    mock_args: MockArgs, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def stop(**kwargs: object) -> None:
         raise KeyboardInterrupt
 
     monkeypatch.setattr(mutatest.cli.run, "clean_trial", stop)
@@ -702,21 +767,29 @@ def test_settings_are_shown_before_the_first_test_run(mock_args, monkeypatch, ca
     assert "Test command: pytest" in caplog.messages
 
 
-def test_nothing_comes_from_a_file_without_a_file():
+def test_nothing_comes_from_a_file_without_a_file() -> None:
     assert cli.cli_args(["-n", "3"], search_config_files=False).set_in_file == {}
 
 
 @pytest.mark.parametrize("exit_code", [0, 7])
 @pytest.mark.parametrize("parallel", [False, True])
 def test_quiet_run_prints_neither_the_command_nor_its_output(
-    exit_code, parallel, tmp_path, monkeypatch, capfd
-):
+    exit_code: int,
+    parallel: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
     """Both can contain secrets, which would end up in the logs of a CI service."""
     monkeypatch.chdir(tmp_path)
     Path("source.py").write_text("a = 1 + 2\n")
-    code = f"import sys; print('printed'); print('printed', file=sys.stderr); sys.exit({exit_code})"
-    command = f'"{Path(sys.executable).as_posix()}" -c "{code}" password'
-    options = ["-s", "source.py", "-t", command, "-n", "1", "--nocov"] + ["--parallel"] * parallel
+    code: str = (
+        f"import sys; print('printed'); print('printed', file=sys.stderr); sys.exit({exit_code})"
+    )
+    command: str = f'"{Path(sys.executable).as_posix()}" -c "{code}" password'
+    options: list[str] = ["-s", "source.py", "-t", command, "-n", "1", "--nocov"] + [
+        "--parallel"
+    ] * parallel
 
     # Without this, pytest's own handler stays in place and nothing sets the level.
     monkeypatch.setattr(logging.root, "handlers", [])
@@ -725,6 +798,7 @@ def test_quiet_run_prints_neither_the_command_nor_its_output(
     monkeypatch.setattr(sys.stderr, "isatty", lambda: True)
     monkeypatch.setattr(sys, "argv", ["mutatest", "--quiet", *options])
     if exit_code:
+        stop: pytest.ExceptionInfo[SystemExit]
         with pytest.raises(SystemExit) as stop:
             cli.cli_main()
         assert "exit code 7" in str(stop.value)
@@ -736,7 +810,7 @@ def test_quiet_run_prints_neither_the_command_nor_its_output(
     assert capfd.readouterr() == ("", "")
 
 
-def test_quiet_and_debug_exclude_each_other(capsys):
+def test_quiet_and_debug_exclude_each_other(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit):
         cli.cli_args(["--quiet", "--debug"], search_config_files=False)
     assert "not allowed with" in capsys.readouterr().err
