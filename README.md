@@ -19,19 +19,20 @@
   <a href="https://github.com/astral-sh/ty"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ty/main/assets/badge/v0.json" alt="Checked with ty"></a>
   <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json" alt="Linted with Ruff"></a>
   <a href="https://github.com/astral-sh/uv"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json" alt="Managed with uv"></a>
-  <a href="https://0rwx.com/"><img src="https://github.com/vaibhavkarve/mutatest2/raw/main/docs/assets/ai-w.png" width="20" height="20" alt="AI:W, AI collaboration"></a>
+  <a href="https://0rwx.com/"><img src="https://github.com/vaibhavkarve/mutatest2/raw/main/docs/assets/ai-x.png" width="20" height="20" alt="AI:X, AI made"></a>
 </p>
 
 <div align="center">
 <table>
   <tr>
     <td align="center" width="96">
-      <a href="https://0rwx.com/"><img src="https://github.com/vaibhavkarve/mutatest2/raw/main/docs/assets/ai-w.png" width="80" height="80" alt="AI:W, AI collaboration"></a>
+      <a href="https://0rwx.com/"><img src="https://github.com/vaibhavkarve/mutatest2/raw/main/docs/assets/ai-x.png" width="80" height="80" alt="AI:X, AI made"></a>
     </td>
     <td>
-      <b>Written by a human, now maintained with AI.</b><br>
-      The original library was written by hand, by Evan Kepner. Every new feature and idea is still chosen and shaped by a person.<br>
-      AI now writes most new code, and a person reviews every line before it is merged.
+      <b>First written by a human, now made with AI.</b><br>
+      The original library was written by hand, by Evan Kepner. In this fork, a person directs the AI and gives each pull request a quick read, but does not review every line.<br>
+      For correctness, the fork relies on thorough testing: 100% line and branch coverage, property-based tests, and <a href="https://vaibhavkarve.github.io/mutatest2/self-test/">mutation testing with itself</a>.<br>
+      <b>Use this package at your own risk.</b> Tests can miss bugs, and it comes <a href="https://github.com/vaibhavkarve/mutatest2/blob/main/LICENSE">without warranty</a>. It also runs altered copies of your code, so read <a href="https://vaibhavkarve.github.io/mutatest2/usage/#run-it-safely">how to run it safely</a> first.
     </td>
   </tr>
 </table>
