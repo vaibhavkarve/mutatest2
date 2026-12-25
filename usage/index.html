@@ -1317,9 +1317,10 @@ and <code>HOME</code>, and no others. Name each other variable that they need wi
 <p><code>--cleanenv</code> doesn't protect files, so tokens that are stored in your home folder can still be read.</p>
 <h2 id="choose-what-to-mutate">Choose what to mutate<a class="headerlink" href="#choose-what-to-mutate" title="Permanent link">&para;</a></h2>
 <p>By default, mutatest2 looks for packages in the current folder and takes the first in alphabetical
-order. It skips files whose names start with <code>test_</code> or end with <code>_test</code>.</p>
+order. It skips test code: files whose names start with <code>test_</code> or end with <code>_test</code>, <code>conftest.py</code>, and
+folders named <code>test</code> or <code>tests</code>. If such a folder holds code that you want to mutate, give it as <code>--src</code>.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>mutatest2<span class="w"> </span>--src<span class="w"> </span>shop/prices.py<span class="w">                  </span><span class="c1"># one file</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>mutatest2<span class="w"> </span>--src<span class="w"> </span>shop<span class="w"> </span>--exclude<span class="w"> </span>shop/legacy.py<span class="w">   </span><span class="c1"># leave out a file; repeat for more</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>mutatest2<span class="w"> </span>--src<span class="w"> </span>shop<span class="w"> </span>--exclude<span class="w"> </span>shop/legacy.py<span class="w">   </span><span class="c1"># leave out a file or a folder; repeat for more</span>
 <a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>mutatest2<span class="w"> </span>--only<span class="w"> </span>cp<span class="w"> </span>bl<span class="w">                          </span><span class="c1"># only comparisons and and/or</span>
 <a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>mutatest2<span class="w"> </span>--skip<span class="w"> </span>ct<span class="w">                             </span><span class="c1"># everything except constants</span>
 </code></pre></div>
@@ -1661,7 +1662,7 @@ anything:</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 18:25:31 UTC">December 25, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 18:25:30 UTC">December 25, 2026</span>
   </span>
 
     
