@@ -158,10 +158,15 @@ def run_selected_tests(
     genome: Genome,
     target_idx: LocIndex,
     *args: Any,
+    passes_unchanged: Callable[[frozenset[str]], bool] | None = None,
 ) -> Any:
     """Run a trial with only the tests that reach its location, if they are known.
 
     With the first two arguments set, this takes the place of the trial runner.
+
+    A test may need another test that runs before it. Without that one it fails, whether there is a
+    mutant or not. So if the tests don't pass, this can check them on the unchanged code. If they
+    fail there too, the trial runs again with all tests.
 
     Args:
         trial_runner: the function that runs the trial
@@ -169,6 +174,8 @@ def run_selected_tests(
         genome: the genome to mutate
         target_idx: the mutation location
         args: the other arguments of the trial runner
+        passes_unchanged: tells whether some tests pass on the unchanged code, called in a block of
+            ``only_run`` for these tests. None to trust the result.
 
     Returns:
         The result of the trial runner
@@ -181,4 +188,9 @@ def run_selected_tests(
 
     LOGGER.debug("Running %s tests for %s", len(selected), target_idx)
     with only_run(selected):
-        return trial_runner(genome, target_idx, *args)
+        result: Any = trial_runner(genome, target_idx, *args)
+        if result.return_code == 0 or passes_unchanged is None or passes_unchanged(selected):
+            return result
+
+    LOGGER.info("The selected tests fail without a mutant too. Running all tests for this trial.")
+    return trial_runner(genome, target_idx, *args)

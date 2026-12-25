@@ -104,7 +104,8 @@ goal.
 
 ```mermaid
 flowchart TB
-    A[Run the tests once, unchanged] --> B[Parse the source files into syntax trees]
+    A[Run the tests once, unchanged] --> L[Check that the tests load code from the cache]
+    L --> B[Parse the source files into syntax trees]
     B --> C[List the locations that can change]
     C --> D[Take a random sample]
     D --> E[Change one operation in a copy of the tree]
