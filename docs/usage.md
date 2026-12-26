@@ -189,6 +189,9 @@ The two-letter codes are:
     - Calls that write a log message, such as `logger.info(...)`, are not mutated, because few tests should
       check them. An `if` that only decides whether to log is skipped too. mutatest2 knows loggers by
       their names, such as `log`, `logger` and `logging`.
+    - A `None` that is the default of a parameter, or the value of an annotated variable, is left alone
+      if the type hint has no `bool`, `Any` or `object`. In `path: Path | None = None`, a type checker
+      rejects `True` and `False`.
     - The conditions `TYPE_CHECKING` and `__name__ == "__main__"` are not mutated, because they are the
       same in every test run. The code below `if TYPE_CHECKING:` never runs, so it is skipped too.
     - In a chain such as `a < b < c`, only the first operator is mutated.
