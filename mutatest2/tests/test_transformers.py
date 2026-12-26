@@ -367,6 +367,56 @@ def test_other_subscripts_are_not_index_targets(index: str) -> None:
     assert mast.locs == set()
 
 
+@pytest.mark.parametrize(
+    "condition, body_runs",
+    [
+        ("TYPE_CHECKING", False),
+        ("typing.TYPE_CHECKING", False),
+        ("not TYPE_CHECKING", True),
+        ("__name__ == '__main__'", True),
+        ("'__main__' == __name__", True),
+        ("__name__ != '__main__'", True),
+    ],
+)
+def test_guards_are_not_mutated(condition: str, body_runs: bool) -> None:
+    source: str = f"if {condition}:\n    a = 1 + 2\nelse:\n    b = 1 + 2"
+    tree: ast.Module = ast.parse(source)
+    mast: MutateAST = MutateAST(readonly=True)
+    mast.visit(tree)
+    assert {(loc.ast_class, loc.lineno) for loc in mast.locs} == (
+        {("BinOp", 2), ("BinOp", 4)} if body_runs else {("BinOp", 4)}
+    )
+    assert ast.unparse(tree) == source
+
+    target: LocIndex
+    for target in mast.locs:
+        mutant: ast.AST = MutateAST(target_idx=target, mutation=ast.Sub).visit(ast.parse(source))
+        lines: list[str] = source.split("\n")
+        lines[target.lineno - 1] = lines[target.lineno - 1].replace("+", "-")
+        assert ast.unparse(mutant) == "\n".join(lines)
+
+
+@pytest.mark.parametrize(
+    "condition",
+    [
+        "CHECKING",
+        "typing.CHECKING",
+        "typing.X_CHECKING",
+        "not a",
+        "a == '__main__'",
+        "__name__ == 'a'",
+        "__name__ == __main__ == a",
+        "__name__ < '__main__'",
+        "-TYPE_CHECKING",
+        "TYPE_CHECKING or a",
+    ],
+)
+def test_similar_conditions_are_mutated(condition: str) -> None:
+    mast: MutateAST = MutateAST(readonly=True)
+    mast.visit(ast.parse(f"if {condition}:\n    a = 1 + 2"))
+    assert {"If", "BinOp"} <= {loc.ast_class for loc in mast.locs}
+
+
 def test_true_as_an_index_is_a_constant() -> None:
     """``True`` is a whole number in Python, but it has a category of its own."""
     mast: MutateAST = MutateAST(readonly=True)
