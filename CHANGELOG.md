@@ -5,6 +5,14 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.4.0 (2026-12-26)
+
+Results change in this version:
+
+- A mutant whose failed test leaves a thread behind counts as `DETECTED`. It used to end at the time
+  limit and count as `TIMEOUT`. For this, mutatest2 adds a small pytest plugin to the trials, which
+  ends Python in this case. Exit hooks then don't run for that trial.
+
 ### 5.3.3 (2026-12-26)
 
 - Add --spread to sample locations from every file in turn.
