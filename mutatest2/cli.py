@@ -6,6 +6,7 @@ main trial routine - clean trials, mutations trials, reporting results.
 
 import argparse
 import configparser
+import contextlib
 import importlib.metadata
 import itertools
 import logging
@@ -24,7 +25,7 @@ from textwrap import dedent
 from typing import Any, Final, NamedTuple
 
 import mutatest2
-from mutatest2 import cache, report, run, transformers
+from mutatest2 import cache, pytest_plugin, report, run, selection, transformers
 from mutatest2.report import DisplayResults, ReportedMutants
 from mutatest2.run import Config, MutantTrialResult, ResultsSummary
 from mutatest2.transformers import MutationOpSet
@@ -1062,7 +1063,7 @@ def cli_main() -> None:
             signal.signal(number, handler)
 
 
-def stop_at_first_failure(run_tests: Callable[[], timedelta]) -> timedelta:
+def stop_at_first_failure(run_tests: Callable[[], timedelta], more_options: str = "") -> timedelta:
     """Make pytest stop at the first failure from now on, and leave its cache folder alone.
 
     One failure is enough to detect a mutant. The options go into the environment of this process,
@@ -1070,6 +1071,7 @@ def stop_at_first_failure(run_tests: Callable[[], timedelta]) -> timedelta:
 
     Args:
         run_tests: runs the unchanged tests, to check that they pass with the options
+        more_options: other options for pytest to add
 
     Returns:
         The time that the tests took
@@ -1078,15 +1080,17 @@ def stop_at_first_failure(run_tests: Callable[[], timedelta]) -> timedelta:
         BaselineTestException: if the tests don't pass without the options either.
     """
     before: str = os.environ.get(PYTEST_OPTIONS, "")
-    os.environ[PYTEST_OPTIONS] = f"{before} -x -p no:cacheprovider".strip()
+    options: str = f"-x -p no:cacheprovider {more_options}".strip()
+    os.environ[PYTEST_OPTIONS] = f"{before} {options}".strip()
     try:
         return run_tests()
     except run.BaselineTestException:
         # Some tests need the cache of pytest, or start pytest themselves and expect failures.
         os.environ[PYTEST_OPTIONS] = before
         LOGGER.info(
-            "The tests fail when pytest gets the options -x and -p no:cacheprovider. "
-            "Running them again without these options."
+            "The tests fail when pytest gets the options %s. "
+            "Running them again without these options.",
+            options,
         )
         return run_tests()
 
@@ -1123,16 +1127,19 @@ def main(args: argparse.Namespace) -> None:
     if args.parallel:
         warm_cache = run.PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
     try:
-        clean_runtime: timedelta = stop_at_first_failure(
-            lambda: run.first_test_run(
-                src_loc=src_loc,
-                test_cmds=args.testcmds,
-                show_output=not args.quiet,
-                # A percentage usually gives more locations than there are processors.
-                n_locations=args.nlocations if percentage is None else sys.maxsize,
-                warm_cache=warm_cache,
+        test_times: dict[str, float] = {}
+        with selection.record_times(test_times) if args.select else contextlib.nullcontext():
+            clean_runtime: timedelta = stop_at_first_failure(
+                lambda: run.first_test_run(
+                    src_loc=src_loc,
+                    test_cmds=args.testcmds,
+                    show_output=not args.quiet,
+                    # A percentage usually gives more locations than there are processors.
+                    n_locations=args.nlocations if percentage is None else sys.maxsize,
+                    warm_cache=warm_cache,
+                ),
+                more_options=f"-p {pytest_plugin.__name__}" if args.select else "",
             )
-        )
 
         # Run the mutation trials based on the input argument
         # set categories if present
@@ -1159,6 +1166,8 @@ def main(args: argparse.Namespace) -> None:
             multi_processing=args.parallel,
             warm_cache=warm_cache,
             select_tests=args.select,
+            clean_runtime=clean_runtime.total_seconds(),
+            test_times=test_times,
             show_progress=not args.quiet,
             show_output=not args.quiet,
         )

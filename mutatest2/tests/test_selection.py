@@ -1,9 +1,12 @@
 """Tests for the selection of tests and the pytest plugin."""
 
 import ast
+import json
 import os
+import shlex
 import subprocess
 import sys
+from collections.abc import Callable, Mapping
 from multiprocessing.pool import ThreadPool
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,7 +16,7 @@ from unittest import mock
 import pytest
 from coverage import CoverageData
 
-from mutatest2 import pytest_plugin, selection
+from mutatest2 import cli, pytest_plugin, run, selection
 from mutatest2.api import Genome, GenomeGroup
 from mutatest2.run import Config, ResultsSummary, run_mutation_trials
 from mutatest2.transformers import LocIndex
@@ -302,6 +305,96 @@ def test_plugin_turns_off_coverage(monkeypatch: pytest.MonkeyPatch) -> None:
     config.pluginmanager.get_plugin.return_value = coverage
     pytest_plugin.pytest_configure(config)
     assert coverage.options.no_cov
+
+
+@pytest.mark.parametrize("worker", [False, True])
+@pytest.mark.parametrize("wanted", [False, True])
+def test_plugin_writes_the_times_of_the_tests(
+    worker: bool, wanted: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only the main process writes them, and only the time of the test itself counts."""
+    monkeypatch.setattr(pytest_plugin, "TIMES", {})
+    file: Path = tmp_path / "times.json"
+    if wanted:
+        monkeypatch.setenv(pytest_plugin.TIMES_FILE, str(file))
+    else:
+        monkeypatch.delenv(pytest_plugin.TIMES_FILE, raising=False)
+
+    phase: str
+    for phase in ["setup", "call", "teardown"]:
+        pytest_plugin.pytest_runtest_logreport(
+            SimpleNamespace(nodeid="a", when=phase, duration=2.5 if phase == "call" else 7)
+        )
+    config: SimpleNamespace = SimpleNamespace(workerinput={}) if worker else SimpleNamespace()
+    pytest_plugin.pytest_sessionfinish(SimpleNamespace(config=config))
+
+    if wanted and not worker:
+        assert json.loads(file.read_text()) == {"a": 2.5}
+    assert len(list(tmp_path.iterdir())) == (wanted and not worker)
+
+
+@pytest.mark.parametrize(
+    "tests, times, limit, expected",
+    [
+        # All tests take 20 seconds, of which 2 are not in a test.
+        ({"a"}, {"a": 6, "b": 12}, 100, 40),
+        ({"a", "b"}, {"a": 6, "b": 12}, 100, 100),
+        ({"new"}, {"a": 6, "b": 12}, 100, 10),
+        ({"a"}, {"a": 6, "b": 12}, 20, 10),
+        ({"a"}, {"a": 6, "b": 12}, 7, 7),
+        ({"a"}, {"a": 8, "b": 12}, 100, 40),
+        ({"a"}, {"a": 9, "b": 12}, 100, 100),
+        ({"a"}, {}, 100, 100),
+    ],
+    ids=["part", "all", "new test", "minimum", "short", "no rest", "at the same time", "unknown"],
+)
+def test_timeout_leaves_out_the_time_of_other_tests(
+    tests: set[str], times: dict[str, float], limit: float, expected: float
+) -> None:
+    result: float = selection.time_limit(frozenset(tests), times, 20, limit)
+    assert result == pytest.approx(expected)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("plugin", [True, False], ids=["plugin works", "plugin is missing"])
+@pytest.mark.parametrize("parallel", [False, True])
+def test_trials_with_few_tests_get_a_shorter_timeout(
+    project: Path, parallel: bool, plugin: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without the plugin, there are no times, and all trials get the usual timeout."""
+    Path("source.py").write_text("def add(a, b):\n    return a + b\n")
+    Path("test_source.py").write_text(
+        "import source, time\n"
+        "def test_slow():\n    time.sleep(1)\n    open('log.txt', 'a').close()\n"
+        "def test_add():\n    assert source.add(1, 2) == 3\n"
+    )
+    record_contexts()
+    if not plugin:
+        monkeypatch.setattr(pytest_plugin, "__name__", "no_such_plugin")
+    monkeypatch.setattr(selection, "MINIMUM_TIMEOUT", 0)
+    monkeypatch.setattr(run, "MULTI_PROC_TIMEOUT_BUFFER", 0)
+    monkeypatch.setattr(os, "cpu_count", lambda: 1)
+    timeouts: list[float] = []
+    run_with_timeout: Callable[..., int | None] = run.run_with_timeout
+
+    def spy(cmds: list[str], timeout: float, env: Mapping[str, str] | None = None) -> int | None:
+        timeouts.append(timeout)
+        assert pytest_plugin.TIMES_FILE not in os.environ
+        return run_with_timeout(cmds, timeout, env)
+
+    monkeypatch.setattr(run, "run_with_timeout", spy)
+    options: list[str] = ["-s", "source.py", "-n", "1", "-m", "sd", "--select"]
+    if parallel:
+        options.append("--parallel")
+    cli.main(cli.cli_args([*options, "-t", shlex.join(PYTEST)], search_config_files=False))
+
+    check: float
+    others: list[float]
+    check, *others = timeouts  # The check that mutants are loaded runs all tests.
+    limit: float
+    for limit in others:
+        assert limit < check - 4 if plugin else limit == check
+    assert others
 
 
 @pytest.mark.parametrize(

@@ -69,6 +69,10 @@ class Config:
     warm_cache: Path | None = None
     show_progress: bool = False
     select_tests: bool = False
+    # Seconds that all tests took, and each of them by its name. They shorten the timeout of trials
+    # with selected tests.
+    clean_runtime: float = 0
+    test_times: Mapping[str, float] = field(default_factory=dict)
     show_output: bool = True
 
 
@@ -1246,17 +1250,27 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
             ),
         )
 
+        def limit_for(names: frozenset[str]) -> float:
+            """Get the timeout for some of the tests."""
+            return selection.time_limit(
+                names, config.test_times, config.clean_runtime, config.max_runtime
+            )
+
         @functools.cache
         def passes_unchanged(names: frozenset[str]) -> bool:
             """Run the selected tests without a mutant. Each set of tests runs only once."""
             # No trial has a mutant in the usual cache now. Parallel trials have their own caches,
             # and otherwise the trial that needs this has just removed its mutant.
             LOGGER.debug("Running %s tests without a mutant", len(names))
-            timeout: float = config.max_runtime + MULTI_PROC_TIMEOUT_BUFFER
+            timeout: float = limit_for(names) + MULTI_PROC_TIMEOUT_BUFFER
             return run_with_timeout(test_cmds, timeout, selection.trial_environment()) == 0
 
         trial_runner = functools.partial(
-            selection.run_selected_tests, trial_runner, tests, passes_unchanged=passes_unchanged
+            selection.run_selected_tests,
+            trial_runner,
+            tests,
+            passes_unchanged=passes_unchanged,
+            limit_for=limit_for,
         )
 
     # Run trials through mutations
