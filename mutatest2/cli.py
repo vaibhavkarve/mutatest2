@@ -1267,6 +1267,7 @@ def main(args: argparse.Namespace) -> None:
             break_on_error=run_mode.break_on_error,
             break_on_unknown=run_mode.break_on_unknown,
             break_on_timeout=run_mode.break_on_timeout,
+            all_replacements=args.mode == "f",
             ignore_coverage=args.nocov,
             max_runtime=args.timeout_factor * clean_runtime.total_seconds(),
             multi_processing=parallel,

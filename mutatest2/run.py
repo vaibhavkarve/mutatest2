@@ -34,7 +34,7 @@ from typing import IO, Any, Final, NamedTuple, TypeAlias
 from mutatest2 import cache, selection
 from mutatest2.api import Genome, GenomeGroup, GenomeGroupTarget, Mutant
 from mutatest2.progress import ProgressBar, progress_bar
-from mutatest2.transformers import LocIndex, get_mutations_for_target
+from mutatest2.transformers import FEWER_COMPARISONS, LocIndex, get_mutations_for_target
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
 
@@ -62,6 +62,8 @@ class Config:
     n_locations: int = 0
     # Whether to take the sample from every file in turn.
     spread: bool = False
+    # Whether a comparison gets all of its replacements, and not only two.
+    all_replacements: bool = False
     # The percentage of all locations to mutate, which replaces n_locations.
     percentage: float | None = None
     exclude_files: list[Path] = field(default_factory=list)
@@ -1161,6 +1163,8 @@ def mutation_sample_dispatch(
     )
 
     mutant_operations: set[Any] = get_mutations_for_target(ggrp_target.loc_idx)
+    if not config.all_replacements and ggrp_target.loc_idx.ast_class == "Compare":
+        mutant_operations &= FEWER_COMPARISONS[ggrp_target.loc_idx.op_type]
 
     LOGGER.debug("MUTATION OPS: %s", mutant_operations)
     LOGGER.debug("MUTATION: %s", ggrp_target.loc_idx)
