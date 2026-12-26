@@ -1489,30 +1489,53 @@ def test_missing_names_are_reported(
     assert "names of the tests are not known" in caplog.text
 
 
+def flaky_test(name: str) -> str:
+    """A test that passes only the first time that it runs."""
+    return (
+        f"def test_{name}():\n"
+        f"    source.add(1, 2)\n"
+        f"    with Path('{name}').open('a') as runs:\n"
+        f"        runs.write('x')\n"
+        f"    assert len(Path('{name}').read_text()) < 2\n\n\n"
+    )
+
+
+SOUND_TEST: str = "def test_sound():\n    assert source.add(2, 3) == 5\n"
+
+
 @pytest.mark.slow
+@pytest.mark.parametrize(
+    "tests, options, flaky",
+    [
+        (flaky_test("a"), ["--recheck"], True),
+        # With all failures, the mutant is only flaky if every test that detects it is.
+        (flaky_test("a") + flaky_test("b"), ["--recheck", "--all-failures"], True),
+        (flaky_test("a") + SOUND_TEST, ["--recheck", "--all-failures"], False),
+        (SOUND_TEST, ["--recheck"], False),
+        (flaky_test("a"), [], False),
+    ],
+    ids=["flaky", "two flaky", "flaky and sound", "sound", "not asked"],
+)
 def test_a_test_that_fails_on_its_own_makes_a_detection_flaky(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    tests: str,
+    options: list[str],
+    flaky: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """The test fails whenever it has run twice before, with or without a mutant."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("PYTEST_ADDOPTS", "")
     Path("source.py").write_text("def add(a, b):\n    return a + b\n")
-    Path("test_source.py").write_text(
-        "from pathlib import Path\n\nimport source\n\n\n"
-        "def test_add():\n"
-        "    source.add(1, 2)\n"
-        "    with Path('runs').open('a') as runs:\n"
-        "        runs.write('x')\n"
-        "    assert len(Path('runs').read_text()) < 2\n"
-    )
+    Path("test_source.py").write_text("from pathlib import Path\n\nimport source\n\n\n" + tests)
     command: str = f'"{Path(sys.executable).as_posix()}" -m pytest -q'
-    options: list[str] = ["-s", "source.py", "-t", command, "-n", "1", "--nocov", "--recheck"]
+    arguments: list[str] = ["-s", "source.py", "-t", command, "-m", "d", "--nocov", *options]
     caplog.set_level(logging.INFO)
 
-    cli.main(cli.cli_args([*options, "-m", "d", "-o", "report.json"], search_config_files=False))
+    cli.main(cli.cli_args([*arguments, "-o", "report.json"], search_config_files=False))
 
-    report: dict[str, Any] = json.loads(Path("report.json").read_text(encoding="utf-8"))
-    assert report["summary"]["FLAKY"] >= 1
-    assert "DETECTED" not in report["summary"]
-    assert "fail without a mutant too" in caplog.text
-    assert "Flaky detections:" in caplog.text
+    summary: dict[str, int] = json.loads(Path("report.json").read_text(encoding="utf-8"))["summary"]
+    assert ("FLAKY" in summary) == flaky
+    assert ("DETECTED" in summary) != flaky
+    assert ("fail without a mutant too" in caplog.text) == flaky
+    assert ("Flaky detections:" in caplog.text) == flaky

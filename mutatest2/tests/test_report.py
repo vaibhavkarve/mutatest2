@@ -307,11 +307,13 @@ def test_display_colors_match_the_status(
 def test_flaky_detections_have_their_own_section(mock_Mutant: MutantReport) -> None:
     trials: list[MutantTrialResult] = [
         MutantTrialResult(mock_Mutant, 1, ("t::a",), flaky=True),
+        MutantTrialResult(mock_Mutant._replace(src_file=Path("other.py")), 0),
     ]
     report: str
     display: DisplayResults
     report, display = analyze_mutant_trials(trials)
     assert " - FLAKY: 1" in report
     assert "DETECTED" not in report
+    assert "SURVIVED" not in display.flaky
     assert "FLAKY\n-----" in display.flaky
     assert "detected by t::a" in display.flaky
