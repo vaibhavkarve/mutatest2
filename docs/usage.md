@@ -321,6 +321,20 @@ more without the mutant. If it fails there too, the mutant is reported as `FLAKY
 that only passes after another test ran fails on its own too. This needs pytest, and takes one more test run
 for each detected mutant.
 
+### Go on after a stop
+
+mutatest2 writes each result to `.mutatest2_results.jsonl` as soon as it is known, and removes the file at the
+end of a run. If a run is stopped, `--resume` takes the results from the file and runs only the other trials:
+
+```shell
+mutatest2 -n all            # stopped after an hour
+mutatest2 -n all --resume
+```
+
+It starts again if the code, the tests or the options have changed. It sees Python files and the settings of
+pytest and Python projects, but not other files, such as test data. Without `--rseed`, mutatest2 picks a seed
+and prints it in the report, so that `--resume` draws the same sample.
+
 ### Run only the tests that matter
 
 Most tests never reach the mutated line, so they can't detect the mutant. With `--select`, mutatest2 leaves

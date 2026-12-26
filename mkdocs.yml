@@ -92,6 +92,7 @@ nav:
       - selection: api/selection.md
       - pytest_plugin: api/pytest_plugin.md
       - exit_plugin: api/exit_plugin.md
+      - resume: api/resume.md
       - report: api/report.md
       - progress: api/progress.md
       - cli: api/cli.md
