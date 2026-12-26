@@ -11,6 +11,7 @@ from typing import Any, TextIO
 import pytest
 from freezegun import freeze_time
 
+from mutatest2 import run
 from mutatest2.report import (
     DisplayResults,
     ReportedMutants,
@@ -229,6 +230,12 @@ def test_source_line_is_shown_for_survivors(tmp_path: Path) -> None:
     report, _ = analyze_mutant_trials([MutantTrialResult(mutants[0], code) for code in [0, 1]])
     assert f"SURVIVED\n--------\n{line}\n       b = a >= 2  # é\n" in report
     assert report.endswith(f"DETECTED\n--------\n{line}")
+
+    # No other status shows the line.
+    report, _ = analyze_mutant_trials(
+        [MutantTrialResult(mutants[0], code) for code in [3, 4, run.TIMEOUT_RETURN_CODE]]
+    )
+    assert "b = a >= 2" not in report
 
 
 @pytest.mark.parametrize(
