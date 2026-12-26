@@ -767,6 +767,32 @@ def test_number_of_locations(
     assert f" - Total locations mutated: {locations}\n" in text
 
 
+@pytest.mark.parametrize("name", ["report.json", "REPORT.JSON", "report.rst"])
+def test_report_format_follows_the_name_of_the_file(
+    name: str, tmp_path: Path, mock_args: MockArgs, mock_results_summary: ResultsSummary
+) -> None:
+    args: argparse.Namespace = argparse.Namespace(**vars(mock_args))
+    args.output = str(tmp_path / name)
+
+    cli.report_results(
+        tmp_path,
+        args,
+        mock_results_summary,
+        cli.TrialTimes(timedelta(seconds=1), None, timedelta(seconds=2)),
+    )
+
+    text: str = (tmp_path / name).read_text(encoding="utf-8")
+    if name.lower().endswith(".json"):
+        report: dict[str, Any] = json.loads(text)
+        assert report["source"] == str(tmp_path.resolve())
+        assert report["excluded"] == ["__init__.py"]
+        assert report["seed"] == 314
+        assert report["version"] == importlib.metadata.version("mutatest2")
+        assert len(report["results"]) == 5
+    else:
+        assert text.startswith("mutatest2 diagnostic summary")
+
+
 def test_failing_tests_stop_the_run_with_a_message(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
 ) -> None:

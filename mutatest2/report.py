@@ -1,5 +1,6 @@
 """Functions used to aggregate and produce the final RST reports seen on the CLI."""
 
+import json
 import linecache
 import logging
 from collections import Counter
@@ -9,8 +10,8 @@ from pathlib import Path
 from typing import Any, NamedTuple, TextIO
 
 from mutatest2 import run
-from mutatest2.run import MutantReport, MutantTrialResult
-from mutatest2.transformers import LocIndex, as_code
+from mutatest2.run import MutantReport, MutantTrialResult, ResultsSummary
+from mutatest2.transformers import CATEGORIES, LocIndex, as_code
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
 
@@ -218,6 +219,50 @@ def build_report_section(title: str, mutants: list[MutantReport], show_source: b
     report: str = "\n".join(["\n", title, "-" * len(title)] + [s for s in fmt_list])
 
     return report
+
+
+def json_report(results_summary: ResultsSummary, details: dict[str, Any]) -> str:
+    """Write the results of the trials as JSON, for other programs to read.
+
+    Args:
+        results_summary: the results of the trials
+        details: what else to say about the run, such as the source location and the random seed.
+            Values that JSON has no type for are written as text.
+
+    Returns:
+        The JSON text. ``results`` has one entry for each trial, with the file as the text report
+        names it, lines counted from 1, columns from 0, the ``category`` that ``--only`` and
+        ``--skip`` take, and the ``status``.
+    """
+    results: list[dict[str, str | int | None]] = []
+    trial: MutantTrialResult
+    for trial in results_summary.results:
+        location: LocIndex = trial.mutant.src_idx
+        results.append(
+            {
+                "file": str(trial.mutant.src_file),
+                "line": location.lineno,
+                "column": location.col_offset,
+                "end_line": location.end_lineno,
+                "end_column": location.end_col_offset,
+                "category": CATEGORIES.get(location.ast_class, location.ast_class),
+                "original": original_code(location),
+                "mutation": as_code(trial.mutant.mutation),
+                "status": trial.status,
+                "reason": trial.reason,
+            }
+        )
+    report: dict[str, Any] = {
+        **details,
+        "locations": {
+            "mutated": results_summary.n_locs_mutated,
+            "identified": results_summary.n_locs_identified,
+            "skipped": results_summary.n_locs_marked,
+        },
+        "summary": dict(Counter(trial.status for trial in results_summary.results)),
+        "results": results,
+    }
+    return json.dumps(report, indent=2, default=str) + "\n"
 
 
 def write_report(report: str, location: Path) -> None:
