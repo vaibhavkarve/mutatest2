@@ -5,6 +5,17 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.5.0 (2026-12-26)
+
+Results and reports change in this version, even with the same `--rseed`:
+
+- Skip the arguments of the exception in `raise`, and the message of an `assert`.
+- Leave a `None` alone, as a default or in an annotated assignment, if its type hint has no `bool`,
+  `Any` or `object`.
+- With pytest, name below each detected mutant the test that failed, and list it in the JSON output.
+- Add `--all-failures`, which runs all tests for every mutant and counts the mutants that each test
+  detects.
+
 ### 5.4.1 (2026-12-26)
 
 - Name the flaky test when the unchanged tests fail.
