@@ -8,6 +8,7 @@ parameters for the full trial suite. Sampling functions are defined here as well
 import contextlib
 import functools
 import logging
+import math
 import multiprocessing
 import os
 import random
@@ -51,6 +52,8 @@ class Config:
     """Run configuration used for mutation trials."""
 
     n_locations: int = 0
+    # The percentage of all locations to mutate, which replaces n_locations.
+    percentage: float | None = None
     exclude_files: list[Path] = field(default_factory=list)
     filter_codes: list[str] = field(default_factory=list)
     random_seed: int | None = None
@@ -696,6 +699,22 @@ def get_sample(ggrp: GenomeGroup, ignore_coverage: bool) -> list[GenomeGroupTarg
     return sorted(sample, key=sort_by_keys)
 
 
+def locations_to_draw(available: int, config: Config) -> int:
+    """Get the number of locations to mutate.
+
+    Args:
+        available: the number of locations in the sample space
+        config: the running config object
+
+    Returns:
+        The number of locations from the config. A percentage is rounded up, and at least 1.
+    """
+    if config.percentage is None:
+        return config.n_locations
+    # Without the inner rounding, 7 percent of 100 would be a little more than 7.
+    return max(1, math.ceil(round(available * config.percentage / 100, 6)))
+
+
 def get_mutation_sample_locations(
     sample_space: list[GenomeGroupTarget], n_locations: int
 ) -> list[GenomeGroupTarget]:
@@ -1203,7 +1222,7 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
     sample_space: list[GenomeGroupTarget] = get_sample(ggrp, config.ignore_coverage)
     LOGGER.info("Total sample space size: %s", len(sample_space))
     mutation_sample: list[GenomeGroupTarget] = get_mutation_sample_locations(
-        sample_space, config.n_locations
+        sample_space, locations_to_draw(len(sample_space), config)
     )
 
     clean_cache: Path = config.warm_cache or PARALLEL_PYCACHE_DIR / uuid.uuid4().hex

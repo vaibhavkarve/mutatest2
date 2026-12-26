@@ -346,6 +346,12 @@ def test_generate_sample_FileNotFoundError(
     assert [gt.loc_idx for gt in sample] == sorted_binop_expected_locs
 
 
+@given(available=st.integers(1, 10_000), percentage=st.integers(1, 100))
+def test_percentage_of_locations_is_rounded_up(available: int, percentage: int) -> None:
+    drawn: int = run.locations_to_draw(available, Config(n_locations=3, percentage=percentage))
+    assert (drawn - 1) * 100 < available * percentage <= drawn * 100
+
+
 @pytest.mark.parametrize("popsize, nlocs, nexp", [(3, 1, 1), (3, 2, 2), (3, 5, 3)])
 def test_get_mutation_sample_locations(
     popsize: int, nlocs: int, nexp: int, mock_LocIdx: LocIndex

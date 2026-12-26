@@ -195,6 +195,8 @@ suite, so start small.
 
 ```shell
 mutatest2 --nlocations 40    # 40 random locations; the default is 10
+mutatest2 --nlocations 25%   # a quarter of all locations
+mutatest2 --nlocations all   # every location
 mutatest2 --rseed 7          # choose the same locations again
 mutatest2 --mode sd          # one mutation per location, the fastest
 mutatest2 --parallel         # use all processors
