@@ -767,7 +767,7 @@ def test_number_of_locations(
     assert f" - Total locations mutated: {locations}\n" in text
 
 
-@pytest.mark.parametrize("name", ["report.json", "REPORT.JSON", "report.rst"])
+@pytest.mark.parametrize("name", ["report.json", "REPORT.JSON", "report.rst", "report"])
 def test_report_format_follows_the_name_of_the_file(
     name: str, tmp_path: Path, mock_args: MockArgs, mock_results_summary: ResultsSummary
 ) -> None:
