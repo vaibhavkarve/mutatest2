@@ -362,9 +362,12 @@ def test_help_names_version_license_and_authors() -> None:
         (["--nlocations", "100.1%"], "a percentage such as 25%, or all"),
         (["--nlocations", "nan%"], "a percentage such as 25%, or all"),
         (["--nlocations", "some"], "a percentage such as 25%, or all"),
-        (["--timeout_factor", "0.5"], "must be no smaller than 1"),
-        (["--only", "zz"], "must only hold valid categories"),
-        (["--skip", "bn", "zz"], "must only hold valid categories"),
+        (["--timeout_factor", "0.5"], "must be a number no smaller than 1"),
+        (["--timeout_factor", "nan"], "must be a number no smaller than 1"),
+        (["--timeout_factor", "some"], "must be a number no smaller than 1"),
+        (["--jobs", "some"], "must be a non-zero positive integer"),
+        (["--only", "zz"], "invalid choice: 'zz'"),
+        (["--skip", "bn", "zz"], "invalid choice: 'zz'"),
     ],
 )
 def test_invalid_arguments_stop_with_a_message(
@@ -374,18 +377,6 @@ def test_invalid_arguments_stop_with_a_message(
     with pytest.raises(SystemExit):
         cli.cli_args(arguments, search_config_files=False)
     assert message in capsys.readouterr().err
-
-
-def test_constrained_float_action_maximum(capsys: pytest.CaptureFixture[str]) -> None:
-    """The maximum is checked, and a value in range is stored."""
-    parser: argparse.ArgumentParser = argparse.ArgumentParser()
-    action: type[argparse.Action] = cli.get_constrained_float_action(max_val=2)
-    parser.add_argument("--number", type=float, action=action)
-
-    assert parser.parse_args(["--number", "2"]).number == 2
-    with pytest.raises(SystemExit):
-        parser.parse_args(["--number", "2.5"])
-    assert "must be no greater than 2" in capsys.readouterr().err
 
 
 def test_main_passes_categories_and_checks_survivors(
@@ -476,13 +467,6 @@ def test_summary_shows_a_partial_sample(mock_args: MockArgs, mock_TrialTimes: Tr
 def test_timeout_factor_limits() -> None:
     """The limits themselves are allowed."""
     assert cli.cli_args(["--timeout_factor", "1"], search_config_files=False).timeout_factor == 1
-
-    parser: argparse.ArgumentParser = argparse.ArgumentParser()
-    action: type[argparse.Action] = cli.get_constrained_float_action(min_val=1, max_val=3)
-    parser.add_argument("--number", type=float, action=action)
-    value: str
-    for value in ["1", "2", "3"]:
-        assert parser.parse_args(["--number", value]).number == float(value)
 
 
 def test_config_files_can_be_ignored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1050,7 +1034,7 @@ def test_every_spelling_of_an_option_replaces_the_setting(
         ("testcmds = ['pytest', '-x']", "testcmds must be a string or a number"),
         ("mode = 'zzz'", "invalid choice: 'zzz'"),
         ("nlocations = 0", "must be a non-zero positive integer"),
-        ("skip = ['zz']", "must only hold valid categories"),
+        ("skip = ['zz']", "invalid choice: 'zz'"),
         ("debug = true\nquiet = true", "not allowed with"),
         ("mode = ", "Invalid value"),
     ],
