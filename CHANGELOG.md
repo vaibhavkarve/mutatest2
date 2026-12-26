@@ -5,6 +5,11 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.4.1 (2026-12-26)
+
+- Name the flaky test when the unchanged tests fail.
+- Check what the plugin notes more closely.
+
 ### 5.4.0 (2026-12-26)
 
 Results change in this version:
