@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.1.17 (2026-12-26)
+
+- Base the timeout on the tests that run.
+
 ### 5.1.16 (2026-12-26)
 
 - Accept a percentage or all for --nlocations.

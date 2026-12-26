@@ -803,7 +803,7 @@ wheels = [
 
 [[package]]
 name = "mutatest2"
-version = "5.1.16"
+version = "5.1.17"
 source = { editable = "." }
 default-groups = ["dev", "docs"]
 dependencies = [
