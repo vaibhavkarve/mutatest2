@@ -296,6 +296,20 @@ def is_typed_none(value: ast.expr, hint: ast.expr | None) -> bool:
     return is_none and hint is not None and not has_room_for_bool(hint)
 
 
+def is_text_or_list(value: ast.expr) -> bool:
+    """Whether the code shows that a value is a string, bytes or a list.
+
+    Args:
+        value: an operand
+
+    Returns:
+        True for literals such as ``"a"``, ``f"{a}"``, ``[a]`` and ``[a for a in b]``
+    """
+    if isinstance(value, ast.Constant):
+        return isinstance(value.value, str | bytes)
+    return isinstance(value, ast.JoinedStr | ast.List | ast.ListComp)
+
+
 class MutateBase(ast.NodeTransformer):
     """AST NodeTransformer to replace nodes with mutations by visits."""
 
@@ -426,8 +440,10 @@ class MutateBase(ast.NodeTransformer):
         return node
 
     def visit_AugAssign(self, node: ast.AugAssign) -> ast.AST:
-        """AugAssign is ``-=, +=, /=, *=`` for augmented assignment."""
+        """AugAssign is ``-=, +=, /=, *=``. It is skipped if the value is a string or a list."""
         self.generic_visit(node)
+        if is_text_or_list(node.value):
+            return node
 
         # custom mapping of string keys to ast operations that can be used
         # in the nodes since these overlap with BinOp types
@@ -490,8 +506,14 @@ class MutateBase(ast.NodeTransformer):
         return node
 
     def visit_BinOp(self, node: ast.BinOp) -> ast.AST:
-        """BinOp nodes are bit-shifts and general operators like add, divide, etc."""
+        """BinOp nodes are bit-shifts and general operators like add, divide, etc.
+
+        Arithmetic on a string or a list is skipped. Another operator nearly always raises a
+        ``TypeError`` there, so every test that runs the line would detect it.
+        """
         self.generic_visit(node)
+        if is_text_or_list(node.left) or is_text_or_list(node.right):
+            return node
 
         # default case for this node, can be BinOpBC or BinOpBS
         ast_class: str = "BinOp"
@@ -1071,6 +1093,19 @@ def get_compatible_operation_sets() -> list[MutationOpSet]:
             category=CATEGORIES["SliceUS"],
         ),
     ]
+
+
+# The replacements of a comparison that are used unless all of them are asked for. A test that
+# detects these two detects the others too, or nearly always (Just, Kapfhammer and Schweiggert,
+# 2014).
+FEWER_COMPARISONS: Final[dict[type, frozenset[type]]] = {
+    ast.Lt: frozenset({ast.LtE, ast.NotEq}),
+    ast.LtE: frozenset({ast.Lt, ast.Eq}),
+    ast.Gt: frozenset({ast.GtE, ast.NotEq}),
+    ast.GtE: frozenset({ast.Gt, ast.Eq}),
+    ast.Eq: frozenset({ast.LtE, ast.GtE}),
+    ast.NotEq: frozenset({ast.Lt, ast.Gt}),
+}
 
 
 def get_mutations_for_target(target: LocIndex) -> set[Any]:

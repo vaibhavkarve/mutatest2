@@ -239,6 +239,11 @@ A random sample can miss small files. With `--spread`, mutatest2 takes one locat
 so that every file gets its share. A large file then has fewer of its locations tested than a small one, so the
 share of detected mutants no longer estimates that of the whole project.
 
+A comparison gets two replacements, which [research](https://homes.cs.washington.edu/~rjust/publ/non_redundant_mutants_jstvr_2014.pdf)
+finds to stand for the others: `>=` becomes `>` and `==`. `--mode f` uses all five, for an exact score.
+Arithmetic on a literal string or list, such as `"a" + b`, is not mutated, because every test that runs it
+would detect the mutant.
+
 A *location* is one place in the code. It can have several mutations: `+` has six. The mode says when
 to move on to the next location:
 
