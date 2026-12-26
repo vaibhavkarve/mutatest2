@@ -101,6 +101,8 @@ class MutantTrialResult(NamedTuple):
 
     mutant: MutantReport
     return_code: int
+    failed_tests: tuple[str, ...] = ()  # In the order in which they failed, if they are known.
+    ran_tests: tuple[str, ...] = ()
 
     @property
     def status(self) -> str:
@@ -981,11 +983,13 @@ def create_mutation_run_trial(
 
     mutant: Mutant = genome.mutate(target_idx, mutation_op, write_cache=False)
 
-    with STOPPING.after_trial():
+    environment: dict[str, str] = selection.trial_environment()
+    tests: selection.RecordedTests
+    with STOPPING.after_trial(), selection.record_tests(environment) as tests:
         try:
             mutant.write_cache()
             return_code: int | None = run_with_timeout(
-                test_cmds, timeout=max_runtime, env=selection.trial_environment()
+                test_cmds, timeout=max_runtime, env=environment
             )
         finally:
             # Always, because Python would run a mutant that is left here as the real code.
@@ -999,6 +1003,8 @@ def create_mutation_run_trial(
             src_file=mutant.src_file, src_idx=mutant.src_idx, mutation=mutant.mutation
         ),
         return_code=return_code,
+        failed_tests=tuple(tests.failed),
+        ran_tests=tuple(tests.ran),
     )
 
 
@@ -1059,7 +1065,8 @@ def create_mutation_run_parallelcache_trial(
     copy_env["PYTHONPYCACHEPREFIX"] = str(parallel_cache)
     create_parallel_cache_folder()
 
-    with STOPPING.after_trial():
+    tests: selection.RecordedTests
+    with STOPPING.after_trial(), selection.record_tests(copy_env) as tests:
         try:
             if warm_cache:
                 # Links are safe because Python, pytest and the function below never write into a
@@ -1090,6 +1097,8 @@ def create_mutation_run_parallelcache_trial(
             src_file=mutant.src_file, src_idx=mutant.src_idx, mutation=mutant.mutation
         ),
         return_code=return_code,
+        failed_tests=tuple(tests.failed),
+        ran_tests=tuple(tests.ran),
     )
 
 
