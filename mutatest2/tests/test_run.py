@@ -780,15 +780,14 @@ def test_run_mutation_trials_bad_binop(
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("bot, exp_timeout_trials", [(False, 3), (True, 2)])
+@pytest.mark.parametrize("bot, exp_timeout_trials", [(False, 2), (True, 2)])
 def test_run_mutation_trials_timeout(
     bot: bool, exp_timeout_trials: int, sleep_timeout: FileAndTest, change_to_tmp: None
 ) -> None:
     """Slow test to run detection trials on a simple mutation on a binop.
 
-    Based on fixture, there are 2 substitutions e.g. and one if statement:
-    one of these changes will cause the sleep function to be executed
-    resulting in a Timeout. In total there are 6 total mutations, 3 of which will timeout.
+    There are 4 mutations in the fixture: one for each of the two constants, and two for the if
+    statement. The sleep function still runs in 2 of them, which gives a timeout.
 
     Args:
         bot: break on timeout

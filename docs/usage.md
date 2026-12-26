@@ -175,7 +175,7 @@ The two-letter codes are:
 | `cn` | Membership | `x in y` | `not in` |
 | `cs` | Identity | `x is y` | `is not` |
 | `if` | If statement | `if x:` | `if True:`, `if False:` |
-| `ct` | Constant | `True` | `False`, `None` |
+| `ct` | Constant | `True` | `False` |
 | `su` | Slice | `x[2:]` | `x[:2]`, `x[:]` |
 | `ix` | Index | `x[0]` | `x[1]`, `x[-1]` |
 
@@ -183,6 +183,8 @@ The two-letter codes are:
 
     - The index category `ix` only changes whole numbers that are written out, such as `x[0]`,
       `x[2]` and `x[-1]`. This includes the keys of a dictionary, such as `prices[2]`.
+    - `False` and `None` usually act the same, so mutatest2 doesn't replace one with the other. Both
+      become `True`.
     - In a chain such as `a < b < c`, only the first operator is mutated.
     - Type hints are not mutated. A changed hint either breaks the import or changes nothing, and
       neither tells you anything about your tests. Types outside of hints, such as
