@@ -30,6 +30,9 @@ LOGGER: logging.Logger = logging.getLogger(__name__)
 # pytest-cov names a context after the test and the phase, such as "tests/test_a.py::test_b|run".
 RUN_PHASE: Final[str] = "|run"
 
+# Seconds that a trial with few tests gets at least, because a machine can be slow for a moment.
+MINIMUM_TIMEOUT: Final[float] = 10
+
 # Environment variables for the test command of the current trial. Each thread has its own value, so
 # trials that run at the same time don't get each other's tests.
 EXTRA_VARIABLES: ContextVar[Mapping[str, str] | None] = ContextVar("EXTRA_VARIABLES", default=None)
@@ -128,6 +131,53 @@ def find_tests(
 
 
 @contextlib.contextmanager
+def record_times(times: dict[str, float]) -> Generator[None, None, None]:
+    """Find out how long each test takes, if pytest runs in this block with the plugin.
+
+    Args:
+        times: gets the seconds that each test took, by its name. It stays as it is if nothing was
+            recorded, for example because the test command doesn't use pytest.
+
+    Yields:
+        None, while the environment of this process includes the setting
+    """
+    folder: str
+    with tempfile.TemporaryDirectory(prefix="mutatest2-") as folder:
+        file: Path = Path(folder) / "times.json"
+        os.environ[pytest_plugin.TIMES_FILE] = str(file)
+        try:
+            yield
+        finally:
+            del os.environ[pytest_plugin.TIMES_FILE]
+        if file.exists():
+            times.update(json.loads(file.read_text(encoding="utf-8")))
+
+
+def time_limit(
+    tests: frozenset[str], times: Mapping[str, float], total: float, limit: float
+) -> float:
+    """Get the timeout for a trial that leaves out some tests.
+
+    The time of the tests that are left out is saved. All other time still counts, such as that of
+    fixtures, because the first test that needs a fixture may be another one now.
+
+    Args:
+        tests: the tests that run
+        times: the seconds that each test took, from ``record_times``
+        total: the seconds that all tests took, with everything around them
+        limit: the timeout for all tests
+
+    Returns:
+        The timeout in seconds, which is never more than ``limit``
+    """
+    if not times or sum(times.values()) > total:
+        # Nothing is known, or tests ran at the same time, so their times don't add up.
+        return limit
+    saved: float = sum(seconds for name, seconds in times.items() if name not in tests)
+    return min(limit, max(MINIMUM_TIMEOUT, limit * (total - saved) / total))
+
+
+@contextlib.contextmanager
 def only_run(tests: frozenset[str]) -> Generator[None, None, None]:
     """Make the test command of a trial in this block run only some tests, and stop at a failure.
 
@@ -159,6 +209,7 @@ def run_selected_tests(
     target_idx: LocIndex,
     *args: Any,
     passes_unchanged: Callable[[frozenset[str]], bool] | None = None,
+    limit_for: Callable[[frozenset[str]], float] | None = None,
 ) -> Any:
     """Run a trial with only the tests that reach its location, if they are known.
 
@@ -173,9 +224,10 @@ def run_selected_tests(
         tests: the result of ``find_tests``
         genome: the genome to mutate
         target_idx: the mutation location
-        args: the other arguments of the trial runner
+        args: the other arguments of the trial runner, of which the timeout is the last
         passes_unchanged: tells whether some tests pass on the unchanged code, called in a block of
             ``only_run`` for these tests. None to trust the result.
+        limit_for: gives the timeout for some tests. None to use the same one as for all tests.
 
     Returns:
         The result of the trial runner
@@ -187,8 +239,9 @@ def run_selected_tests(
         return trial_runner(genome, target_idx, *args)
 
     LOGGER.debug("Running %s tests for %s", len(selected), target_idx)
+    selected_args: tuple[Any, ...] = (*args[:-1], limit_for(selected)) if limit_for else args
     with only_run(selected):
-        result: Any = trial_runner(genome, target_idx, *args)
+        result: Any = trial_runner(genome, target_idx, *selected_args)
         if result.return_code == 0 or passes_unchanged is None or passes_unchanged(selected):
             return result
 

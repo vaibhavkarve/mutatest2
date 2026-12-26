@@ -216,7 +216,9 @@ All modes also move on after an error, a timeout or an unknown result.
 seed do the same trials. This also holds with `--parallel`.
 
 A trial stops as a `TIMEOUT` when it takes 5 times as long as your tests normally do. Change this
-with `--timeout_factor`. With `--parallel`, each trial gets 10 more seconds.
+with `--timeout_factor`. With `--parallel`, each trial gets 10 more seconds. With
+[`--select`](#run-only-the-tests-that-matter), the time of the tests that are left out doesn't count, but
+each trial gets at least 10 seconds.
 
 `--parallel` first runs your tests once more, to fill a cache that all trials start with. It runs as many
 copies at the same time as there will be trials, to check that they don't disturb each other. This pays
