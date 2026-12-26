@@ -42,7 +42,7 @@ from typing import (
     NamedTuple,
 )
 
-from mutatest2 import cache
+from mutatest2 import cache, pragmas
 from mutatest2.filters import CategoryCodeFilter, CoverageFilter
 from mutatest2.transformers import CATEGORIES, LocIndex, MutateAST
 
@@ -133,6 +133,7 @@ class Genome:
         self._source: bytes | None = None
         self._ast: ast.Module | None = None
         self._targets: set[LocIndex] | None = None
+        self._marked_targets: set[LocIndex] = set()
 
         # Related to coverage filtering
         self._coverage_file: Path | None = None
@@ -258,9 +259,23 @@ class Genome:
                 target_idx=None, mutation=None, readonly=True, src_file=self.source_file
             )
             ro_mast.visit(self.ast)
-            self._targets = ro_mast.locs
+            lines: set[int] = pragmas.marked_lines(self._source or b"")
+            self._marked_targets = {loc for loc in ro_mast.locs if loc.lineno in lines}
+            self._targets = ro_mast.locs - self._marked_targets
 
         return self._targets
+
+    @property
+    def marked_targets(self) -> set[LocIndex]:
+        """Locations that are left out of the targets, because a comment marks their lines.
+
+        See ``mutatest2.pragmas`` for the comments. The ``filter_codes`` apply.
+
+        Returns:
+            The locations that would be targets without the comments.
+        """
+        self._all_targets()
+        return CategoryCodeFilter(codes=self.filter_codes).filter(self._marked_targets)
 
     ################################################################################################
     # COVERAGE FILTER PROPERTIES
