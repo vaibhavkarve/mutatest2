@@ -260,13 +260,14 @@ All modes also move on after an error, a timeout or an unknown result.
 seed do the same trials. This also holds with `--parallel`.
 
 A trial stops as a `TIMEOUT` when it takes 5 times as long as your tests normally do. Change this
-with `--timeout_factor`. With `--parallel`, each trial gets 10 more seconds. With
+with `--timeout_factor`. When several trials run at the same time, each gets 10 more seconds. With
 [`--select`](#run-only-the-tests-that-matter), the time of the tests that are left out doesn't count, but
 each trial gets at least 10 seconds.
 
-`--parallel` first runs your tests once more, to fill a cache that all trials start with. It runs as many
-copies at the same time as there will be trials, to check that they don't disturb each other. This pays
-off after a few trials for each processor. See [Benchmarks](benchmarks.md#whole-trials).
+Each trial keeps its cache files in a folder of its own, also when the trials run one by one. The run
+of your tests without a mutant fills a cache that all trials start with. With `--parallel`, it runs as many
+copies at the same time as there will be trials, to check that they don't disturb each other. See
+[Benchmarks](benchmarks.md#whole-trials).
 
 It counts only the processors that mutatest2 may use, which can be fewer than the machine has, such as in
 a container. If the trials need a lot of memory or slow each other down, choose a smaller number with
@@ -495,13 +496,11 @@ Don't use `--debug` where others can read the logs. It also prints what the test
 - **The first test run fails.** Your tests must pass before there is anything to measure. Run the same
   command by hand.
 - **A run was killed.** mutatest2 cleans up when you stop it with Ctrl+C or `kill`. It can't do that
-  after `kill -9` or a power cut. Without `--parallel`, one mutant may then still be in a `__pycache__`
-  folder. Your source is unchanged, but Python would run the mutant. Delete the `__pycache__` folders,
-  or run `mutatest2` again, which cleans up when it starts. With `--parallel`, delete `.mutatest2_cache`,
-  which git ignores by itself.
+  after `kill -9` or a power cut. Mutants are only in `.mutatest2_cache`, which Python doesn't look at
+  by itself and git ignores. Delete that folder.
 - **`SOURCE_DATE_EPOCH set`.** Unset this environment variable. With it, Python checks cached files in
   a way that mutatest2 doesn't support.
-- **The tests pass, but not under the conditions of `--parallel`.** Each parallel trial keeps its cache
+- **The tests pass, but not under the conditions of a trial.** Each trial keeps its cache
   files in a folder of its own. A test that expects them next to the source fails there, with or
   without a mutant. mutatest2 checks this first and stops. To find the test, run:
 
@@ -510,9 +509,9 @@ Don't use `--debug` where others can read the logs. It also prints what the test
     ```
 
 - **The tests pass alone, but not when several copies run at the same time.** The tests share something,
-  such as a port, a fixed file name or a database, so parallel trials would fail with or without a
+  such as a port, a fixed file name or a database, so trials side by side would fail with or without a
   mutant. Let each run use its own, for example with pytest's `tmp_path` or port 0. You can also leave
-  these tests out in `--testcmds`, or run without `--parallel`.
+  these tests out in `--testcmds`, or run with `--jobs 1`.
 - **The tests still pass when all code is broken on purpose.** Before the trials, mutatest2 replaces all
   your code in the cache with code that only raises an error. If the tests still pass, they can't
   detect any mutant, so mutatest2 stops. Check that your tests import the code from the folder you gave

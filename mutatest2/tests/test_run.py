@@ -78,7 +78,7 @@ def add_five_to_mult_mutant(
     genome: Genome = Genome(source_file=binop_file)
 
     mutation_op: type[ast.operator] = ast.Mult
-    mutant: Mutant = genome.mutate(binop_Add_LocIdx, mutation_op, write_cache=True)
+    mutant: Mutant = genome.mutate(binop_Add_LocIdx, mutation_op)
 
     # uses the redirection for stdout to capture the value from the final output of binop_file
     s: StringIO
@@ -95,6 +95,15 @@ def test_capture_output() -> None:
     assert run.capture_output(10) is False
     assert run.capture_output(20) is True
     assert run.capture_output(30) is True
+
+
+def skip_clean_trial(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Don't run the unchanged tests before the trials, but leave their cache folder."""
+
+    def make_folder(cache_folder: Path, *args: object) -> None:
+        cache_folder.mkdir(parents=True)
+
+    monkeypatch.setattr(run, "parallel_clean_trial", make_folder)
 
 
 @pytest.mark.parametrize("returncode, expected_status", RETURN_CODE_MAPPINGS)
@@ -128,12 +137,13 @@ def test_parallel_trial_uses_its_own_cache(
 
     monkeypatch.setattr(run, "run_with_timeout", mock_run_with_timeout)
 
-    trial: MutantTrialResult = run.create_mutation_run_parallelcache_trial(
+    trial: MutantTrialResult = run.create_mutation_run_trial(
         genome=Genome(source_file=binop_file),
         target_idx=binop_Add_LocIdx,
         mutation_op=ast.Mult,
         test_cmds=["pytest"],
         max_runtime=10,
+        buffer=2.5,
     )
 
     cmds: list[str]
@@ -143,7 +153,7 @@ def test_parallel_trial_uses_its_own_cache(
     [(cmds, timeout, cache_folder, mutants)] = calls
     assert trial.status == expected_status
     assert cmds == ["pytest"]
-    assert timeout == 10 + run.MULTI_PROC_TIMEOUT_BUFFER
+    assert timeout == 12.5
     assert [m.name for m in mutants] == [f"binops.{sys.implementation.cache_tag}.pyc"]
     assert not cache_folder.exists()
 
@@ -154,6 +164,7 @@ def test_constant_condition_is_only_swapped(
 ) -> None:
     """``if True`` can only become ``if False``. There is no original condition to go back to."""
     monkeypatch.setattr(run, "run_with_timeout", lambda *args, **kwargs: 0)
+    skip_clean_trial(monkeypatch)
     monkeypatch.chdir(tmp_path)
     source: Path = tmp_path / "constant.py"
     source.write_text(f"if {condition}:\n    a = 1\n")
@@ -171,6 +182,7 @@ def test_location_is_left_after_a_survivor_if_asked(
 ) -> None:
     """An addition has 6 mutations. The first survivor ends them only if the config says so."""
     monkeypatch.setattr(run, "run_with_timeout", lambda *args, **kwargs: 0)
+    skip_clean_trial(monkeypatch)
     monkeypatch.chdir(tmp_path)
     source: Path = tmp_path / "source.py"
     source.write_text("a = 1 + 2\n")
@@ -186,6 +198,7 @@ def test_parallel_cache_folder_with_other_files_is_kept(
 ) -> None:
     """Only an empty cache folder is removed after the trials."""
     monkeypatch.setattr(run, "run_with_timeout", lambda *args, **kwargs: 0)
+    skip_clean_trial(monkeypatch)
     other: Path = run.PARALLEL_PYCACHE_DIR / "other.txt"
     other.parent.mkdir()
     other.touch()
@@ -209,7 +222,7 @@ def test_git_ignores_the_parallel_cache_folder(change_to_tmp: None) -> None:
         "    open(f'{os.getpid()}.txt', 'w').write(output)\n"
     )
     command: list[str] = [sys.executable, "command.py"]
-    config: Config = Config(n_locations=1, break_on_survival=True, multi_processing=True)
+    config: Config = Config(n_locations=1, break_on_survival=True, workers=None)
 
     run.check_mutants_are_loaded(Path("source.py"), command, config)
     assert not run.PARALLEL_PYCACHE_DIR.exists()
@@ -234,7 +247,7 @@ def order_of_trials(
     source: Path, seed: int | None, parallel: bool = False
 ) -> list[tuple[int, str]]:
     """The mutations that a run tries at each location, in order."""
-    config: Config = Config(n_locations=9, random_seed=seed, multi_processing=parallel)
+    config: Config = Config(n_locations=9, random_seed=seed, workers=None if parallel else 1)
     summary: ResultsSummary = run.run_mutation_trials(source, [sys.executable, "-c", ""], config)
     return [(trial.mutant.src_idx.lineno, str(trial.mutant.mutation)) for trial in summary.results]
 
@@ -403,7 +416,7 @@ def test_number_of_trials_at_the_same_time(
 
     genomes: GenomeGroup = GenomeGroup(Path("source.py"))
     config: Config = Config(break_on_survival=True, workers=workers)
-    results: list[MutantTrialResult] = run.run_parallel_trials(
+    results: list[MutantTrialResult] = run.run_trials(
         genomes, sorted(genomes.targets, key=str), [], config, trial
     )
     assert (len(results), max(counts)) == (3, workers)
@@ -593,9 +606,7 @@ def test_reason_of_a_detection_is_logged(
 
 
 @pytest.mark.usefixtures("default_pycache")
-@pytest.mark.parametrize(
-    "trial_runner", [run.create_mutation_run_trial, run.create_mutation_run_parallelcache_trial]
-)
+@pytest.mark.parametrize("trial_runner", [run.create_mutation_run_trial])
 def test_interrupted_trial_leaves_no_mutant(
     trial_runner: Callable[..., MutantTrialResult],
     monkeypatch: pytest.MonkeyPatch,
@@ -702,7 +713,7 @@ def test_parallel_trials_clean_up_after_an_interruption(stopping: run.Stopping) 
         run.run_mutation_trials(
             Path("source.py"),
             [sys.executable, "-c", WAITS_WITH_A_MUTANT],
-            Config(n_locations=2, multi_processing=True, max_runtime=50),
+            Config(n_locations=2, workers=None, max_runtime=50),
         )
 
     assert time.monotonic() - start < 20
@@ -874,7 +885,10 @@ def test_run_mutation_trials_good_binop(
     test_cmds: list[str] = f"pytest {single_binop_file_with_good_test.test_file.resolve()}".split()
 
     config: Config = Config(
-        n_locations=100, break_on_survival=bos, break_on_detected=bod, multi_processing=parallel
+        n_locations=100,
+        break_on_survival=bos,
+        break_on_detected=bod,
+        workers=None if parallel else 1,
     )
 
     results_summary: ResultsSummary = run.run_mutation_trials(
@@ -919,7 +933,10 @@ def test_run_mutation_trials_bad_binop(
     test_cmds: list[str] = f"pytest {single_binop_file_with_bad_test.test_file.resolve()}".split()
 
     config: Config = Config(
-        n_locations=100, break_on_survival=bos, break_on_detected=bod, multi_processing=parallel
+        n_locations=100,
+        break_on_survival=bos,
+        break_on_detected=bod,
+        workers=None if parallel else 1,
     )
 
     results_summary: ResultsSummary = run.run_mutation_trials(
@@ -986,13 +1003,11 @@ def test_run_mutation_trials_timeout(
 
 
 @pytest.mark.parametrize("parallel", [False, True])
-def test_parallel_run_stops_if_the_tests_need_the_default_cache(
-    parallel: bool, change_to_tmp: None
-) -> None:
-    """Such tests fail in every parallel trial, so without this all mutants would look detected."""
+def test_run_stops_if_the_tests_need_the_default_cache(parallel: bool, change_to_tmp: None) -> None:
+    """Such tests fail in every trial, so without this all mutants would look detected."""
     Path("source.py").write_text("a = 1 + 2\n")
     code: str = "import sys; sys.exit(5 if sys.pycache_prefix else 0)"
-    config: Config = Config(n_locations=1, break_on_survival=True, multi_processing=parallel)
+    config: Config = Config(n_locations=1, break_on_survival=True, workers=None if parallel else 1)
 
     def trials() -> ResultsSummary:
         return run.run_mutation_trials(Path("source.py"), [sys.executable, "-c", code], config)
@@ -1000,11 +1015,8 @@ def test_parallel_run_stops_if_the_tests_need_the_default_cache(
     # mutatest2 may be running itself in parallel, and then the variable is already set.
     with mock.patch.dict(os.environ):
         os.environ.pop("PYTHONPYCACHEPREFIX", None)
-        if parallel:
-            with pytest.raises(BaselineTestException, match=r"--parallel \(exit code 5\)"):
-                trials()
-        else:
-            assert [result.status for result in trials().results] == ["SURVIVED"]
+        with pytest.raises(BaselineTestException, match=r"of a trial \(exit code 5\)"):
+            trials()
 
     assert not run.PARALLEL_PYCACHE_DIR.exists()
 
@@ -1087,9 +1099,7 @@ def test_windows_stops_the_tree_of_processes(monkeypatch: pytest.MonkeyPatch) ->
     assert commands == [["taskkill", "/F", "/T", "/PID", "123"]]
 
 
-@pytest.mark.parametrize(
-    "trial_runner", [run.create_mutation_run_trial, run.create_mutation_run_parallelcache_trial]
-)
+@pytest.mark.parametrize("trial_runner", [run.create_mutation_run_trial])
 @pytest.mark.parametrize(
     "code, status", [("import sys; sys.exit(3)", "UNKNOWN"), ("while True: pass", "TIMEOUT")]
 )
@@ -1146,7 +1156,7 @@ import os, pathlib, sys, source
 [other] = pathlib.Path(os.environ["PYTHONPYCACHEPREFIX"]).rglob("other.pyc")
 sys.exit(10 + source.a if other.read_bytes() == b"other" else 1)
 """
-    trial: MutantTrialResult = run.create_mutation_run_parallelcache_trial(
+    trial: MutantTrialResult = run.create_mutation_run_trial(
         genome, target, ast.Mult, [sys.executable, "-c", code], 60, warm_cache=warm_cache
     )
 
@@ -1167,7 +1177,7 @@ print(len(list(files)), file=open(f"{os.getpid()}.txt", "w"))
 import other, source
 """
     )
-    config: Config = Config(n_locations=1, multi_processing=True)
+    config: Config = Config(n_locations=1, workers=None)
 
     summary: ResultsSummary = run.run_mutation_trials(
         Path("source.py"), [sys.executable, "command.py"], config
@@ -1187,7 +1197,7 @@ def test_parallel_results_are_in_the_order_of_the_sample(
     Path("source.py").write_text("a = 1 + 1\nb = 1 + 1\nc = 1 + 1\n")
     Path("command.py").write_text("import source, time\ntime.sleep(1 if source.a != 2 else 0)\n")
     caplog.set_level("INFO", logger="mutatest2.run")
-    config: Config = Config(n_locations=9, break_on_survival=True, multi_processing=True)
+    config: Config = Config(n_locations=9, break_on_survival=True, workers=None)
 
     summary: ResultsSummary = run.run_mutation_trials(
         Path("source.py"), [sys.executable, "command.py"], config
@@ -1221,7 +1231,7 @@ def test_parallel_run_stops_if_the_tests_disturb_each_other(
     monkeypatch.setattr(run, "available_processors", lambda: 3)
     caplog.set_level("INFO", logger="mutatest2.run")
     Path("source.py").write_text("a = 1 + 2\nb = 1 + 2\n")
-    config: Config = Config(n_locations=locations, break_on_survival=True, multi_processing=True)
+    config: Config = Config(n_locations=locations, break_on_survival=True, workers=None)
     command: list[str] = [sys.executable, "-c", NEEDS_TO_BE_ALONE]
 
     if locations == 1:
@@ -1277,7 +1287,7 @@ def test_interrupted_copies_are_stopped(
 def test_message_when_several_copies_need_the_default_cache(change_to_tmp: None) -> None:
     """One copy alone fails too, so the message doesn't say that the tests disturb each other."""
     code: str = "import sys; sys.exit(5 if sys.pycache_prefix else 0)"
-    with pytest.raises(BaselineTestException, match=r"--parallel \(exit code 5\)"):
+    with pytest.raises(BaselineTestException, match=r"of a trial \(exit code 5\)"):
         run.parallel_clean_trial(Path("first"), [sys.executable, "-c", code], False, 2)
 
 
@@ -1294,7 +1304,7 @@ def test_check_that_the_tests_load_the_mutants(
     for name in ["a", "b", "excluded"]:
         (package / f"{name}.py").write_text("x = 1 + 2\n")
     config: Config = Config(
-        multi_processing=parallel, exclude_files=[(package / "excluded.py").resolve()]
+        workers=None if parallel else 1, exclude_files=[(package / "excluded.py").resolve()]
     )
     command: list[str] = [sys.executable, "-c", code]
 
@@ -1304,7 +1314,7 @@ def test_check_that_the_tests_load_the_mutants(
         error: pytest.ExceptionInfo[BaselineTestException]
         with pytest.raises(BaselineTestException) as error:
             run.check_mutants_are_loaded(package, command, config)
-        assert ("-E or -I" in str(error.value)) == parallel
+        assert "-E or -I" in str(error.value)
 
     assert not list(Path.cwd().rglob("*.pyc"))
     assert not run.PARALLEL_PYCACHE_DIR.exists()
@@ -1402,3 +1412,40 @@ def test_recheck_detection(
     assert checked.failed_tests == failed
     if status == "FLAKY":
         fails_unchanged.assert_called_once_with(frozenset(failed), 3.0)
+
+
+@pytest.mark.parametrize("workers, buffer", [(1, 0), (2, run.MULTI_PROC_TIMEOUT_BUFFER)])
+def test_only_trials_that_run_together_get_more_time(
+    workers: int, buffer: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    source: Path = tmp_path / "source.py"
+    source.write_text("a = 1 + 2\n")
+    timeouts: list[float] = []
+
+    def mock_run_with_timeout(cmds: list[str], timeout: float, env: dict[str, str]) -> int:
+        timeouts.append(timeout)
+        return 0
+
+    monkeypatch.setattr(run, "run_with_timeout", mock_run_with_timeout)
+    skip_clean_trial(monkeypatch)
+
+    config: Config = Config(n_locations=1, workers=workers, max_runtime=7)
+    run.run_mutation_trials(source, ["pytest"], config)
+
+    assert set(timeouts) == {7 + buffer}
+
+
+@pytest.mark.slow
+def test_tests_that_write_no_cache_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")
+    source: Path = tmp_path / "source.py"
+    source.write_text("a = 1 + 2\n")
+    command: list[str] = [sys.executable, "-c", "import source; assert source.a == 3"]
+
+    summary: ResultsSummary = run.run_mutation_trials(
+        source, command, Config(n_locations=1, ignore_coverage=True)
+    )
+
+    assert {trial.status for trial in summary.results} == {"DETECTED"}

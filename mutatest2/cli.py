@@ -518,11 +518,11 @@ def cli_epilog() -> str:
     ---------
      - Run trials at the same time, one for each processor that is available to mutatest2. Use
        --jobs N to run N trials at the same time instead, with or without --parallel.
-       A buffer of 10s is added to the calculated timeout (based on the clean trial run time and
-       timeout_factor argument) to avoid false timeouts with dispatch scheduling on fast test
-       trials in subprocess execution. Parallel pycache is managed by setting the environment
-       variable PYTHONPYCACHEPREFIX to a subdirectory in '.mutatest2_cache/' for each trial.
-       These cache files, and the '.mutatest2_cache/' directory, are removed after running.
+       With more than one trial at a time, a buffer of 10s is added to the calculated timeout
+       (based on the clean trial run time and timeout_factor argument) to avoid false timeouts.
+       Every trial, also one by one, sets the environment variable PYTHONPYCACHEPREFIX to a
+       subdirectory of '.mutatest2_cache/' of its own. These cache files, and the
+       '.mutatest2_cache/' directory, are removed after running.
 
     Cleanenv:
     ---------
@@ -1306,10 +1306,11 @@ def main(args: argparse.Namespace) -> None:
     saved: resume.SavedResults = saved_results(args, src_loc)
     percentage: float | None = percentage_of_locations(args.nlocations)
     # The number of jobs decides, if there is one.
-    parallel: bool = bool(args.parallel if args.jobs is None else args.jobs > 1)
-    warm_cache: Path | None = None
-    if parallel:
-        warm_cache = run.PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
+    # None stands for one trial for each available processor. The number of jobs decides.
+    workers: int | None = None if args.parallel else 1
+    if args.jobs is not None:
+        workers = int(args.jobs)
+    warm_cache: Path = run.PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
     try:
         test_times: dict[str, float] = {}
         with selection.record_times(test_times) if args.select else contextlib.nullcontext():
@@ -1323,7 +1324,7 @@ def main(args: argparse.Namespace) -> None:
                     # A percentage usually gives more locations than there are processors.
                     n_locations=args.nlocations if percentage is None else sys.maxsize,
                     warm_cache=warm_cache,
-                    workers=args.jobs,
+                    workers=workers,
                 ),
             )
 
@@ -1352,8 +1353,7 @@ def main(args: argparse.Namespace) -> None:
             all_replacements=args.mode == "f",
             ignore_coverage=args.nocov,
             max_runtime=args.timeout_factor * clean_runtime.total_seconds(),
-            multi_processing=parallel,
-            workers=args.jobs,
+            workers=workers,
             warm_cache=warm_cache,
             select_tests=args.select,
             recheck=args.recheck,
@@ -1370,9 +1370,8 @@ def main(args: argparse.Namespace) -> None:
                 src_loc=src_loc, test_cmds=args.testcmds, config=config
             )
     finally:
-        if warm_cache:
-            shutil.rmtree(warm_cache, ignore_errors=True)
-            run.remove_parallel_cache_folder()
+        shutil.rmtree(warm_cache, ignore_errors=True)
+        run.remove_parallel_cache_folder()
 
     try:
         report_results(
