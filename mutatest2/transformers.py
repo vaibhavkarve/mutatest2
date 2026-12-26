@@ -9,8 +9,6 @@ valid category codes that are valid filters. The primary classes are:
 The ``LocIndex`` is a location index within a given Abstract Syntax Tree (AST) that can be mutated.
 The ``MutateAST`` class walks the AST of a given source file to identify all of the locations,
 and optionally create the mutation at that node. These are implemented in the ``Genome`` object.
-
-``MutateAST`` is constructed from ``MutateBase`` and `ConstantAST``.
 """
 
 import ast
@@ -310,7 +308,7 @@ def is_text_or_list(value: ast.expr) -> bool:
     return isinstance(value, ast.JoinedStr | ast.List | ast.ListComp)
 
 
-class MutateBase(ast.NodeTransformer):
+class MutateAST(ast.NodeTransformer):
     """AST NodeTransformer to replace nodes with mutations by visits."""
 
     def __init__(
@@ -332,9 +330,6 @@ class MutateBase(ast.NodeTransformer):
         and ``visit_AugAssign`` uses custom strings in a dictionary mapping.
 
         All ``visit_`` methods take the ``node`` as an argument and rely on the class properties.
-
-        This class is designed to be used with ``ConstantMixin``, as ``MutateAST`` does. If the
-        base class is used directly, constants are not visited.
 
         Args:
             target_idx: Location index for the mutation in the AST
@@ -737,8 +732,10 @@ class MutateBase(ast.NodeTransformer):
             node.body = body
         return node
 
-    def Constant(self, node: ast.Constant) -> ast.AST:
-        """Constants: ``True, False, None``."""
+    def visit_Constant(self, node: ast.Constant) -> ast.AST:
+        """Constants: ``True, False, None``. Numbers and strings, which are constants too, stay."""
+        if not (isinstance(node.value, bool) or node.value is None):
+            return node
         self.generic_visit(node)
 
         node_span: NodeSpan = NodeSpan(node)
@@ -900,24 +897,6 @@ class MutateBase(ast.NodeTransformer):
             node.col_offset,
         )
         return node
-
-
-class ConstantMixin:
-    """Mixin that visits constants, applied to MutateBase."""
-
-    def visit_Constant(self, node: ast.Constant) -> ast.AST:
-        """Visit ``True, False, None`` and skip numbers and strings, which are constants too.
-
-        Reference: https://bugs.python.org/issue32892
-        """
-        if isinstance(node.value, bool) or node.value is None:
-            return self.Constant(node)  # type: ignore
-
-        return node
-
-
-class MutateAST(ConstantMixin, MutateBase):
-    """Implementation of the MutateAST class based on running environment."""
 
 
 ####################################################################################################
