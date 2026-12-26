@@ -70,6 +70,7 @@ right after the other. Other rows may come from other machines, so only compare 
 | [#107](https://github.com/vaibhavkarve/mutatest2/pull/107) | 8 trials one by one, 40 tests that take 0.1 s each | 43,700 | 26,200 | 1.7 |
 | [#111](https://github.com/vaibhavkarve/mutatest2/pull/111) | 6 trials with `--select`, one of them an endless loop, 41 tests that take 12 s | 75,800 | 24,400 | 3.1 |
 | [#121](https://github.com/vaibhavkarve/mutatest2/pull/121) | 1 trial whose failed test leaves a thread behind, tests that take 2 s | 11,200 | 2,230 | 5.0 |
+| [#128](https://github.com/vaibhavkarve/mutatest2/pull/128) | All trials of a file with 10 comparisons, 50 before and 20 after | 13,300 | 5,310 | 2.5 |
 
 The first three save milliseconds in a run that takes seconds or minutes. The time that you wait for
 depends mostly on [whole trials](#whole-trials).

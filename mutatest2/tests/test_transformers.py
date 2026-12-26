@@ -13,7 +13,12 @@ from typing import Any, Final
 import pytest
 
 from mutatest2.api import Genome
-from mutatest2.transformers import LocIndex, MutateAST, get_mutations_for_target
+from mutatest2.transformers import (
+    FEWER_COMPARISONS,
+    LocIndex,
+    MutateAST,
+    get_mutations_for_target,
+)
 
 NEEDS_312: pytest.MarkDecorator = pytest.mark.skipif(
     sys.version_info < (3, 12), reason="New syntax in Python 3.12."
@@ -587,3 +592,33 @@ def test_none_is_mutated_only_if_the_type_hint_has_room_for_bool(code: str, muta
     mast: MutateAST = MutateAST(readonly=True)
     mast.visit(ast.parse(code))
     assert len(mast.locs) == mutated
+
+
+@pytest.mark.parametrize(
+    "code, mutated",
+    [
+        ('"a" + b', 0),
+        ("b + b'a'", 0),
+        ('a % f"{b}"', 0),
+        ("[a] * 3", 0),
+        ("a + [b for b in c]", 0),
+        ('a += "b"', 0),
+        ("a += [b]", 0),
+        ("a + 1", 1),
+        ("a += 1", 1),
+        ("a * (b, c)", 1),
+        ('("a" + b) == c', 1),
+    ],
+)
+def test_arithmetic_on_text_and_lists_is_not_mutated(code: str, mutated: int) -> None:
+    mast: MutateAST = MutateAST(readonly=True)
+    mast.visit(ast.parse(code))
+    assert len(mast.locs) == mutated
+
+
+@pytest.mark.parametrize("original", [ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Eq, ast.NotEq])
+def test_fewer_comparisons_are_two_of_all(original: type) -> None:
+    target: LocIndex = LocIndex("Compare", 1, 0, original)
+    fewer: frozenset[type] = FEWER_COMPARISONS[original]
+    assert len(fewer) == 2
+    assert fewer < get_mutations_for_target(target)

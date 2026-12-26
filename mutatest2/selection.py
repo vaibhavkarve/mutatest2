@@ -10,9 +10,11 @@ certain which tests reach a line, all of them run.
 
 import ast
 import contextlib
+import importlib.util
 import json
 import logging
 import os
+import shlex
 import tempfile
 from collections.abc import Callable, Generator, Mapping, MutableMapping
 from contextvars import ContextVar, Token
@@ -99,6 +101,42 @@ def read_tests(file: Path, tests: RecordedTests) -> None:
     records: list[list[Any]] = [json.loads(line) for line in lines]
     tests.ran.extend(dict.fromkeys(name for _, name in records))
     tests.failed.extend(dict.fromkeys(name for failed, name in records if failed))
+
+
+def can_record_coverage() -> bool:
+    """Whether pytest-cov is installed next to mutatest2, so that the tests can likely use it too.
+
+    Returns:
+        True if it is
+    """
+    return importlib.util.find_spec("pytest_cov") is not None
+
+
+@contextlib.contextmanager
+def record_coverage(src_loc: Path) -> Generator[None, None, None]:
+    """Make pytest record which test runs which line, in a test run of this block.
+
+    This writes the usual coverage file. A test command with ``--no-cov`` records nothing.
+
+    Args:
+        src_loc: the source location, a folder or a file
+
+    Yields:
+        None, while the environment of this process includes the settings
+    """
+    folder: Path = src_loc.resolve()
+    source: str = shlex.quote((folder.parent if folder.is_file() else folder).as_posix())
+    before: str | None = os.environ.get("PYTEST_ADDOPTS")
+    # A threshold in the settings of the tests is not meant for this run.
+    options: str = f"--cov={source} --cov-context=test --cov-report= --cov-fail-under=0"
+    os.environ["PYTEST_ADDOPTS"] = f"{before or ''} {options}".strip()
+    try:
+        yield
+    finally:
+        if before is None:
+            del os.environ["PYTEST_ADDOPTS"]
+        else:
+            os.environ["PYTEST_ADDOPTS"] = before
 
 
 def lines_in_functions(tree: ast.Module) -> set[int]:
@@ -232,11 +270,12 @@ def time_limit(
 
 
 @contextlib.contextmanager
-def only_run(tests: frozenset[str]) -> Generator[None, None, None]:
+def only_run(tests: frozenset[str], stop: bool = True) -> Generator[None, None, None]:
     """Make the test command of a trial in this block run only some tests, and stop at a failure.
 
     Args:
         tests: the names of the tests in the form that pytest uses
+        stop: whether to stop at the first failure
 
     Yields:
         None, while ``trial_environment`` includes the settings
@@ -246,7 +285,10 @@ def only_run(tests: frozenset[str]) -> Generator[None, None, None]:
         file: Path = Path(folder) / "tests.json"
         file.write_text(json.dumps(sorted(tests)), encoding="utf-8")
 
-        options: str = f"{os.environ.get('PYTEST_ADDOPTS', '')} -x -p {pytest_plugin.__name__}"
+        first_failure: str = " -x" if stop else ""
+        options: str = (
+            f"{os.environ.get('PYTEST_ADDOPTS', '')}{first_failure} -p {pytest_plugin.__name__}"
+        )
         token: Token[Mapping[str, str] | None] = EXTRA_VARIABLES.set(
             {"PYTEST_ADDOPTS": options.strip(), pytest_plugin.FILE: str(file)}
         )

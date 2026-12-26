@@ -239,6 +239,11 @@ A random sample can miss small files. With `--spread`, mutatest2 takes one locat
 so that every file gets its share. A large file then has fewer of its locations tested than a small one, so the
 share of detected mutants no longer estimates that of the whole project.
 
+A comparison gets two replacements, which [research](https://homes.cs.washington.edu/~rjust/publ/non_redundant_mutants_jstvr_2014.pdf)
+finds to stand for the others: `>=` becomes `>` and `==`. `--mode f` uses all five, for an exact score.
+Arithmetic on a literal string or list, such as `"a" + b`, is not mutated, because every test that runs it
+would detect the mutant.
+
 A *location* is one place in the code. It can have several mutations: `+` has six. The mode says when
 to move on to the next location:
 
@@ -309,20 +314,41 @@ combined with `--select`.
 mutatest2 --all-failures -n all
 ```
 
+### Recheck detections
+
+A flaky test can make a mutant look detected. With `--recheck`, mutatest2 runs the test that failed once
+more without the mutant. If it fails there too, the mutant is reported as `FLAKY`, not as `DETECTED`. A test
+that only passes after another test ran fails on its own too. This needs pytest, and takes one more test run
+for each detected mutant.
+
+### Go on after a stop
+
+mutatest2 writes each result to `.mutatest2_results.jsonl` as soon as it is known, and removes the file at the
+end of a run. If a run is stopped, `--resume` takes the results from the file and runs only the other trials:
+
+```shell
+mutatest2 -n all            # stopped after an hour
+mutatest2 -n all --resume
+```
+
+It starts again if the code, the tests or the options have changed. It sees Python files and the settings of
+pytest and Python projects, but not other files, such as test data. Without `--rseed`, mutatest2 picks a seed
+and prints it in the report, so that `--resume` draws the same sample.
+
 ### Run only the tests that matter
 
 Most tests never reach the mutated line, so they can't detect the mutant. With `--select`, mutatest2 leaves
-them out. It needs to know which test runs which line. Let pytest-cov
-record that first:
+them out:
 
 ```shell
-pytest --cov=shop --cov-context=test
-mutatest2 --src shop --select --testcmds "pytest -q --no-cov"
+mutatest2 --src shop --select
 ```
 
-If your pytest settings already have `--cov` and `--cov-context=test`, you need neither the first command
-nor `--no-cov`. The first test run of mutatest2 then records the coverage. A threshold such as
-`--cov-fail-under` doesn't count in trials that leave out tests, but it does when all tests run.
+It needs to know which test runs which line. In the first test run it lets
+[pytest-cov](https://pytest-cov.readthedocs.io/) record that in `.coverage`, replacing what was there.
+This needs pytest-cov where mutatest2 is installed and where the tests run. Don't put `--no-cov` in
+`--testcmds`, or record the file yourself first with `pytest --cov=shop --cov-context=test`. A threshold
+such as `--cov-fail-under` doesn't count in trials that leave out tests, but it does when all tests run.
 
 This works with pytest and [pytest-cov](https://pytest-cov.readthedocs.io/), and saves the most when you
 have many tests. All tests still run for code outside of functions and code that a fixture runs,

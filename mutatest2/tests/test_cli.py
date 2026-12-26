@@ -9,6 +9,7 @@ import logging
 import os
 import sys
 import tempfile
+from collections.abc import Callable
 from contextvars import ContextVar
 from datetime import timedelta
 from pathlib import Path
@@ -1487,3 +1488,178 @@ def test_missing_names_are_reported(
     )
 
     assert "names of the tests are not known" in caplog.text
+
+
+def flaky_test(name: str) -> str:
+    """A test that passes only the first time that it runs."""
+    return (
+        f"def test_{name}():\n"
+        f"    source.add(1, 2)\n"
+        f"    with Path('{name}').open('a') as runs:\n"
+        f"        runs.write('x')\n"
+        f"    assert len(Path('{name}').read_text()) < 2\n\n\n"
+    )
+
+
+SOUND_TEST: str = "def test_sound():\n    assert source.add(2, 3) == 5\n"
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    "tests, options, flaky",
+    [
+        (flaky_test("a"), ["--recheck"], True),
+        # With all failures, the mutant is only flaky if every test that detects it is.
+        (flaky_test("a") + flaky_test("b"), ["--recheck", "--all-failures"], True),
+        (flaky_test("a") + SOUND_TEST, ["--recheck", "--all-failures"], False),
+        (SOUND_TEST, ["--recheck"], False),
+        (flaky_test("a"), [], False),
+    ],
+    ids=["flaky", "two flaky", "flaky and sound", "sound", "not asked"],
+)
+def test_a_test_that_fails_on_its_own_makes_a_detection_flaky(
+    tests: str,
+    options: list[str],
+    flaky: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PYTEST_ADDOPTS", "")
+    Path("source.py").write_text("def add(a, b):\n    return a + b\n")
+    Path("test_source.py").write_text("from pathlib import Path\n\nimport source\n\n\n" + tests)
+    command: str = f'"{Path(sys.executable).as_posix()}" -m pytest -q'
+    arguments: list[str] = ["-s", "source.py", "-t", command, "-m", "d", "--nocov", *options]
+    caplog.set_level(logging.INFO)
+
+    cli.main(cli.cli_args([*arguments, "-o", "report.json"], search_config_files=False))
+
+    summary: dict[str, int] = json.loads(Path("report.json").read_text(encoding="utf-8"))["summary"]
+    assert ("FLAKY" in summary) == flaky
+    assert ("DETECTED" in summary) != flaky
+    assert ("fail without a mutant too" in caplog.text) == flaky
+    assert ("Flaky detections:" in caplog.text) == flaky
+
+
+@pytest.mark.slow
+def test_a_stopped_run_goes_on_where_it_was(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PYTEST_ADDOPTS", "")
+    Path("source.py").write_text("def add(a, b):\n    return a + b\n")
+    Path("test_source.py").write_text(
+        "import source\n\n\ndef test_add():\n    assert source.add(2, 3) == 5\n"
+    )
+    command: str = f'"{Path(sys.executable).as_posix()}" -m pytest -q'
+    options: list[str] = ["-s", "source.py", "-t", command, "-m", "f", "--nocov", "-o", "r.json"]
+    caplog.set_level(logging.INFO)
+
+    # A run that is stopped before its report leaves the results.
+    context: pytest.MonkeyPatch
+    with monkeypatch.context() as context:
+        context.setattr(cli, "report_results", mock.Mock(side_effect=KeyboardInterrupt))
+        with pytest.raises(KeyboardInterrupt):
+            cli.main(cli.cli_args(options, search_config_files=False))
+    saved: list[str] = Path(".mutatest2_results.jsonl").read_text().splitlines()
+    assert len(saved) == 7
+
+    monkeypatch.setenv("PYTEST_ADDOPTS", "")
+    trials: mock.Mock = mock.Mock(side_effect=AssertionError("no trial should run"))
+    monkeypatch.setattr(cli.run, "create_mutation_run_trial", trials)
+    cli.main(cli.cli_args([*options, "--resume"], search_config_files=False))
+
+    report: dict[str, Any] = json.loads(Path("r.json").read_text(encoding="utf-8"))
+    assert report["summary"] == {"DETECTED": 6}
+    assert report["seed"] == json.loads(saved[0])["seed"]
+    assert not Path(".mutatest2_results.jsonl").exists()
+
+
+def test_results_are_removed_if_survivors_end_the_run(
+    tmp_path: Path, mock_args: MockArgs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("source.py").write_text("a = 1 + 2\n")
+    Path(".mutatest2_results.jsonl").write_text("{}\n")
+    monkeypatch.setattr(cli.run, "first_test_run", mock.Mock(return_value=timedelta(seconds=1)))
+    monkeypatch.setattr(cli.run, "check_mutants_are_loaded", mock.Mock())
+    monkeypatch.setattr(cli.run, "run_mutation_trials", mock.Mock())
+    monkeypatch.setattr(
+        cli, "report_results", mock.Mock(side_effect=SurvivingMutantException("survivors"))
+    )
+
+    with pytest.raises(SurvivingMutantException):
+        cli.main(cli.cli_args(["-s", "source.py"], search_config_files=False))
+
+    assert not Path(".mutatest2_results.jsonl").exists()
+
+
+@pytest.mark.parametrize(
+    "select, installed, fails, recorded",
+    [
+        (False, True, False, [False]),
+        (True, True, False, [True]),
+        (True, False, False, [False]),
+        # The tests run where pytest-cov is missing.
+        (True, True, True, [True, False]),
+    ],
+    ids=["no --select", "recorded", "no pytest-cov", "tests without pytest-cov"],
+)
+def test_first_test_runs_record_coverage_for_select(
+    select: bool,
+    installed: bool,
+    fails: bool,
+    recorded: list[bool],
+    tmp_path: Path,
+    mock_args: MockArgs,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    args: argparse.Namespace = argparse.Namespace(**vars(mock_args))
+    args.select = select
+    monkeypatch.setenv("PYTEST_ADDOPTS", "")
+    monkeypatch.setattr(cli.selection, "can_record_coverage", lambda: installed)
+    calls: list[bool] = []
+
+    def stop_at_first_failure(
+        run_tests: Callable[[], timedelta], more_options: str, stop: bool
+    ) -> timedelta:
+        assert ("mutatest2.pytest_plugin" in more_options) == select
+        return run_tests()
+
+    def run_tests() -> timedelta:
+        calls.append("--cov-context=test" in os.environ["PYTEST_ADDOPTS"])
+        if fails and calls[-1]:
+            raise BaselineTestException
+        return timedelta(seconds=1)
+
+    monkeypatch.setattr(cli, "stop_at_first_failure", stop_at_first_failure)
+    assert cli.first_test_runs(args, tmp_path, run_tests) == timedelta(seconds=1)
+    assert calls == recorded
+
+
+@pytest.mark.slow
+def test_select_records_the_coverage_itself(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    name: str
+    for name in [name for name in os.environ if name.startswith(("COV", "PYTEST"))]:
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("PYTEST_ADDOPTS", "")
+    Path("source.py").write_text(
+        "def add(a, b):\n    return a + b\n\n\ndef sub(a, b):\n    return a - b\n"
+    )
+    Path("test_source.py").write_text(
+        "import source\n\n\n"
+        "def test_add():\n    assert source.add(2, 3) == 5\n\n\n"
+        "def test_sub():\n    assert source.sub(2, 3) == -1\n"
+    )
+    command: str = f'"{Path(sys.executable).as_posix()}" -m pytest -q'
+    options: list[str] = ["-s", "source.py", "-t", command, "-n", "all", "--select"]
+    caplog.set_level(logging.INFO)
+
+    cli.main(cli.cli_args([*options, "-m", "f"], search_config_files=False))
+
+    assert "Tests are selected for 2 of 2 locations" in caplog.text
+    assert "can't record" not in caplog.text

@@ -1338,3 +1338,67 @@ def test_check_keeps_the_coverage_file(
 def test_no_check_without_source_files(change_to_tmp: None) -> None:
     Path("empty").mkdir()
     run.check_mutants_are_loaded(Path("empty"), [sys.executable, "-c", ""], Config())
+
+
+@pytest.mark.parametrize(
+    "mode_is_full, operator, expected",
+    [
+        (False, ast.GtE, {ast.Gt, ast.Eq}),
+        (True, ast.GtE, {ast.Gt, ast.Eq, ast.NotEq, ast.Lt, ast.LtE}),
+        (False, ast.Is, {ast.IsNot}),
+    ],
+    ids=["two", "all", "not a comparison of order"],
+)
+def test_comparisons_get_two_replacements_unless_all_are_asked_for(
+    mode_is_full: bool, operator: type, expected: set[type]
+) -> None:
+    ast_class: str = "CompareIs" if operator is ast.Is else "Compare"
+    target: GenomeGroupTarget = GenomeGroupTarget(
+        Path("source.py"), LocIndex(ast_class, 1, 0, operator)
+    )
+    ggrp: mock.MagicMock = mock.MagicMock()
+    trial: mock.Mock = mock.Mock(
+        return_value=MutantTrialResult(MutantReport(Path("source.py"), target.loc_idx, None), 1)
+    )
+
+    run.mutation_sample_dispatch(
+        ggrp_target=target,
+        ggrp=ggrp,
+        test_cmds=["test"],
+        config=Config(all_replacements=mode_is_full),
+        trial_runner=trial,
+    )
+
+    assert {call.args[2] for call in trial.call_args_list} == expected
+
+
+@pytest.mark.parametrize(
+    "return_code, failed, fails_again, status",
+    [
+        (1, ("t::a",), True, "FLAKY"),
+        (1, ("t::a",), False, "DETECTED"),
+        (1, (), True, "DETECTED"),
+        (2, ("t::a",), True, "DETECTED"),
+        (0, ("t::a",), True, "SURVIVED"),
+    ],
+    ids=["flaky", "sound", "no names", "broken import", "survived"],
+)
+def test_recheck_detection(
+    return_code: int, failed: tuple[str, ...], fails_again: bool, status: str
+) -> None:
+    result: MutantTrialResult = MutantTrialResult(
+        MutantReport(Path("source.py"), LocIndex("BinOp", 1, 0, ast.Add), ast.Sub),
+        return_code,
+        failed,
+    )
+    trial: mock.Mock = mock.Mock(return_value=result)
+    fails_unchanged: mock.Mock = mock.Mock(return_value=fails_again)
+
+    checked: MutantTrialResult = run.recheck_detection(
+        trial, fails_unchanged, mock.Mock(), result.mutant.src_idx, ast.Sub, ["test"], 3.0
+    )
+
+    assert checked.status == status
+    assert checked.failed_tests == failed
+    if status == "FLAKY":
+        fails_unchanged.assert_called_once_with(frozenset(failed), 3.0)
