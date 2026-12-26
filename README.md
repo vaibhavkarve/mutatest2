@@ -73,7 +73,8 @@ becomes `>`:
 ```text
 SURVIVED
 --------
- - shop/prices.py: (l: 6, c: 7) - mutation from <class 'ast.GtE'> to <class 'ast.Gt'>
+ - shop/prices.py: (l: 6, c: 7) - mutation from >= to >
+       if total >= 50:
 ```
 
 No test has an order of exactly 50. Add `assert shipping(50) == 0`, and this mutant is detected.

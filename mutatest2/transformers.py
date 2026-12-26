@@ -662,6 +662,59 @@ class MutateAST(ConstantMixin, MutateBase):
 # TRANSFORMER FUNCTIONS
 ####################################################################################################
 
+# How the operations look in code. ``x`` and ``i`` stand for any expression.
+SYMBOLS: Final[dict[Any, str]] = {
+    ast.Add: "+",
+    ast.Sub: "-",
+    ast.Mult: "*",
+    ast.Div: "/",
+    ast.FloorDiv: "//",
+    ast.Mod: "%",
+    ast.Pow: "**",
+    ast.BitAnd: "&",
+    ast.BitOr: "|",
+    ast.BitXor: "^",
+    ast.LShift: "<<",
+    ast.RShift: ">>",
+    ast.Eq: "==",
+    ast.NotEq: "!=",
+    ast.Lt: "<",
+    ast.LtE: "<=",
+    ast.Gt: ">",
+    ast.GtE: ">=",
+    ast.Is: "is",
+    ast.IsNot: "is not",
+    ast.In: "in",
+    ast.NotIn: "not in",
+    ast.And: "and",
+    ast.Or: "or",
+    "AugAssign_Add": "+=",
+    "AugAssign_Sub": "-=",
+    "AugAssign_Mult": "*=",
+    "AugAssign_Div": "/=",
+    "If_Statement": "if x",
+    "If_True": "if True",
+    "If_False": "if False",
+    "Index_NumZero": "[0]",
+    "Index_NumPos": "[1]",
+    "Index_NumNeg": "[-1]",
+    "Slice_UnboundUpper": "[i:]",
+    "Slice_UnboundLower": "[:i]",
+    "Slice_Unbounded": "[:]",
+}
+
+
+def as_code(operation: Any) -> str:
+    """Write an operation as it looks in code.
+
+    Args:
+        operation: the ``op_type`` of a ``LocIndex``, or a mutation
+
+    Returns:
+        For example ``>=`` for ``ast.GtE``. Constants such as ``True`` stay as they are.
+    """
+    return SYMBOLS.get(operation, str(operation))
+
 
 def get_compatible_operation_sets() -> list[MutationOpSet]:
     """Utility function to return a list of compatible AST mutations with names.

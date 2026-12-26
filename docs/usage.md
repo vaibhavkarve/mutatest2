@@ -84,7 +84,8 @@ Overall mutation trial summary
 
 SURVIVED
 --------
- - shop/prices.py: (l: 6, c: 7) - mutation from <class 'ast.GtE'> to <class 'ast.Gt'>
+ - shop/prices.py: (l: 6, c: 7) - mutation from >= to >
+       if total >= 50:
 ```
 
 The survivor is on line 6, column 7 of `prices.py`. When `total >= 50` becomes `total > 50`, all

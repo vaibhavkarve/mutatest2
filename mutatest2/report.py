@@ -1,5 +1,6 @@
 """Functions used to aggregate and produce the final RST reports seen on the CLI."""
 
+import linecache
 import logging
 from collections import Counter
 from datetime import UTC, datetime
@@ -9,6 +10,7 @@ from typing import Any, NamedTuple, TextIO
 
 from mutatest2 import run
 from mutatest2.run import MutantReport, MutantTrialResult
+from mutatest2.transformers import LocIndex, as_code
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
 
@@ -81,8 +83,8 @@ def analyze_mutant_trials(trial_results: list[MutantTrialResult]) -> tuple[str, 
 
         Section title
         -------------
-        source_file.py: (l: 1, c: 10) - mutation from op.Original to op.Mutated
-        source_file.py: (l: 3, c: 10) - mutation from op.Original to op.Mutated
+        source_file.py: (l: 1, c: 10) - mutation from + to -
+        source_file.py: (l: 3, c: 10) - mutation from >= to >
 
     Args:
         trial_results: list of ``MutantTrial`` results
@@ -123,7 +125,9 @@ def analyze_mutant_trials(trial_results: list[MutantTrialResult]) -> tuple[str, 
     rpt_results: ReportedMutants
     for rpt_results in [survived, timeouts, detected, errors, unknowns]:
         if rpt_results.mutants:
-            section: str = build_report_section(rpt_results.status, rpt_results.mutants)
+            section: str = build_report_section(
+                rpt_results.status, rpt_results.mutants, show_source=rpt_results is survived
+            )
             report_sections.append(section)
 
             if rpt_results.status == "SURVIVED":
@@ -146,7 +150,23 @@ def analyze_mutant_trials(trial_results: list[MutantTrialResult]) -> tuple[str, 
     )
 
 
-def build_report_section(title: str, mutants: list[MutantReport]) -> str:
+def original_code(location: LocIndex) -> str:
+    """Write the operation at a location as it looks in code, before the mutation.
+
+    Args:
+        location: the location
+
+    Returns:
+        The operation. For an index, only its sign is known.
+    """
+    signs: dict[Any, str] = {
+        "Index_NumPos": "a positive index",
+        "Index_NumNeg": "a negative index",
+    }
+    return signs.get(location.op_type) or as_code(location.op_type)
+
+
+def build_report_section(title: str, mutants: list[MutantReport], show_source: bool = False) -> str:
     """Build a readable mutation report section from the list of mutants.
 
     It will look like:
@@ -155,13 +175,14 @@ def build_report_section(title: str, mutants: list[MutantReport]) -> str:
 
         Title
         -----
-        source_file.py: (l: 1, c: 10) - mutation from op.Original to op.Mutated
-        source_file.py: (l: 3, c: 10) - mutation from op.Original to op.Mutated
+        source_file.py: (l: 1, c: 10) - mutation from + to -
+        source_file.py: (l: 3, c: 10) - mutation from >= to >
 
 
     Args:
         title: title for the section.
         mutants: list of mutants for the formatted lines.
+        show_source: whether to show the line of the source below each mutant, if it can be read
 
     Returns:
         The report section as a formatted string.
@@ -184,11 +205,15 @@ def build_report_section(title: str, mutants: list[MutantReport]) -> str:
             "src_file": str(mutant.src_file),
             "lineno": str(mutant.src_idx.lineno),
             "col_offset": str(mutant.src_idx.col_offset),
-            "op_type": str(mutant.src_idx.op_type),
-            "mutation": str(mutant.mutation),
+            "op_type": original_code(mutant.src_idx),
+            "mutation": as_code(mutant.mutation),
         }
 
         fmt_list.append(fmt_template.format_map(summary))
+        if show_source:
+            line: str = linecache.getline(str(mutant.src_file.resolve()), mutant.src_idx.lineno)
+            if line.strip():
+                fmt_list.append(f"       {line.strip()}")
 
     report: str = "\n".join(["\n", title, "-" * len(title)] + [s for s in fmt_list])
 

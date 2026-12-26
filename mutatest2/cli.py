@@ -498,7 +498,7 @@ def cli_epilog() -> str:
                 mutop.name,
                 "-" * len(mutop.name),
                 f" - Description: {mutop.desc}",
-                f" - Members: {mutop.operations!s}",
+                f" - Members: {'  '.join(sorted(map(transformers.as_code, mutop.operations)))}",
                 f" - Category Code: {mutop.category!s}\n",
             ]
         )
