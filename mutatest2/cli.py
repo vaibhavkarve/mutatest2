@@ -729,6 +729,7 @@ def cli_summary_report(
     locs_mutated: int,
     locs_identified: int,
     runtimes: TrialTimes,
+    locs_marked: int = 0,
 ) -> str:
     """Create a command line summary header for the final reporting.
 
@@ -738,6 +739,7 @@ def cli_summary_report(
         locs_mutated: total locations that were mutated
         locs_identified: total locations identified as potential mutations
         runtimes: trial times for the clean trials and mutation trials
+        locs_marked: total locations that were skipped because of a comment
 
     Returns:
         str
@@ -758,6 +760,7 @@ def cli_summary_report(
      - Total locations mutated: {locs_mutated}
      - Total locations identified: {locs_identified}
      - Location sample coverage: {coverage} %
+     - Locations skipped because of a comment: {locs_marked}
 
 
     Running time details
@@ -782,6 +785,7 @@ def cli_summary_report(
         "locs_mutated": locs_mutated,
         "locs_identified": locs_identified,
         "coverage": f"{coverage:.2f}",
+        "locs_marked": locs_marked,
         "ct1": runtimes.clean_trial_1,
         "mt": runtimes.mutation_trials,
     }
@@ -1163,6 +1167,7 @@ def report_results(
         locs_mutated=results_summary.n_locs_mutated,
         locs_identified=results_summary.n_locs_identified,
         runtimes=runtimes,
+        locs_marked=results_summary.n_locs_marked,
     )
 
     trial_report: str

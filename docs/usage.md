@@ -188,6 +188,24 @@ The two-letter codes are:
       neither tells you anything about your tests. Types outside of hints, such as
       `Number = int | float`, look like any other code and are mutated.
 
+### Skip lines with a comment
+
+Some mutants can't matter, in a way that mutatest2 can't see. Mark their line, and it is not mutated again:
+
+```python
+timeout = max(timeout, 0)
+if timeout <= 0:  # pragma: no mutate
+    timeout = 0
+```
+
+| Comment | Skips |
+| --- | --- |
+| `# pragma: no mutate` or `# mutatest2: ignore` | its line |
+| `# pragma: no cover` | its statement, and the block below if there is one, as in coverage |
+
+For an expression on several lines, put the comment on the line that the report shows. The report counts
+the locations that were skipped this way.
+
 ## Choose how much to run
 
 Each trial runs your tests once. The time is about the number of trials times the time of your test

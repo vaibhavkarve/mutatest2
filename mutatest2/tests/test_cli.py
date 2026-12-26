@@ -191,6 +191,7 @@ def test_main(
          - Total locations mutated: 4
          - Total locations identified: 4
          - Location sample coverage: 100.00 %
+         - Locations skipped because of a comment: 0
 
 
         Running time details
