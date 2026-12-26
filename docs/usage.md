@@ -297,6 +297,18 @@ can make a mutant look detected, so fix it or leave it out. If the tests keep fa
 names the tests of the first run, also with `--quiet`. It can name tests only with pytest, and only the first
 one that failed, because pytest stops there.
 
+### Which tests detect the mutants
+
+With pytest, the report names below each detected mutant the test that failed, and the JSON output has it in
+`failed_tests`. pytest stops there, so other tests may detect the same mutant. With `--all-failures`, all
+tests run for every mutant, and the report ends with the number of mutants that each test detects. A test
+that detects none may be redundant, or check something that isn't mutated. This takes longer, and it can't be
+combined with `--select`.
+
+```shell
+mutatest2 --all-failures -n all
+```
+
 ### Run only the tests that matter
 
 Most tests never reach the mutated line, so they can't detect the mutant. With `--select`, mutatest2 leaves

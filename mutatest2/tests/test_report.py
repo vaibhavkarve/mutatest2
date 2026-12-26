@@ -3,7 +3,7 @@
 import ast
 import json
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from textwrap import dedent
 from typing import Any, TextIO
@@ -16,6 +16,7 @@ from mutatest2.report import (
     ReportedMutants,
     analyze_mutant_trials,
     build_report_section,
+    count_detections,
     get_reported_results,
     get_status_summary,
     json_report,
@@ -167,7 +168,53 @@ def test_json_report(mock_results_summary: ResultsSummary) -> None:
         "mutation": "*",
         "status": "SURVIVED",
         "reason": "",
+        "failed_tests": [],
     }
+    assert "tests" not in report
+
+
+def test_detections_by_each_test(mock_Mutant: MutantReport) -> None:
+    other: MutantReport = mock_Mutant._replace(src_file=Path("other.py"))
+    trials: list[MutantTrialResult] = [
+        MutantTrialResult(mock_Mutant, 1, ("t::b",), ("t::a", "t::b", "t::idle")),
+        MutantTrialResult(other, 1, ("t::b", "t::a"), ("t::a", "t::b", "t::idle")),
+        # A test that fails in a trial that runs out of time doesn't count.
+        MutantTrialResult(mock_Mutant, TIMEOUT_RETURN_CODE, ("t::idle",), ("t::idle",)),
+        MutantTrialResult(mock_Mutant, 0, (), ("t::a", "t::late")),
+    ]
+    expected: dict[str, int] = {"t::b": 2, "t::a": 1, "t::idle": 0, "t::late": 0}
+    assert list(count_detections(trials).items()) == list(expected.items())
+
+    report: str
+    display: DisplayResults
+    report, display = analyze_mutant_trials(trials, count_tests=True)
+    assert display.tests == (
+        "Mutants that each test detects\n==============================\n"
+        " - 2: t::b\n - 1: t::a\n - 0: t::idle\n - 0: t::late"
+    )
+    assert report.endswith(f"\n\n{display.tests}")
+    # The first test that failed is named below its mutant, and only below a detected one.
+    assert report.count("detected by t::b") == 2
+    assert report.split("DETECTED\n--------")[1].count("detected by t::b") == 2
+    assert "detected by t::a" not in report
+    assert "detected by t::idle" not in report
+
+    plain: str
+    plain, display = analyze_mutant_trials(trials)
+    assert display.tests == ""
+    assert "Mutants that each test detects" not in plain
+
+    summary: ResultsSummary = ResultsSummary(trials, 2, 2, timedelta(seconds=1))
+    data: dict[str, Any] = json.loads(json_report(summary, {}, count_tests=True))
+    assert data["tests"] == expected
+    assert data["results"][1]["failed_tests"] == ["t::b", "t::a"]
+
+
+def test_no_counts_without_names(mock_Mutant: MutantReport) -> None:
+    display: DisplayResults
+    _: str
+    _, display = analyze_mutant_trials([MutantTrialResult(mock_Mutant, 1)], count_tests=True)
+    assert display.tests == ""
 
 
 def test_source_line_is_shown_for_survivors(tmp_path: Path) -> None:

@@ -378,6 +378,12 @@ def cli_parser() -> argparse.ArgumentParser:
         help="Run only the tests that reach the mutated line, according to the coverage file.",
     )
     parser.add_argument(
+        "--all-failures",
+        action="store_true",
+        help="Run all tests for every mutant, and count the mutants that each test detects. "
+        "Only with pytest.",
+    )
+    parser.add_argument(
         "--parallel",
         action="store_true",
         help="Run trials at the same time, one for each available processor.",
@@ -1094,7 +1100,9 @@ def cli_main() -> None:
             signal.signal(number, handler)
 
 
-def stop_at_first_failure(run_tests: Callable[[], timedelta], more_options: str = "") -> timedelta:
+def stop_at_first_failure(
+    run_tests: Callable[[], timedelta], more_options: str = "", stop: bool = True
+) -> timedelta:
     """Make pytest stop at the first failure from now on, and leave its cache folder alone.
 
     One failure is enough to detect a mutant. The options go into the environment of this process,
@@ -1104,6 +1112,7 @@ def stop_at_first_failure(run_tests: Callable[[], timedelta], more_options: str 
     Args:
         run_tests: runs the unchanged tests, to check that they pass with the options
         more_options: other options for pytest to add
+        stop: whether to stop at the first failure. False for ``--all-failures``.
 
     Returns:
         The time that the tests took
@@ -1113,12 +1122,13 @@ def stop_at_first_failure(run_tests: Callable[[], timedelta], more_options: str 
     """
     before: str = os.environ.get(PYTEST_OPTIONS, "")
     path_before: str | None = os.environ.get("PYTHONPATH")
-    options: str = f"-x -p no:cacheprovider {more_options}".strip()
+    first_failure: str = "-x " if stop else ""
+    options: str = f"{first_failure}-p no:cacheprovider {more_options}".strip()
     with_plugin: str = f"{options} -p {EXIT_PLUGIN}"
     os.environ[PYTEST_OPTIONS] = f"{before} {with_plugin}".strip()
     os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [path_before, str(PLUGIN_FOLDER)]))
-    failed: list[str]
-    with selection.record_failures() as failed:
+    tests: selection.RecordedTests
+    with selection.record_tests(os.environ) as tests:
         try:
             return run_tests()
         except run.BaselineTestException:
@@ -1137,7 +1147,7 @@ def stop_at_first_failure(run_tests: Callable[[], timedelta], more_options: str 
             options,
         )
     else:
-        warn_of_flaky_tests(failed)
+        warn_of_flaky_tests(tests.failed)
         return seconds
     os.environ[PYTEST_OPTIONS] = f"{before} {options}".strip()
     try:
@@ -1154,8 +1164,8 @@ def stop_at_first_failure(run_tests: Callable[[], timedelta], more_options: str 
         return run_tests()
     except run.BaselineTestException:
         # The message of the exception can't name them, and --quiet hides the output.
-        if failed:
-            LOGGER.error("Failed in the first run:\n%s", "\n".join(failed))
+        if tests.failed:
+            LOGGER.error("Failed in the first run:\n%s", "\n".join(tests.failed))
         raise
 
 
@@ -1192,6 +1202,8 @@ def main(args: argparse.Namespace) -> None:
     Returns:
         None, reports output
     """
+    if args.all_failures and args.select:
+        sys.exit("--all-failures runs all tests, so it can't be used with --select.")
     src_loc: Path = get_src_location(args.src)
 
     # set the logging level based on the debug and quiet flags in args
@@ -1231,6 +1243,7 @@ def main(args: argparse.Namespace) -> None:
                     workers=args.jobs,
                 ),
                 more_options=f"-p {pytest_plugin.__name__}" if args.select else "",
+                stop=not args.all_failures,
             )
 
         # Run the mutation trials based on the input argument
@@ -1319,13 +1332,19 @@ def report_results(
 
     trial_report: str
     display_results: DisplayResults
-    trial_report, display_results = report.analyze_mutant_trials(results_summary.results)
+    trial_report, display_results = report.analyze_mutant_trials(
+        results_summary.results, count_tests=args.all_failures
+    )
+    if args.all_failures and not any(trial.ran_tests for trial in results_summary.results):
+        LOGGER.warning("The names of the tests are not known, which needs pytest as test command.")
 
     LOGGER.info("CLI Report:\n\n%s", cli_report)
     LOGGER.info("Trial Summary Report:\n\n%s\n", display_results.summary)
     LOGGER.info("Detected mutations:%s\n", display_results.detected)
     LOGGER.info("Timedout mutations:%s\n", display_results.timedout)
     LOGGER.info("Surviving mutations:%s\n", display_results.survived)
+    if display_results.tests:
+        LOGGER.info("%s\n", display_results.tests)
 
     if args.output:
         output: Path = Path(args.output)
@@ -1341,5 +1360,5 @@ def report_results(
                 "nlocations": args.nlocations,
                 "seed": args.rseed,
             }
-            text = report.json_report(results_summary, details)
+            text = report.json_report(results_summary, details, count_tests=args.all_failures)
         report.write_report(text, output)

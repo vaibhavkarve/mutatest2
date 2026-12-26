@@ -1419,3 +1419,71 @@ def test_message_tells_whether_parallel_trials_are_the_problem(
         cli.main(cli.cli_args(options, search_config_files=False))
 
     assert not cli.run.PARALLEL_PYCACHE_DIR.exists()
+
+
+def test_all_failures_does_not_go_with_select(tmp_path: Path, mock_args: MockArgs) -> None:
+    options: list[str] = ["--all-failures", "--select"]
+    with pytest.raises(SystemExit, match="can't be used with --select"):
+        cli.main(cli.cli_args(options, search_config_files=False))
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("options", [[], ["--all-failures"]], ids=["first", "all"])
+def test_tests_are_named_in_the_report(
+    options: list[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PYTEST_ADDOPTS", "")
+    Path("source.py").write_text("def add(a, b):\n    return a + b\n")
+    Path("test_source.py").write_text(
+        "import source\n\n\n"
+        "def test_add():\n    assert source.add(2, 3) == 5\n\n\n"
+        "def test_sum():\n    assert source.add(2, 3) == 5\n\n\n"
+        "def test_nothing():\n    pass\n"
+    )
+    command: str = f'"{Path(sys.executable).as_posix()}" -m pytest -q'
+    arguments: list[str] = ["-s", "source.py", "-t", command, "-m", "f", "--nocov", *options]
+    caplog.set_level(logging.INFO)
+
+    cli.main(cli.cli_args([*arguments, "-o", "report.json"], search_config_files=False))
+
+    report: dict[str, Any] = json.loads(Path("report.json").read_text(encoding="utf-8"))
+    names: list[str] = [f"test_source.py::test_{name}" for name in ["add", "sum"]]
+    assert report["results"]
+    result: dict[str, Any]
+    for result in report["results"]:
+        assert result["failed_tests"] == (names if options else names[:1])
+    if options:
+        total: int = len(report["results"])
+        assert report["tests"] == {
+            names[0]: total,
+            names[1]: total,
+            "test_source.py::test_nothing": 0,
+        }
+        assert f" - {total}: {names[0]}" in caplog.text
+    else:
+        assert "tests" not in report
+    assert "names of the tests are not known" not in caplog.text
+
+
+def test_missing_names_are_reported(
+    tmp_path: Path,
+    mock_args: MockArgs,
+    mock_results_summary: ResultsSummary,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    args: argparse.Namespace = argparse.Namespace(**vars(mock_args))
+    args.output = None
+    args.all_failures = True
+
+    cli.report_results(
+        tmp_path,
+        args,
+        mock_results_summary,
+        cli.TrialTimes(timedelta(seconds=1), None, timedelta(seconds=2)),
+    )
+
+    assert "names of the tests are not known" in caplog.text

@@ -457,3 +457,11 @@ def test_other_tests_do_not_run_for_a_mutant_that_is_detected(project: Path) -> 
     summary: ResultsSummary = run_mutation_trials(Path("source.py"), PYTEST, config)
     assert [trial.status for trial in summary.results] == ["DETECTED"] * 6
     assert not Path("log.txt").exists()
+
+
+def test_half_a_line_of_a_stopped_trial_is_ignored(tmp_path: Path) -> None:
+    file: Path = tmp_path / "tests.jsonl"
+    file.write_text('[true, "a"]\n[false, "b"]\n[true, "a"]\n[tr', encoding="utf-8")
+    tests: selection.RecordedTests = selection.RecordedTests([], [])
+    selection.read_tests(file, tests)
+    assert tests == (["a", "b"], ["a"])
