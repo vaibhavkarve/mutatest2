@@ -5,6 +5,7 @@ import contextlib
 import importlib.util
 import logging
 import os
+import random
 import signal
 import subprocess
 import sys
@@ -425,6 +426,48 @@ def test_get_mutation_sample_locations(
 
     result: list[GenomeGroupTarget] = run.get_mutation_sample_locations(mock_sample, nlocs)
     assert len(result) == nexp
+
+
+@given(
+    sizes=st.lists(st.integers(1, 6), min_size=1, max_size=5),
+    data=st.data(),
+    seed=st.integers(0, 5),
+)
+def test_spread_sample_takes_from_every_file_in_turn(
+    sizes: list[int], data: st.DataObject, seed: int
+) -> None:
+    space: list[GenomeGroupTarget] = [
+        GenomeGroupTarget(Path(f"{file}.py"), LocIndex("BinOp", line, 0, ast.Add))
+        for file, size in enumerate(sizes)
+        for line in range(size)
+    ]
+    n: int = data.draw(st.integers(1, len(space)))
+
+    random.seed(seed)
+    drawn: list[GenomeGroupTarget] = run.get_mutation_sample_locations(space, n, spread=True)
+    random.seed(seed)
+    assert run.get_mutation_sample_locations(space, n, spread=True) == drawn
+
+    assert len(set(drawn)) == n
+    assert set(drawn) <= set(space)
+    counts: list[int] = [
+        sum(t.source_path.stem == str(i) for t in drawn) for i in range(len(sizes))
+    ]
+    # A file only has fewer than another by more than one if it has no location left.
+    count: int
+    size: int
+    for count, size in zip(counts, sizes, strict=True):
+        assert count == size or count >= max(counts) - 1
+
+
+def test_spread_sample_reaches_small_files() -> None:
+    """A random sample would nearly always miss the file with one location."""
+    large: list[GenomeGroupTarget] = [
+        GenomeGroupTarget(Path("large.py"), LocIndex("BinOp", line, 0, ast.Add))
+        for line in range(1000)
+    ]
+    small: GenomeGroupTarget = GenomeGroupTarget(Path("small.py"), LocIndex("BinOp", 1, 0, ast.Add))
+    assert small in run.get_mutation_sample_locations([*large, small], 2, spread=True)
 
 
 @pytest.mark.parametrize("nloc", [0, -1], ids=["zero", "negative integer"])

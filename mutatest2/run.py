@@ -7,6 +7,7 @@ parameters for the full trial suite. Sampling functions are defined here as well
 
 import contextlib
 import functools
+import itertools
 import logging
 import math
 import multiprocessing
@@ -55,6 +56,8 @@ class Config:
     """Run configuration used for mutation trials."""
 
     n_locations: int = 0
+    # Whether to take the sample from every file in turn.
+    spread: bool = False
     # The percentage of all locations to mutate, which replaces n_locations.
     percentage: float | None = None
     exclude_files: list[Path] = field(default_factory=list)
@@ -753,8 +756,37 @@ def locations_to_draw(available: int, config: Config) -> int:
     return max(1, math.ceil(round(available * config.percentage / 100, 6)))
 
 
-def get_mutation_sample_locations(
+def spread_sample(
     sample_space: list[GenomeGroupTarget], n_locations: int
+) -> list[GenomeGroupTarget]:
+    """Draw a random sample that takes one location from each file in turn.
+
+    A small file then gets as many locations as a large one, until it has none left.
+
+    Args:
+        sample_space: the locations to choose from
+        n_locations: how many to choose
+
+    Returns:
+        The locations
+    """
+    by_file: dict[Path, list[GenomeGroupTarget]] = {}
+    target: GenomeGroupTarget
+    for target in sample_space:
+        by_file.setdefault(target.source_path, []).append(target)
+
+    queues: list[list[GenomeGroupTarget]] = [
+        random.sample(targets, k=len(targets)) for targets in by_file.values()
+    ]
+    random.shuffle(queues)  # Otherwise the first files would always get the rest.
+    turns: list[GenomeGroupTarget] = [
+        found for turn in itertools.zip_longest(*queues) for found in turn if found is not None
+    ]
+    return turns[:n_locations]
+
+
+def get_mutation_sample_locations(
+    sample_space: list[GenomeGroupTarget], n_locations: int, spread: bool = False
 ) -> list[GenomeGroupTarget]:
     """Create the mutation sample space and set n_locations to a correct value for reporting.
 
@@ -763,6 +795,7 @@ def get_mutation_sample_locations(
     Args:
         sample_space: sample space to draw random locations from
         n_locations: number of locations to draw
+        spread: whether to take the locations from every file in turn, see ``spread_sample``
 
     Returns:
         mutation sample
@@ -783,7 +816,11 @@ def get_mutation_sample_locations(
                 f"Selecting {n_locations} locations from {len(sample_space)} potentials.", "green"
             ),
         )
-        mutation_sample = random.sample(sample_space, k=n_locations)
+        mutation_sample = (
+            spread_sample(sample_space, n_locations)
+            if spread
+            else random.sample(sample_space, k=n_locations)
+        )
 
     else:
         # set here for final reporting, though not used in rest of trial controls
@@ -1261,7 +1298,7 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
     sample_space: list[GenomeGroupTarget] = get_sample(ggrp, config.ignore_coverage)
     LOGGER.info("Total sample space size: %s", len(sample_space))
     mutation_sample: list[GenomeGroupTarget] = get_mutation_sample_locations(
-        sample_space, locations_to_draw(len(sample_space), config)
+        sample_space, locations_to_draw(len(sample_space), config), config.spread
     )
 
     clean_cache: Path = config.warm_cache or PARALLEL_PYCACHE_DIR / uuid.uuid4().hex

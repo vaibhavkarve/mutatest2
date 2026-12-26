@@ -298,6 +298,11 @@ def cli_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--spread",
+        action="store_true",
+        help="Take the sample from every file in turn, so that none is left out.",
+    )
+    parser.add_argument(
         "-o",
         "--output",
         type=str,
@@ -1173,6 +1178,7 @@ def main(args: argparse.Namespace) -> None:
         config: Config = Config(
             n_locations=args.nlocations if percentage is None else 0,
             percentage=percentage,
+            spread=args.spread,
             exclude_files=args.exclude,
             filter_codes=filter_codes,
             random_seed=args.rseed,

@@ -165,7 +165,8 @@ hard links to those files, which take almost no time to make, and a mutant in pl
 
 With $m$ mutants and a test suite that takes $t$ seconds, a full run takes about $m \cdot t$ seconds.
 A package with 1,000 mutants and a one-minute test suite would need most of a day. So mutatest2 runs a
-random sample of the locations.
+random sample of the locations. The formula below doesn't hold for a sample from
+`--spread`, which takes as much from a small file as from a large one.
 
 Suppose that you test $n$ mutants chosen at random, and a share $\hat{p}$ of them is detected. The
 true share is then, with 95% confidence, about
