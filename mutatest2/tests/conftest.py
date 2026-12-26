@@ -165,6 +165,7 @@ class MockArgs(argparse.Namespace):
     parallel: bool | None
     select: bool | None
     recheck: bool | None
+    resume: bool | None
     all_failures: bool | None
     timeout_factor: int
     set_in_file: dict[str, Path]
@@ -202,6 +203,7 @@ def mock_args(tmp_path_factory: pytest.TempPathFactory, binop_file: Path) -> Moc
         parallel=False,
         select=False,
         recheck=False,
+        resume=False,
         all_failures=False,
         timeout_factor=2,
         set_in_file={},

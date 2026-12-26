@@ -1539,3 +1539,56 @@ def test_a_test_that_fails_on_its_own_makes_a_detection_flaky(
     assert ("DETECTED" in summary) != flaky
     assert ("fail without a mutant too" in caplog.text) == flaky
     assert ("Flaky detections:" in caplog.text) == flaky
+
+
+@pytest.mark.slow
+def test_a_stopped_run_goes_on_where_it_was(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PYTEST_ADDOPTS", "")
+    Path("source.py").write_text("def add(a, b):\n    return a + b\n")
+    Path("test_source.py").write_text(
+        "import source\n\n\ndef test_add():\n    assert source.add(2, 3) == 5\n"
+    )
+    command: str = f'"{Path(sys.executable).as_posix()}" -m pytest -q'
+    options: list[str] = ["-s", "source.py", "-t", command, "-m", "f", "--nocov", "-o", "r.json"]
+    caplog.set_level(logging.INFO)
+
+    # A run that is stopped before its report leaves the results.
+    context: pytest.MonkeyPatch
+    with monkeypatch.context() as context:
+        context.setattr(cli, "report_results", mock.Mock(side_effect=KeyboardInterrupt))
+        with pytest.raises(KeyboardInterrupt):
+            cli.main(cli.cli_args(options, search_config_files=False))
+    saved: list[str] = Path(".mutatest2_results.jsonl").read_text().splitlines()
+    assert len(saved) == 7
+
+    monkeypatch.setenv("PYTEST_ADDOPTS", "")
+    trials: mock.Mock = mock.Mock(side_effect=AssertionError("no trial should run"))
+    monkeypatch.setattr(cli.run, "create_mutation_run_trial", trials)
+    cli.main(cli.cli_args([*options, "--resume"], search_config_files=False))
+
+    report: dict[str, Any] = json.loads(Path("r.json").read_text(encoding="utf-8"))
+    assert report["summary"] == {"DETECTED": 6}
+    assert report["seed"] == json.loads(saved[0])["seed"]
+    assert not Path(".mutatest2_results.jsonl").exists()
+
+
+def test_results_are_removed_if_survivors_end_the_run(
+    tmp_path: Path, mock_args: MockArgs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("source.py").write_text("a = 1 + 2\n")
+    Path(".mutatest2_results.jsonl").write_text("{}\n")
+    monkeypatch.setattr(cli.run, "first_test_run", mock.Mock(return_value=timedelta(seconds=1)))
+    monkeypatch.setattr(cli.run, "check_mutants_are_loaded", mock.Mock())
+    monkeypatch.setattr(cli.run, "run_mutation_trials", mock.Mock())
+    monkeypatch.setattr(
+        cli, "report_results", mock.Mock(side_effect=SurvivingMutantException("survivors"))
+    )
+
+    with pytest.raises(SurvivingMutantException):
+        cli.main(cli.cli_args(["-s", "source.py"], search_config_files=False))
+
+    assert not Path(".mutatest2_results.jsonl").exists()

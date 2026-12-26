@@ -25,7 +25,7 @@ from textwrap import dedent
 from typing import Any, Final, NamedTuple
 
 import mutatest2
-from mutatest2 import cache, pytest_plugin, report, run, selection, transformers
+from mutatest2 import cache, pytest_plugin, report, resume, run, selection, transformers
 from mutatest2.report import DisplayResults, ReportedMutants
 from mutatest2.run import Config, MutantTrialResult, ResultsSummary
 from mutatest2.transformers import MutationOpSet
@@ -388,6 +388,11 @@ def cli_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Run the test that detected a mutant again without it, and report FLAKY if it fails "
         "there too. Only with pytest.",
+    )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help=f"Go on with a run that was stopped, with the results in {resume.RESULTS_FILE}.",
     )
     parser.add_argument(
         "--parallel",
@@ -1199,6 +1204,37 @@ def warn_of_flaky_tests(failed: list[str]) -> None:
     )
 
 
+def saved_results(args: argparse.Namespace, src_loc: Path) -> resume.SavedResults:
+    """Find the results that a stopped run has left, and get ready to save those of this run.
+
+    Without a random seed, this sets one in the arguments, so that the report names it.
+
+    Args:
+        args: argparse arguments
+        src_loc: the source location
+
+    Returns:
+        The saved results
+    """
+    # What the result of a trial depends on, besides the code. Which trials run doesn't matter.
+    options: dict[str, object] = {
+        "mutatest2": importlib.metadata.version("mutatest2"),
+        "python": sys.version,
+        "source": str(src_loc.resolve()),
+        "testcmds": args.testcmds,
+        "timeout_factor": args.timeout_factor,
+        "pytest": os.environ.get(PYTEST_OPTIONS, ""),
+        "parallel": bool(args.parallel if args.jobs is None else args.jobs > 1),
+        "select": args.select,
+        "all_failures": args.all_failures,
+        "recheck": args.recheck,
+    }
+    mark: str = resume.fingerprint([Path.cwd(), src_loc], options)
+    saved: resume.SavedResults = resume.SavedResults(mark, args.rseed, args.resume)
+    args.rseed = saved.seed
+    return saved
+
+
 def main(args: argparse.Namespace) -> None:
     """Main CLI function to run the mutation trials and report results.
 
@@ -1229,6 +1265,8 @@ def main(args: argparse.Namespace) -> None:
         os.environ.clear()
         os.environ.update(kept)
 
+    # Before the tests run, which may write files.
+    saved: resume.SavedResults = saved_results(args, src_loc)
     percentage: float | None = percentage_of_locations(args.nlocations)
     # The number of jobs decides, if there is one.
     parallel: bool = bool(args.parallel if args.jobs is None else args.jobs > 1)
@@ -1267,7 +1305,8 @@ def main(args: argparse.Namespace) -> None:
             spread=args.spread,
             exclude_files=args.exclude,
             filter_codes=filter_codes,
-            random_seed=args.rseed,
+            random_seed=saved.seed,
+            reuse_trials=saved.keep,
             break_on_detected=run_mode.break_on_detection,
             break_on_survival=run_mode.break_on_survival,
             break_on_error=run_mode.break_on_error,
@@ -1297,20 +1336,25 @@ def main(args: argparse.Namespace) -> None:
             shutil.rmtree(warm_cache, ignore_errors=True)
             run.remove_parallel_cache_folder()
 
-    report_results(
-        src_loc,
-        args,
-        results_summary,
-        TrialTimes(
-            clean_trial_1=clean_runtime,
-            clean_trial_2=None,
-            mutation_trials=results_summary.total_runtime,
-        ),
-    )
+    try:
+        report_results(
+            src_loc,
+            args,
+            results_summary,
+            TrialTimes(
+                clean_trial_1=clean_runtime,
+                clean_trial_2=None,
+                mutation_trials=results_summary.total_runtime,
+            ),
+        )
 
-    if args.exception:
-        LOGGER.info("Survivor tolerance check for %s surviving mutants.", args.exception)
-        exception_processing(args.exception, results_summary.results)
+        if args.exception:
+            LOGGER.info("Survivor tolerance check for %s surviving mutants.", args.exception)
+            exception_processing(args.exception, results_summary.results)
+    except SurvivingMutantException:
+        saved.remove()  # The run is complete.
+        raise
+    saved.remove()
 
 
 def report_results(

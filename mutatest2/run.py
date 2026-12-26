@@ -83,6 +83,8 @@ class Config:
     select_tests: bool = False
     # Whether to run the failed test of a detected mutant again without the mutant.
     recheck: bool = False
+    # Wraps the trial runner, to save the results and take saved ones.
+    reuse_trials: Callable[[Callable[..., Any]], Callable[..., Any]] | None = None
     # Seconds that all tests took, and each of them by its name. They shorten the timeout of trials
     # with selected tests.
     clean_runtime: float = 0
@@ -1420,6 +1422,9 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
             return names <= set(tests.failed)
 
         trial_runner = functools.partial(recheck_detection, trial_runner, fails_unchanged)
+
+    if config.reuse_trials:
+        trial_runner = config.reuse_trials(trial_runner)
 
     # Run trials through mutations
     LOGGER.info("Starting individual mutation trials!")
