@@ -83,6 +83,8 @@ class Config:
     workers: int | None = None
     show_progress: bool = False
     select_tests: bool = False
+    # Whether to run the failed test of a detected mutant again without the mutant.
+    recheck: bool = False
     # Seconds that all tests took, and each of them by its name. They shorten the timeout of trials
     # with selected tests.
     clean_runtime: float = 0
@@ -105,10 +107,13 @@ class MutantTrialResult(NamedTuple):
     return_code: int
     failed_tests: tuple[str, ...] = ()  # In the order in which they failed, if they are known.
     ran_tests: tuple[str, ...] = ()
+    flaky: bool = False  # The tests that failed also fail without the mutant.
 
     @property
     def status(self) -> str:
         """The status that the return code stands for, based on pytest return codes."""
+        if self.flaky:
+            return "FLAKY"
         if self.reason:
             return "DETECTED"
         trial_status: dict[int, str] = {
@@ -1193,6 +1198,47 @@ def mutation_sample_dispatch(
     return results
 
 
+def recheck_detection(
+    trial_runner: Callable[..., MutantTrialResult],
+    fails_unchanged: Callable[[frozenset[str], float], bool],
+    genome: Genome,
+    target_idx: LocIndex,
+    mutation_op: Any,
+    test_cmds: list[str],
+    max_runtime: float,
+) -> MutantTrialResult:
+    """Run a trial, and check that the test that detected the mutant passes without it.
+
+    With the first two arguments set, this takes the place of the trial runner. It can only check if
+    the names of the failed tests are known, which needs pytest.
+
+    Args:
+        trial_runner: the function that runs the trial
+        fails_unchanged: tells whether all of some tests fail without a mutant
+        genome: the genome to mutate
+        target_idx: the mutation location
+        mutation_op: the mutation operation
+        test_cmds: the test command
+        max_runtime: the timeout
+
+    Returns:
+        The result of the trial, marked as flaky if the tests fail without the mutant too
+    """
+    result: MutantTrialResult = trial_runner(
+        genome, target_idx, mutation_op, test_cmds, max_runtime
+    )
+    # A crash or a broken import has a reason of its own.
+    if result.status != "DETECTED" or result.reason or not result.failed_tests:
+        return result
+    if not fails_unchanged(frozenset(result.failed_tests), max_runtime):
+        return result
+    LOGGER.warning(
+        "These tests fail without a mutant too, so they may be flaky: %s",
+        ", ".join(result.failed_tests),
+    )
+    return result._replace(flaky=True)
+
+
 def create_parallel_cache_folder() -> None:
     """Create the folder that holds the caches of parallel trials, and make git ignore it."""
     PARALLEL_PYCACHE_DIR.mkdir(exist_ok=True)
@@ -1364,6 +1410,20 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
             passes_unchanged=passes_unchanged,
             limit_for=limit_for,
         )
+
+    if config.recheck:
+
+        def fails_unchanged(names: frozenset[str], timeout: float) -> bool:
+            """Run some tests without a mutant, and tell whether all of them fail."""
+            environment: dict[str, str]
+            tests: selection.RecordedTests
+            with selection.only_run(names, stop=False):
+                environment = selection.trial_environment()
+                with selection.record_tests(environment) as tests:
+                    run_with_timeout(test_cmds, timeout + MULTI_PROC_TIMEOUT_BUFFER, environment)
+            return names <= set(tests.failed)
+
+        trial_runner = functools.partial(recheck_detection, trial_runner, fails_unchanged)
 
     # Run trials through mutations
     LOGGER.info("Starting individual mutation trials!")
