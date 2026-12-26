@@ -1,9 +1,10 @@
 """Tests for report formatting."""
 
+import ast
 from datetime import UTC, datetime
 from pathlib import Path
 from textwrap import dedent
-from typing import TextIO
+from typing import Any, TextIO
 
 import pytest
 from freezegun import freeze_time
@@ -15,9 +16,19 @@ from mutatest2.report import (
     build_report_section,
     get_reported_results,
     get_status_summary,
+    original_code,
     write_report,
 )
 from mutatest2.run import TIMEOUT_RETURN_CODE, MutantReport, MutantTrialResult, colorize_output
+from mutatest2.transformers import (
+    SYMBOLS,
+    LocIndex,
+    MutateAST,
+    MutationOpSet,
+    as_code,
+    get_compatible_operation_sets,
+    get_mutations_for_target,
+)
 
 
 @pytest.mark.parametrize("status", ["SURVIVED", "DETECTED", "ERROR", "TIMEOUT", "UNKNOWN"])
@@ -61,7 +72,7 @@ def test_build_report_section(mock_Mutant: MutantReport) -> None:
 
     Title
     -----
-     - src.py: (l: 1, c: 2) - mutation from <class 'ast.Add'> to <class 'ast.Mult'>"""
+     - src.py: (l: 1, c: 2) - mutation from + to *"""
     )
 
     assert report == expected
@@ -86,12 +97,12 @@ def test_analyze_mutant_trials(mock_trial_results: list[MutantTrialResult]) -> N
 
     SURVIVED
     --------
-     - src.py: (l: 1, c: 2) - mutation from <class 'ast.Add'> to <class 'ast.Mult'>
+     - src.py: (l: 1, c: 2) - mutation from + to *
 
 
     DETECTED
     --------
-     - src.py: (l: 1, c: 2) - mutation from <class 'ast.Add'> to <class 'ast.Mult'>"""
+     - src.py: (l: 1, c: 2) - mutation from + to *"""
     )
 
     report: str
@@ -112,6 +123,51 @@ def test_report_counts_the_reasons_of_detections(mock_Mutant: MutantReport) -> N
         " - DETECTED: 4\n   - broken import: 2\n   - crash: 1\n - SURVIVED: 1\n - TOTAL RUNS"
         in report
     )
+
+
+def test_source_line_is_shown_for_survivors(tmp_path: Path) -> None:
+    source: Path = tmp_path / "source.py"
+    source.write_text("a = 1\nif a:\n    b = a >= 2  # é\n", encoding="utf-8")
+    location: LocIndex = LocIndex("Compare", 3, 8, ast.GtE)
+    mutants: list[MutantReport] = [MutantReport(source, location, ast.Gt)]
+    line: str = f" - {source}: (l: 3, c: 8) - mutation from >= to >"
+
+    report: str
+    _: DisplayResults
+    report, _ = analyze_mutant_trials([MutantTrialResult(mutants[0], code) for code in [0, 1]])
+    assert f"SURVIVED\n--------\n{line}\n       b = a >= 2  # é\n" in report
+    assert report.endswith(f"DETECTED\n--------\n{line}")
+
+
+@pytest.mark.parametrize(
+    "source, expected",
+    [
+        ("a + b", {("+", "-"), ("+", "*"), ("+", "/"), ("+", "//"), ("+", "%"), ("+", "**")}),
+        ("a += b", {("+=", "-="), ("+=", "*="), ("+=", "/=")}),
+        ("a is b", {("is", "is not")}),
+        ("if a: b", {("if x", "if True"), ("if x", "if False")}),
+        ("None", {("None", "True")}),
+        ("a[2]", {("a positive index", "[0]"), ("a positive index", "[-1]")}),
+        ("a[-2]", {("a negative index", "[0]"), ("a negative index", "[1]")}),
+        ("a[0]", {("[0]", "[1]"), ("[0]", "[-1]")}),
+        ("a[2:]", {("[i:]", "[:i]"), ("[i:]", "[:]")}),
+    ],
+)
+def test_mutations_look_like_code(source: str, expected: set[tuple[str, str]]) -> None:
+    mast: MutateAST = MutateAST(readonly=True)
+    mast.visit(ast.parse(source))
+    location: LocIndex
+    [location] = mast.locs
+    mutations: set[Any] = get_mutations_for_target(location)
+    assert {(original_code(location), as_code(mutation)) for mutation in mutations} == expected
+
+
+def test_every_operation_has_a_symbol() -> None:
+    operations: MutationOpSet
+    operation: Any
+    for operations in get_compatible_operation_sets():
+        for operation in operations.operations:
+            assert operation in {True, False, None} or operation in SYMBOLS
 
 
 def test_write_report(tmp_path: Path) -> None:
