@@ -859,6 +859,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#550-2026-12-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.5.0 (2026-12-26)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#541-2026-12-26" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1863,6 +1874,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#550-2026-12-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.5.0 (2026-12-26)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#541-2026-12-26" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2844,6 +2866,16 @@
 <p>Releases from 4.0.0 on are of <code>mutatest2</code>, the fork that Vaibhav Karve maintains. Earlier
 releases are of the original <a href="https://github.com/EvanKepner/mutatest"><code>mutatest</code></a> by Evan Kepner.</p>
 <h2 id="fork-releases">Fork releases<a class="headerlink" href="#fork-releases" title="Permanent link">&para;</a></h2>
+<h3 id="550-2026-12-26">5.5.0 (2026-12-26)<a class="headerlink" href="#550-2026-12-26" title="Permanent link">&para;</a></h3>
+<p>Results and reports change in this version, even with the same <code>--rseed</code>:</p>
+<ul>
+<li>Skip the arguments of the exception in <code>raise</code>, and the message of an <code>assert</code>.</li>
+<li>Leave a <code>None</code> alone, as a default or in an annotated assignment, if its type hint has no <code>bool</code>,
+  <code>Any</code> or <code>object</code>.</li>
+<li>With pytest, name below each detected mutant the test that failed, and list it in the JSON output.</li>
+<li>Add <code>--all-failures</code>, which runs all tests for every mutant and counts the mutants that each test
+  detects.</li>
+</ul>
 <h3 id="541-2026-12-26">5.4.1 (2026-12-26)<a class="headerlink" href="#541-2026-12-26" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Name the flaky test when the unchanged tests fail.</li>
