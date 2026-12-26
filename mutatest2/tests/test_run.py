@@ -470,6 +470,19 @@ def test_spread_sample_reaches_small_files() -> None:
     assert small in run.get_mutation_sample_locations([*large, small], 2, spread=True)
 
 
+def test_the_sample_is_a_plain_random_one_unless_asked() -> None:
+    space: list[GenomeGroupTarget] = [
+        GenomeGroupTarget(Path("source.py"), LocIndex("BinOp", line, 0, ast.Add))
+        for line in range(50)
+    ]
+    random.seed(0)
+    expected: list[GenomeGroupTarget] = random.sample(space, 5)
+
+    random.seed(0)
+    assert run.get_mutation_sample_locations(space, 5) == expected
+    assert not Config().spread
+
+
 @pytest.mark.parametrize("nloc", [0, -1], ids=["zero", "negative integer"])
 def test_get_mutation_sample_locations_ValueError(nloc: int, mock_LocIdx: LocIndex) -> None:
     """Zero and negative integer sample sizes raise a value error."""
