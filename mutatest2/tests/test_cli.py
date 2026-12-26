@@ -809,6 +809,23 @@ def test_no_color_option(
     assert cli.run.COLOR.get() is allowed
 
 
+@pytest.mark.parametrize("options, spread", [([], False), (["--spread"], True)])
+def test_spread_option(
+    options: list[str], spread: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("source.py").write_text("a = 1 + 2\n")
+    trials: mock.Mock = mock.Mock(side_effect=BaselineTestException)
+    monkeypatch.setattr(cli.run, "first_test_run", mock.Mock(return_value=timedelta(seconds=1)))
+    monkeypatch.setattr(cli.run, "check_mutants_are_loaded", mock.Mock())
+    monkeypatch.setattr(cli.run, "run_mutation_trials", trials)
+
+    with pytest.raises(BaselineTestException):
+        cli.main(cli.cli_args(["-s", "source.py", *options], search_config_files=False))
+
+    assert trials.call_args.kwargs["config"].spread is spread
+
+
 def test_failing_tests_stop_the_run_with_a_message(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
 ) -> None:

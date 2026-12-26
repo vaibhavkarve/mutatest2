@@ -223,11 +223,16 @@ suite, so start small.
 mutatest2 --nlocations 40    # 40 random locations; the default is 10
 mutatest2 --nlocations 25%   # a quarter of all locations
 mutatest2 --nlocations all   # every location
+mutatest2 --spread           # take locations from every file in turn
 mutatest2 --rseed 7          # choose the same locations again
 mutatest2 --mode sd          # one mutation per location, the fastest
 mutatest2 --parallel         # use all processors
 mutatest2 --jobs 2           # run 2 trials at the same time
 ```
+
+A random sample can miss small files. With `--spread`, mutatest2 takes one location from each file in turn,
+so that every file gets its share. A large file then has fewer of its locations tested than a small one, so the
+share of detected mutants no longer estimates that of the whole project.
 
 A *location* is one place in the code. It can have several mutations: `+` has six. The mode says when
 to move on to the next location:
