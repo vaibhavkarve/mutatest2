@@ -9,6 +9,7 @@ import logging
 import os
 import sys
 import tempfile
+from contextvars import ContextVar
 from datetime import timedelta
 from pathlib import Path
 from textwrap import dedent
@@ -765,6 +766,47 @@ def test_number_of_locations(
     text: str = Path("r.rst").read_text()
     assert f" - N locations input: {shown}\n" in text
     assert f" - Total locations mutated: {locations}\n" in text
+
+
+@pytest.mark.parametrize("name", ["report.json", "REPORT.JSON", "report.rst", "report"])
+def test_report_format_follows_the_name_of_the_file(
+    name: str, tmp_path: Path, mock_args: MockArgs, mock_results_summary: ResultsSummary
+) -> None:
+    args: argparse.Namespace = argparse.Namespace(**vars(mock_args))
+    args.output = str(tmp_path / name)
+
+    cli.report_results(
+        tmp_path,
+        args,
+        mock_results_summary,
+        cli.TrialTimes(timedelta(seconds=1), None, timedelta(seconds=2)),
+    )
+
+    text: str = (tmp_path / name).read_text(encoding="utf-8")
+    if name.lower().endswith(".json"):
+        report: dict[str, Any] = json.loads(text)
+        assert report["source"] == str(tmp_path.resolve())
+        assert report["excluded"] == ["__init__.py"]
+        assert report["seed"] == 314
+        assert report["version"] == importlib.metadata.version("mutatest2")
+        assert len(report["results"]) == 5
+    else:
+        assert text.startswith("mutatest2 diagnostic summary")
+
+
+@pytest.mark.parametrize("options, allowed", [([], True), (["--no-color"], False)])
+def test_no_color_option(
+    options: list[str], allowed: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("source.py").touch()
+    monkeypatch.setattr(cli.run, "first_test_run", mock.Mock(side_effect=BaselineTestException))
+    monkeypatch.setattr(cli.run, "COLOR", ContextVar("COLOR", default=None))
+
+    with pytest.raises(BaselineTestException):
+        cli.main(cli.cli_args(["-s", "source.py", *options], search_config_files=False))
+
+    assert cli.run.COLOR.get() is allowed
 
 
 @pytest.mark.parametrize("options, spread", [([], False), (["--spread"], True)])

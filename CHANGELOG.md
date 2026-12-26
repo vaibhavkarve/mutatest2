@@ -5,6 +5,15 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.3.2 (2026-12-26)
+
+- Write the report as JSON if the output file ends in .json.
+- Test a report file without a suffix.
+
+### 5.3.1 (2026-12-26)
+
+- Leave out colors when the output is not a terminal.
+
 ### 5.3.0 (2026-12-26)
 
 Results and reports change in this version, even with the same `--rseed`:

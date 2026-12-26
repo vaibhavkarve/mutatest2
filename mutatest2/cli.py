@@ -19,7 +19,7 @@ import sys
 import tomllib
 import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from textwrap import dedent
 from typing import Any, Final, NamedTuple
@@ -307,7 +307,7 @@ def cli_parser() -> argparse.ArgumentParser:
         "--output",
         type=str,
         metavar="PATH",
-        help="Output RST file location for results. (default: No output written)",
+        help="File for the results: JSON if its name ends in .json, else RST. (default: no file)",
     )
     parser.add_argument(
         "-r",
@@ -389,6 +389,11 @@ def cli_parser() -> argparse.ArgumentParser:
             "Number of trials to run at the same time. 1 runs them one by one. "
             "(default: 1, or the number of processors with --parallel)"
         ),
+    )
+    parser.add_argument(
+        "--no-color",
+        action="store_true",
+        help="Print no color codes. There are none anyway if the output is not a terminal.",
     )
     parser.add_argument(
         "--cleanenv",
@@ -1136,6 +1141,7 @@ def main(args: argparse.Namespace) -> None:
         stream=sys.stdout,
     )
 
+    run.COLOR.set(not args.no_color)
     log_commands_and_output(args)
     if args.cleanenv:
         # Every test command inherits the environment of this process.
@@ -1261,4 +1267,18 @@ def report_results(
     LOGGER.info("Surviving mutations:%s\n", display_results.survived)
 
     if args.output:
-        report.write_report(f"{cli_report}\n{trial_report}", Path(args.output))
+        output: Path = Path(args.output)
+        text: str = f"{cli_report}\n{trial_report}"
+        if output.suffix.lower() == ".json":
+            details: dict[str, Any] = {
+                "version": importlib.metadata.version("mutatest2"),
+                "datetime": datetime.now(tz=UTC).isoformat(),
+                "source": str(src_loc.resolve()),
+                "testcmds": args.testcmds,
+                "mode": args.mode,
+                "excluded": [str(path) for path in args.exclude],
+                "nlocations": args.nlocations,
+                "seed": args.rseed,
+            }
+            text = report.json_report(results_summary, details)
+        report.write_report(text, output)

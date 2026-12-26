@@ -262,6 +262,9 @@ It counts only the processors that mutatest2 may use, which can be fewer than th
 a container. If the trials need a lot of memory or slow each other down, choose a smaller number with
 `--jobs`. `--jobs 1` runs them one by one, even if the settings turn on `parallel`.
 
+There are color codes only in a terminal, so a log in a file stays readable. `--no-color` or the variable
+[`NO_COLOR`](https://no-color.org) turns them off in a terminal too.
+
 A progress bar shows how many locations are finished and about how long the rest will take. It goes to
 stderr, and only if that is a terminal, so there is no bar in the logs of continuous integration.
 
@@ -394,6 +397,32 @@ jobs:
 ```
 
 `--output` writes the report to a file, in the reStructuredText format.
+
+For another program to read the results, give the file a name that ends in `.json`, such as
+`--output report.json`. The file has the settings of the run, the number of locations and of mutants by
+status, and one entry for each mutant:
+
+```json
+{
+  "file": "/work/project/shop.py",
+  "line": 12,
+  "column": 11,
+  "end_line": 12,
+  "end_column": 23,
+  "category": "cp",
+  "original": ">=",
+  "mutation": ">",
+  "status": "SURVIVED",
+  "reason": ""
+}
+```
+
+Lines are counted from 1 and columns from 0. `category` is what `--only` and `--skip` take. To list
+the survivors with [jq](https://jqlang.org):
+
+```bash
+jq -r '.results[] | select(.status == "SURVIVED") | "\(.file):\(.line) \(.original) -> \(.mutation)"' report.json
+```
 
 ## Keep secrets out of the logs
 

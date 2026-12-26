@@ -1,6 +1,8 @@
 """Tests for report formatting."""
 
 import ast
+import json
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from textwrap import dedent
@@ -16,10 +18,17 @@ from mutatest2.report import (
     build_report_section,
     get_reported_results,
     get_status_summary,
+    json_report,
     original_code,
     write_report,
 )
-from mutatest2.run import TIMEOUT_RETURN_CODE, MutantReport, MutantTrialResult, colorize_output
+from mutatest2.run import (
+    TIMEOUT_RETURN_CODE,
+    MutantReport,
+    MutantTrialResult,
+    ResultsSummary,
+    colorize_output,
+)
 from mutatest2.transformers import (
     SYMBOLS,
     LocIndex,
@@ -125,6 +134,42 @@ def test_report_counts_the_reasons_of_detections(mock_Mutant: MutantReport) -> N
     )
 
 
+def test_json_report(mock_results_summary: ResultsSummary) -> None:
+    text: str = json_report(mock_results_summary, {"source": Path("src"), "seed": None})
+
+    report: dict[str, Any] = json.loads(text)
+    assert text.endswith("}\n")
+    assert report["source"] == "src"
+    assert report["seed"] is None
+    assert report["locations"] == {"mutated": 4, "identified": 4, "skipped": 0}
+    assert report["summary"] == {
+        "SURVIVED": 1,
+        "DETECTED": 1,
+        "ERROR": 1,
+        "TIMEOUT": 1,
+        "UNKNOWN": 1,
+    }
+    assert [result["status"] for result in report["results"]] == [
+        "SURVIVED",
+        "DETECTED",
+        "ERROR",
+        "TIMEOUT",
+        "UNKNOWN",
+    ]
+    assert report["results"][0] == {
+        "file": "src.py",
+        "line": 1,
+        "column": 2,
+        "end_line": None,
+        "end_column": None,
+        "category": "bn",
+        "original": "+",
+        "mutation": "*",
+        "status": "SURVIVED",
+        "reason": "",
+    }
+
+
 def test_source_line_is_shown_for_survivors(tmp_path: Path) -> None:
     source: Path = tmp_path / "source.py"
     source.write_text("a = 1\nif a:\n    b = a >= 2  # é\n", encoding="utf-8")
@@ -181,8 +226,12 @@ def test_write_report(tmp_path: Path) -> None:
         assert f.read() == rpt_content
 
 
-def test_display_colors_match_the_status(mock_Mutant: MutantReport) -> None:
+def test_display_colors_match_the_status(
+    mock_Mutant: MutantReport, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Each status has its own colored section, and a status without mutants has none."""
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
     codes: dict[str, int] = {
         "SURVIVED": 0,
         "DETECTED": 1,
