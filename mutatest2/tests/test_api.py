@@ -48,7 +48,7 @@ def test_create_mutant_with_cache(
     )
     mutation_op: type[ast.operator] = ast.Mult
 
-    mutant: Mutant = genome.mutate(target_idx, mutation_op, write_cache=True)
+    mutant: Mutant = genome.mutate(target_idx, mutation_op)
 
     # uses the redirection for stdout to capture the value from the final output of binop_file
     s: StringIO
@@ -97,23 +97,21 @@ def test_mutate_MutationException(binop_file: Path, mock_LocIdx: LocIndex) -> No
     """Mutate with an invalid operation raises a mutation exception."""
     genome: Genome = Genome(binop_file)
     with pytest.raises(MutationException):
-        _: Mutant = genome.mutate(
-            target_idx=mock_LocIdx, mutation_op="badoperation", write_cache=False
-        )
+        _: Mutant = genome.mutate(target_idx=mock_LocIdx, mutation_op="badoperation")
 
 
 def test_mutate_TypeError_source_file(mock_LocIdx: LocIndex) -> None:
     """Mutate with a NoneType source_file property raises a TypeError."""
     genome: Genome = Genome()
     with pytest.raises(TypeError):
-        _: Mutant = genome.mutate(target_idx=mock_LocIdx, mutation_op=ast.Div, write_cache=False)
+        _: Mutant = genome.mutate(target_idx=mock_LocIdx, mutation_op=ast.Div)
 
 
 def test_mutate_ValueError_target(binop_file: Path, mock_LocIdx: LocIndex) -> None:
     """Mutate with a target_idx not in the targets raises a ValueError."""
     genome: Genome = Genome(binop_file)
     with pytest.raises(ValueError):
-        _: Mutant = genome.mutate(target_idx=mock_LocIdx, mutation_op=ast.Div, write_cache=False)
+        _: Mutant = genome.mutate(target_idx=mock_LocIdx, mutation_op=ast.Div)
 
 
 @pytest.mark.coverage
@@ -393,8 +391,8 @@ def test_missing_files_are_named_in_the_error(binop_file: Path, mock_LocIdx: Loc
         GenomeGroup().add_genome(Genome())
 
 
-def test_write_cache_is_a_choice(tmp_path: Path) -> None:
-    """The mutant is written to disk only if asked."""
+def test_mutate_writes_nothing(tmp_path: Path) -> None:
+    """A mutant is only written by a trial, into a folder of its own."""
     source: Path = tmp_path / "source.py"
     source.write_text("a = 1 + 2\n")
     genome: Genome = Genome(source)
@@ -403,9 +401,6 @@ def test_write_cache_is_a_choice(tmp_path: Path) -> None:
 
     mutant: Mutant = genome.mutate(target, ast.Sub)
     assert not mutant.cfile.exists()
-
-    mutant = genome.mutate(target, ast.Sub, write_cache=True)
-    assert mutant.cfile.exists()
 
 
 def test_mutants_match_the_targets_if_the_file_changes(tmp_path: Path) -> None:

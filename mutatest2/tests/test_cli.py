@@ -3,6 +3,7 @@
 import argparse
 import contextlib
 import importlib.metadata
+import itertools
 import json
 import logging
 import os
@@ -249,7 +250,7 @@ def test_main(
     def mock_cli_args(*args: object, **kwargs: object) -> MockArgs:
         return mock_args
 
-    monkeypatch.setattr(mutatest2.cli.run, "clean_trial", mock_clean_trial)
+    monkeypatch.setattr(mutatest2.cli.run, "first_test_run", mock_clean_trial)
     monkeypatch.setattr(mutatest2.cli.run, "run_mutation_trials", mock_run_mutation_trials)
     monkeypatch.setattr(mutatest2.cli.run, "check_mutants_are_loaded", lambda **kwargs: None)
 
@@ -399,7 +400,7 @@ def test_main_passes_categories_and_checks_survivors(
         configs.append(config)
         return mock_results_summary
 
-    monkeypatch.setattr(mutatest2.cli.run, "clean_trial", lambda **kwargs: timedelta(seconds=3))
+    monkeypatch.setattr(mutatest2.cli.run, "first_test_run", lambda **kwargs: timedelta(seconds=3))
     monkeypatch.setattr(mutatest2.cli.run, "run_mutation_trials", mock_run_mutation_trials)
     monkeypatch.setattr(mutatest2.cli.run, "check_mutants_are_loaded", lambda **kwargs: None)
     args: MockArgs = mock_args._replace(only=["bn", "cp"], skip=["cp"], output=None, exception=1)
@@ -446,7 +447,7 @@ def test_main_filters_categories_only_if_asked(
         configs.append(config)
         return mock_results_summary
 
-    monkeypatch.setattr(mutatest2.cli.run, "clean_trial", lambda **kwargs: timedelta(seconds=3))
+    monkeypatch.setattr(mutatest2.cli.run, "first_test_run", lambda **kwargs: timedelta(seconds=3))
     monkeypatch.setattr(mutatest2.cli.run, "run_mutation_trials", mock_run_mutation_trials)
     monkeypatch.setattr(mutatest2.cli.run, "check_mutants_are_loaded", lambda **kwargs: None)
 
@@ -766,7 +767,7 @@ def test_settings_are_shown_before_the_first_test_run(
     def stop(**kwargs: object) -> None:
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(mutatest2.cli.run, "clean_trial", stop)
+    monkeypatch.setattr(mutatest2.cli.run, "first_test_run", stop)
     caplog.set_level("INFO", logger="mutatest2.cli")
     with pytest.raises(KeyboardInterrupt):
         cli.main(mock_args)
@@ -832,13 +833,13 @@ def test_tests_that_fail_with_the_options_run_without_them(
 
     cli.main(cli.cli_args(["-s", "source.py", "-t", command, "--nocov"], search_config_files=False))
 
-    first: str
-    others: list[str]
-    first, *others = Path("log.txt").read_text().splitlines()
-    assert first == f"{before} -x -p no:cacheprovider -p mutatest2_exit_plugin".strip()
-    assert others[0] == first
-    assert others[1] == f"{before} -x -p no:cacheprovider".strip()
-    assert set(others[2:]) == {before}
+    runs: list[str] = Path("log.txt").read_text().splitlines()
+    # Each step may run the tests more than once, so only the order of the options counts.
+    assert [options for options, _ in itertools.groupby(runs)] == [
+        f"{before} -x -p no:cacheprovider -p mutatest2_exit_plugin".strip(),
+        f"{before} -x -p no:cacheprovider".strip(),
+        before,
+    ]
 
 
 @pytest.mark.parametrize("path", [None, "", "library"], ids=["unset", "empty", "set"])
@@ -1126,18 +1127,17 @@ def test_unchanged_tests_run_once(
 
 
 @pytest.mark.parametrize(
-    "options, parallel, workers",
+    "options, workers",
     [
-        ([], False, None),
-        (["--parallel"], True, None),
-        (["-j", "1"], False, 1),
-        (["--parallel", "-j1"], False, 1),
-        (["--jobs", "2"], True, 2),
+        ([], 1),
+        (["--parallel"], None),
+        (["-j", "1"], 1),
+        (["--parallel", "-j1"], 1),
+        (["--jobs", "2"], 2),
     ],
 )
-def test_number_of_jobs_decides_about_parallel_trials(
+def test_number_of_jobs_decides_how_many_trials_run_at_the_same_time(
     options: list[str],
-    parallel: bool,
     workers: int | None,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -1150,8 +1150,7 @@ def test_number_of_jobs_decides_about_parallel_trials(
     with pytest.raises(BaselineTestException):
         cli.main(cli.cli_args(["-s", "source.py", *options], search_config_files=False))
 
-    arguments: dict[str, Any] = dict(first_test_run.call_args.kwargs)
-    assert (arguments["warm_cache"] is not None, arguments["workers"]) == (parallel, workers)
+    assert first_test_run.call_args.kwargs["workers"] == workers
 
 
 @pytest.mark.usefixtures("default_pycache")
@@ -1174,15 +1173,15 @@ pathlib.Path(f"{os.getpid()}.txt").write_text(file.name)
 
 @pytest.mark.usefixtures("default_pycache")
 @pytest.mark.parametrize("condition", ["True", "'PYTHONPYCACHEPREFIX' in os.environ"])
-def test_message_tells_whether_parallel_trials_are_the_problem(
+def test_message_tells_whether_the_cache_folder_is_the_problem(
     condition: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
     Path("source.py").write_text("a = 1 + 2\n")
     code: str = f"import os, sys; sys.exit({condition})"
     command: str = f'"{Path(sys.executable).as_posix()}" -c "{code}"'
-    options: list[str] = ["-s", "source.py", "-t", command, "--parallel"]
-    message: str = "without any mutation" if condition == "True" else "conditions of --parallel"
+    options: list[str] = ["-s", "source.py", "-t", command]
+    message: str = "without any mutation" if condition == "True" else "conditions of a trial"
 
     with pytest.raises(BaselineTestException, match=message):
         cli.main(cli.cli_args(options, search_config_files=False))

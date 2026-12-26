@@ -145,18 +145,19 @@ flowchart LR
     Q -->|no| S[Compile the source]
 ```
 
-mutatest2 compiles the mutant and writes it to that file, with the size and time of your *unchanged*
-source. Python sees a match and runs the mutant. After the trial, the file is deleted.
+mutatest2 compiles the mutant and writes such a file, with the size and time of your *unchanged*
+source. Python sees a match and runs the mutant. The file goes into a cache folder of its own, never
+into your `__pycache__`, and mutatest2 points Python at that folder with
+[`PYTHONPYCACHEPREFIX`](https://docs.python.org/3/using/cmdline.html#envvar-PYTHONPYCACHEPREFIX).
+After the trial, the folder is deleted.
 
 Your source is never written to, so a mutant can't end up in a commit. If a run is killed, the worst
-that is left is a cache file, which you can delete.
+that is left is a folder in `.mutatest2_cache`, which Python doesn't read by itself.
 
 ### Running trials side by side
 
-Two mutants of the same file can't share one `__pycache__`. So with `--parallel`, each trial has a
-cache folder of its own, and mutatest2 points Python at it with
-[`PYTHONPYCACHEPREFIX`](https://docs.python.org/3/using/cmdline.html#envvar-PYTHONPYCACHEPREFIX).
-An empty folder would make Python compile everything that the tests import again for each mutant. So
+Two mutants of the same file can't share one cache, so each trial has its own, and with `--parallel`
+several trials run at the same time. An empty folder would make Python compile everything that the tests import again for each mutant. So
 mutatest2 first runs the tests once without a mutant to fill one cache. Each trial's folder starts with
 hard links to those files, which take almost no time to make, and a mutant in place of one of them. The
 [benchmarks](benchmarks.md#whole-trials) show what this saves.

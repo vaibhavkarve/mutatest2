@@ -37,7 +37,7 @@ def test_bar_counts_locations(parallel: bool, monkeypatch: pytest.MonkeyPatch) -
     Path("source.py").write_text("a = 1 + 1\nb = 1 + 1\nc = 1 + 1\n")
     command: list[str] = [sys.executable, "-c", ""]
     config: Config = Config(
-        n_locations=9, break_on_survival=True, multi_processing=parallel, show_progress=True
+        n_locations=9, break_on_survival=True, workers=None if parallel else 1, show_progress=True
     )
     run_mutation_trials(Path("source.py"), command, config)
     shown: str = terminal.getvalue()

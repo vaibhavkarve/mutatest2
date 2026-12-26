@@ -120,7 +120,7 @@ def test_trials_run_the_selected_tests(project: Path, parallel: bool) -> None:
             n_locations=99,
             random_seed=1,
             filter_codes=["bn"],
-            multi_processing=parallel,
+            workers=None if parallel else 1,
             select_tests=select,
         )
         summary: ResultsSummary = run_mutation_trials(Path("source.py"), PYTEST, config)
@@ -140,8 +140,8 @@ def test_trials_run_the_selected_tests(project: Path, parallel: bool) -> None:
 
     assert statuses == all_statuses
     assert len(statuses) == 36
-    # A parallel run starts with runs of all tests without a mutant, at the same time.
-    copies: int = min(run.available_processors(), 6) if parallel else 0
+    # A run starts with runs of all tests without a mutant, one for each trial at the same time.
+    copies: int = min(run.available_processors(), 6) if parallel else 1
     assert all_runs == 36 + copies
     # The mutants in add and sub leave out the test that writes the file. The other 4 locations
     # have 6 mutants each, and run it.
@@ -439,7 +439,7 @@ def test_tests_that_depend_on_each_other_give_the_right_result(
         "def test_second():\n    assert source.add(STATE['a'], 2) is not None\n"
     )
     record_contexts()
-    config: Config = Config(n_locations=1, multi_processing=parallel, select_tests=True)
+    config: Config = Config(n_locations=1, workers=None if parallel else 1, select_tests=True)
     summary: ResultsSummary = run_mutation_trials(Path("source.py"), PYTEST, config)
     assert [trial.status for trial in summary.results] == ["SURVIVED"] * 6
 
@@ -457,7 +457,8 @@ def test_other_tests_do_not_run_for_a_mutant_that_is_detected(project: Path) -> 
     config: Config = Config(n_locations=1, select_tests=True)
     summary: ResultsSummary = run_mutation_trials(Path("source.py"), PYTEST, config)
     assert [trial.status for trial in summary.results] == ["DETECTED"] * 6
-    assert not Path("log.txt").exists()
+    # Only the run without a mutant, before the trials, ran the other test.
+    assert Path("log.txt").read_text().splitlines() == ["other"]
 
 
 def test_half_a_line_of_a_stopped_trial_is_ignored(tmp_path: Path) -> None:
