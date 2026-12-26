@@ -24,10 +24,12 @@ of multiple source files.
 """
 
 import ast
+import functools
 import importlib.machinery
 import itertools
 import logging
 from collections.abc import (
+    Callable,
     ItemsView,
     Iterable,
     Iterator,
@@ -42,8 +44,15 @@ from typing import (
     NamedTuple,
 )
 
+from coverage.data import CoverageData
+
 from mutatest2 import cache, pragmas
-from mutatest2.filters import CategoryCodeFilter, CoverageFilter
+from mutatest2.filters import (
+    filter_by_codes,
+    filter_by_coverage,
+    mutations_for_codes,
+    read_coverage,
+)
 from mutatest2.transformers import CATEGORIES, LocIndex, MutateAST
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
@@ -218,7 +227,7 @@ class Genome:
              The set of the location index objects from the transformer that could be
              potential mutation targets.
         """
-        return CategoryCodeFilter(codes=self.filter_codes).filter(self._all_targets())
+        return filter_by_codes(self._all_targets(), self.filter_codes)
 
     def _all_targets(self) -> set[LocIndex]:
         """Find the mutation targets of all categories, whatever the ``filter_codes`` are.
@@ -247,7 +256,7 @@ class Genome:
             The locations that would be targets without the comments.
         """
         self._all_targets()
-        return CategoryCodeFilter(codes=self.filter_codes).filter(self._marked_targets)
+        return filter_by_codes(self._marked_targets, self.filter_codes)
 
     ################################################################################################
     # COVERAGE FILTER PROPERTIES
@@ -280,15 +289,14 @@ class Genome:
         if not self.coverage_file:
             raise TypeError("Coverage_file property is set to NoneType.")
 
-        return self._covered_targets_from(CoverageFilter(coverage_file=self.coverage_file))
+        return self._covered_targets_from(read_coverage)
 
-    def _covered_targets_from(self, coverage_filter: CoverageFilter) -> set[LocIndex]:
-        """Find the covered targets with a filter that other Genomes may use as well.
-
-        A filter reads its coverage file only once, so sharing it saves reading the file again.
+    def _covered_targets_from(self, read: Callable[[Path], CoverageData]) -> set[LocIndex]:
+        """Find the covered targets with data that other Genomes may use as well.
 
         Args:
-            coverage_filter: a filter for the ``coverage_file`` of this Genome
+            read: reads the ``coverage_file`` of this Genome. A function that remembers what it
+                has read saves reading the file for each Genome.
 
         Returns:
             The targets that are covered.
@@ -300,9 +308,13 @@ class Genome:
             raise TypeError("Source_file property is set to NoneType.")
 
         if self._covered_targets is None:
-            self._covered_targets = coverage_filter.filter(self._all_targets(), self.source_file)
+            # ``covered_targets`` has checked that there is a file.
+            assert self.coverage_file
+            self._covered_targets = filter_by_coverage(
+                self._all_targets(), self.source_file, read(self.coverage_file)
+            )
 
-        return CategoryCodeFilter(codes=self.filter_codes).filter(self._covered_targets)
+        return filter_by_codes(self._covered_targets, self.filter_codes)
 
     ################################################################################################
     # MUTATION METHODS
@@ -327,7 +339,7 @@ class Genome:
             ValueError: if the target_idx is not a member of Genome targets.
         """
         op_code: str = CATEGORIES[target_idx.ast_class]
-        valid_mutations: set[Any] = CategoryCodeFilter(codes=(op_code,)).valid_mutations
+        valid_mutations: set[Any] = mutations_for_codes([op_code])
 
         if mutation_op not in valid_mutations:
             raise MutationException(
@@ -594,8 +606,8 @@ class GenomeGroup(MutableMapping[Path, Genome]):
         Raises:
             TypeError: if the ``coverage_file`` is not set for one of the Genomes.
         """
-        # The Genomes usually have the same coverage file. Each filter reads its file only once.
-        filters: dict[Path, CoverageFilter] = {}
+        # The Genomes usually have the same coverage file, which is then read only once.
+        read: Callable[[Path], CoverageData] = functools.cache(read_coverage)
         covered_targets: set[GenomeGroupTarget] = set()
 
         path: Path
@@ -604,10 +616,7 @@ class GenomeGroup(MutableMapping[Path, Genome]):
             if not genome.coverage_file:
                 raise TypeError("Coverage_file property is set to NoneType.")
 
-            if genome.coverage_file not in filters:
-                filters[genome.coverage_file] = CoverageFilter(genome.coverage_file)
-
-            covered: set[LocIndex] = genome._covered_targets_from(filters[genome.coverage_file])
+            covered: set[LocIndex] = genome._covered_targets_from(read)
             covered_targets.update(GenomeGroupTarget(path, loc_idx) for loc_idx in covered)
 
         return covered_targets
