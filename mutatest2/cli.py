@@ -1224,7 +1224,6 @@ def saved_results(args: argparse.Namespace, src_loc: Path) -> resume.SavedResult
         "testcmds": args.testcmds,
         "timeout_factor": args.timeout_factor,
         "pytest": os.environ.get(PYTEST_OPTIONS, ""),
-        "parallel": bool(args.parallel if args.jobs is None else args.jobs > 1),
         "select": args.select,
         "all_failures": args.all_failures,
         "recheck": args.recheck,

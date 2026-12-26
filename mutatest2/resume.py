@@ -111,15 +111,13 @@ class SavedResults:
         self.file: Path = file
         self.results: dict[str, dict[str, Any]] = {}
         self._lock: threading.Lock = threading.Lock()
-        # Whether the file has the results of the same code and options, so that we add to it.
-        self._add: bool = False
-
         lines: list[str] = []
         if file.exists():
             # A run that was killed can leave half a line at the end.
             lines = file.read_text(encoding="utf-8").split("\n")[:-1]
         header: dict[str, Any] = json.loads(lines[0]) if lines else {}
-        self._add = header.get("fingerprint") == mark
+        # Whether the file has the results of the same code and options, so that we add to it.
+        self._add: bool = header.get("fingerprint") == mark
 
         if resume and self._add:
             records: list[dict[str, Any]] = [json.loads(line) for line in lines[1:]]
@@ -139,7 +137,7 @@ class SavedResults:
             )
 
         # Without a seed, another run couldn't draw the same sample.
-        self.seed: int = random.randrange(2**32) if seed is None else seed
+        self.seed: int = random.getrandbits(32) if seed is None else seed
         self._header: str = json.dumps({"fingerprint": mark, "seed": self.seed})
         if self._add:
             # Cut off the half line, so that the next one starts on its own.
