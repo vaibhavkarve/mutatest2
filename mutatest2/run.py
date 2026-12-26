@@ -402,44 +402,6 @@ def exit_on_signals() -> dict[int, Any]:
     return set_signal_handlers(stop)
 
 
-def clean_trial(src_loc: Path, test_cmds: list[str], show_output: bool = True) -> timedelta:
-    """Remove all existing cache files and run the test suite.
-
-    Args:
-        src_loc: the directory of the package for cache removal, may be a file
-        test_cmds: test running commands for subprocess.run()
-        show_output: whether to show what the tests print, and the command if they fail
-
-    Returns:
-        The time that the tests took
-
-    Raises:
-        BaselineTestException: if the clean trial does not pass from the test run.
-    """
-    cache.remove_existing_cache_files(src_loc)
-
-    LOGGER.info("Running clean trial")
-
-    start: datetime = datetime.now(tz=UTC)
-    clean_run: subprocess.CompletedProcess[bytes] = subprocess.run(
-        test_cmds, capture_output=not show_output, check=False
-    )
-    end: datetime = datetime.now(tz=UTC)
-
-    if clean_run.returncode != 0:
-        details: str = (
-            f"The command was: {shlex.join(test_cmds)}"
-            if show_output
-            else "Run again without --quiet to see the command and its output."
-        )
-        raise BaselineTestException(
-            f"The tests fail without any mutation (exit code {clean_run.returncode}), so trials "
-            f"with mutants would be meaningless.\n{details}"
-        )
-
-    return end - start
-
-
 def available_processors(cpu_max: Path = CPU_MAX_FILE) -> int:
     """Count the processors that this process may use.
 
@@ -504,24 +466,19 @@ def first_test_run(
     # A mutant may be left from a run of an older version that was killed.
     cache.remove_existing_cache_files(src_loc)
     create_parallel_cache_folder()
-    try:
-        return parallel_clean_trial(
-            warm_cache, test_cmds, show_output, copies_at_the_same_time(n_locations, workers)
-        )
-    except BaselineTestException:
-        # If the tests fail in any case, say that instead of blaming the cache folder.
-        clean_trial(src_loc=src_loc, test_cmds=test_cmds, show_output=show_output)
-        raise
+    return clean_trial(
+        warm_cache, test_cmds, show_output, copies_at_the_same_time(n_locations, workers)
+    )
 
 
-def parallel_clean_trial(
+def clean_trial(
     cache_folder: Path, test_cmds: list[str], show_output: bool = True, copies: int = 1
 ) -> timedelta:
     """Run the test suite without a mutant, but under the conditions of the trials.
 
     Some tests depend on where the cache is. Others share something, such as a port or a file, and
     disturb each other when they run at the same time. They fail in trials, and then mutants look
-    detected.
+    detected. If the tests fail, they run once more as usual, to tell whether that is the reason.
 
     Args:
         cache_folder: the folder to use for the cache, which is created if needed. Afterwards it
@@ -565,6 +522,21 @@ def parallel_clean_trial(
     return_code, output = failed
     if show_output:
         LOGGER.info("Output of the tests that failed:\n%s", output.decode(errors="replace"))
+
+    # If the tests fail in any case, say that instead of blaming the trials.
+    usual: subprocess.CompletedProcess[bytes] = subprocess.run(
+        test_cmds, capture_output=not show_output, check=False
+    )
+    if usual.returncode != 0:
+        details: str = (
+            f"The command was: {shlex.join(test_cmds)}"
+            if show_output
+            else "Run again without --quiet to see the command and its output."
+        )
+        raise BaselineTestException(
+            f"The tests fail without any mutation (exit code {usual.returncode}), so trials "
+            f"with mutants would be meaningless.\n{details}"
+        )
 
     if disturbed:
         raise BaselineTestException(
@@ -1369,7 +1341,7 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
             # This also fills the cache that every trial starts with.
             create_parallel_cache_folder()
             copies: int = copies_at_the_same_time(len(mutation_sample), config.workers)
-            parallel_clean_trial(clean_cache, test_cmds, config.show_output, copies)
+            clean_trial(clean_cache, test_cmds, config.show_output, copies)
         results = run_trials(ggrp, mutation_sample, test_cmds, config, trial_runner)
     finally:
         shutil.rmtree(clean_cache, ignore_errors=True)

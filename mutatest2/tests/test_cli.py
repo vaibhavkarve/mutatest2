@@ -1166,7 +1166,7 @@ file = pathlib.Path(os.environ.get("COVERAGE_FILE", "usual"))
 file.write_text("coverage")
 pathlib.Path(f"{os.getpid()}.txt").write_text(file.name)
 """
-    cli.run.parallel_clean_trial(Path("cache/first"), [sys.executable, "-c", code], False, 3)
+    cli.run.clean_trial(Path("cache/first"), [sys.executable, "-c", code], False, 3)
     names: list[str] = sorted(file.read_text() for file in Path.cwd().glob("*.txt"))
     assert names == [".coverage", ".coverage", "usual"]
 
