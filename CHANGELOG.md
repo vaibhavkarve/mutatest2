@@ -5,6 +5,11 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.6.2 (2026-12-26)
+
+- Use one table for the statuses of trials, and log flaky results during the run.
+- Test that only survivors show their source line.
+
 ### 5.6.1 (2026-12-26)
 
 - Delete the unused module _devtools.py.
