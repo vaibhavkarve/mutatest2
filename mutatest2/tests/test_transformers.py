@@ -368,6 +368,55 @@ def test_other_subscripts_are_not_index_targets(index: str) -> None:
 
 
 @pytest.mark.parametrize(
+    "code",
+    [
+        "logging.info('%s', a + b)",
+        "LOGGER.debug(a + b)",
+        "log.warning('a', exc_info=True)",
+        "self._logger.log(a + b, 'c')",
+        "app_log.error(a and b)",
+        "logging.getLogger(__name__).info(a + b)",
+        "get_logger().info(a + b)",
+        "logger.opt(lazy=True).trace(a + b)",
+        "if a > b:\n    logger.info(c)",
+        "if a > b:\n    logger.info(c)\nelif b:\n    logger.info(d)\nelse:\n    logger.info(e)",
+        "if len(a) > 1 and log.isEnabledFor(10):\n    log.info(c)",
+    ],
+)
+def test_logging_is_not_mutated(code: str) -> None:
+    mast: MutateAST = MutateAST(readonly=True)
+    mast.visit(ast.parse(code))
+    assert mast.locs == set()
+
+
+@pytest.mark.parametrize(
+    "code, categories",
+    [
+        ("math.log(a + b)", {"BinOp"}),
+        ("catalog.info(a + b)", {"BinOp"}),
+        ("log(a + b)", {"BinOp"}),
+        ("logger.append(a + b)", {"BinOp"}),
+        ("get()(a + b)", {"BinOp"}),
+        ("a.get().info(a + b)", {"BinOp"}),
+        ("a[b].info(a + b)", {"BinOp"}),
+        ("if a > b:\n    logger.info(c)\n    d()", {"If", "Compare"}),
+        ("if a > b:\n    d = 1", {"If", "Compare"}),
+        ("if a > b:\n    logger.info(c)\nelse:\n    d()", {"If", "Compare"}),
+        ("if a:\n    logger.info(c)\nelif b:\n    d()", {"If"}),
+        ("if save(a + b):\n    logger.info(c)", {"If", "BinOp"}),
+        ("if a.save():\n    logger.info(c)", {"If"}),
+        ("if (a := b):\n    logger.info(c)", {"If"}),
+        ("if abs(a) > 1:\n    logger.info(c)", {"If", "Compare"}),
+        ("if len(save()) > 1:\n    logger.info(c)", {"If", "Compare"}),
+    ],
+)
+def test_other_code_near_logging_is_mutated(code: str, categories: set[str]) -> None:
+    mast: MutateAST = MutateAST(readonly=True)
+    mast.visit(ast.parse(code))
+    assert {loc.ast_class for loc in mast.locs} == categories
+
+
+@pytest.mark.parametrize(
     "condition, body_runs",
     [
         ("TYPE_CHECKING", False),

@@ -39,6 +39,23 @@ CATEGORIES: Final[dict[str, str]] = {
     "SliceUS": "su",
 }
 
+# The methods of loggers that write a message.
+LOG_METHODS: Final[frozenset[str]] = frozenset(
+    {
+        "critical",
+        "debug",
+        "error",
+        "exception",
+        "fatal",
+        "info",
+        "log",
+        "success",
+        "trace",
+        "warn",
+        "warning",
+    }
+)
+
 # The ways to write a condition that is only true in the file that Python was started with.
 MAIN_GUARDS: Final[frozenset[str]] = frozenset(
     {
@@ -121,6 +138,83 @@ class NodeSpan(NamedTuple):
 ####################################################################################################
 # MUTATE AST Definitions
 ####################################################################################################
+
+
+def last_name(node: ast.expr) -> str:
+    """Get the last part of a name with dots.
+
+    Args:
+        node: the expression
+
+    Returns:
+        ``c`` for ``a.b.c`` or ``c``, and an empty string for anything that doesn't end in a name.
+    """
+    if isinstance(node, ast.Name):
+        return node.id
+    return node.attr if isinstance(node, ast.Attribute) else ""
+
+
+def is_logger(node: ast.expr) -> bool:
+    """Tell from its name whether an expression is a logger.
+
+    Args:
+        node: the expression, such as ``self._logger`` or ``logging.getLogger("a")``
+
+    Returns:
+        True for names such as ``log``, ``LOGGER``, ``app_log`` and ``logging``, for what
+        ``getLogger`` and ``get_logger`` return, and for what the methods of a logger return.
+    """
+    if isinstance(node, ast.Call):
+        function: str = last_name(node.func)
+        return function in {"getLogger", "get_logger"} or (
+            isinstance(node.func, ast.Attribute) and is_logger(node.func.value)
+        )
+    name: str = last_name(node).lower()
+    return name in {"log", "logging"} or name.endswith(("logger", "_log"))
+
+
+def is_logging_call(node: ast.expr) -> bool:
+    """Tell whether an expression only writes a log message, such as ``logger.info("Done")``.
+
+    Args:
+        node: the expression
+
+    Returns:
+        True for a call of one of the methods in ``LOG_METHODS`` of a logger.
+    """
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in LOG_METHODS
+        and is_logger(node.func.value)
+    )
+
+
+def only_logs(node: ast.If) -> bool:
+    """Tell whether an ``if`` makes no difference except for log messages.
+
+    Args:
+        node: the statement
+
+    Returns:
+        True if all branches only log, and the condition itself doesn't do anything. A function that
+        the condition calls might. Only ``len`` and the methods of loggers are known not to.
+    """
+    part: ast.AST
+    for part in ast.walk(node.test):
+        if isinstance(part, ast.NamedExpr | ast.Await | ast.Yield | ast.YieldFrom):
+            return False
+        if isinstance(part, ast.Call) and not (
+            (isinstance(part.func, ast.Name) and part.func.id == "len")
+            or (isinstance(part.func, ast.Attribute) and is_logger(part.func.value))
+        ):
+            return False
+
+    return all(
+        (isinstance(statement, ast.Expr) and is_logging_call(statement.value))
+        or (isinstance(statement, ast.If) and only_logs(statement))
+        for statement in node.body + node.orelse
+    )
 
 
 def is_type_checking(test: ast.expr) -> bool:
@@ -248,6 +342,10 @@ class MutateBase(ast.NodeTransformer):
     def visit_TypeVar(self, node: ast.AST) -> ast.AST:
         """Skip type parameters such as ``T: int | str``, which are new in Python 3.12."""
         return node
+
+    def visit_Call(self, node: ast.Call) -> ast.AST:
+        """Skip calls that only log. Tests rarely check log messages, and few should."""
+        return node if is_logging_call(node) else self.generic_visit(node)
 
     def visit_AugAssign(self, node: ast.AugAssign) -> ast.AST:
         """AugAssign is ``-=, +=, /=, *=`` for augmented assignment."""
@@ -468,6 +566,8 @@ class MutateBase(ast.NodeTransformer):
     def visit_If(self, node: ast.If) -> ast.AST:
         """If statements e.g. If ``x == y`` is transformed to ``if True`` and ``if False``.
 
+        A statement that only decides whether to log is skipped.
+
         Conditions such as ``TYPE_CHECKING`` and ``__name__ == "__main__"`` are left alone. They are
         the same in every test run, so a mutant of them says nothing about the tests.
 
@@ -475,6 +575,8 @@ class MutateBase(ast.NodeTransformer):
         """
         if is_guard(node.test):
             return self._visit_guard(node)
+        if only_logs(node):
+            return node
 
         self.generic_visit(node)
 
@@ -721,6 +823,59 @@ class MutateAST(ConstantMixin, MutateBase):
 ####################################################################################################
 # TRANSFORMER FUNCTIONS
 ####################################################################################################
+
+# How the operations look in code. ``x`` and ``i`` stand for any expression.
+SYMBOLS: Final[dict[Any, str]] = {
+    ast.Add: "+",
+    ast.Sub: "-",
+    ast.Mult: "*",
+    ast.Div: "/",
+    ast.FloorDiv: "//",
+    ast.Mod: "%",
+    ast.Pow: "**",
+    ast.BitAnd: "&",
+    ast.BitOr: "|",
+    ast.BitXor: "^",
+    ast.LShift: "<<",
+    ast.RShift: ">>",
+    ast.Eq: "==",
+    ast.NotEq: "!=",
+    ast.Lt: "<",
+    ast.LtE: "<=",
+    ast.Gt: ">",
+    ast.GtE: ">=",
+    ast.Is: "is",
+    ast.IsNot: "is not",
+    ast.In: "in",
+    ast.NotIn: "not in",
+    ast.And: "and",
+    ast.Or: "or",
+    "AugAssign_Add": "+=",
+    "AugAssign_Sub": "-=",
+    "AugAssign_Mult": "*=",
+    "AugAssign_Div": "/=",
+    "If_Statement": "if x",
+    "If_True": "if True",
+    "If_False": "if False",
+    "Index_NumZero": "[0]",
+    "Index_NumPos": "[1]",
+    "Index_NumNeg": "[-1]",
+    "Slice_UnboundUpper": "[i:]",
+    "Slice_UnboundLower": "[:i]",
+    "Slice_Unbounded": "[:]",
+}
+
+
+def as_code(operation: Any) -> str:
+    """Write an operation as it looks in code.
+
+    Args:
+        operation: the ``op_type`` of a ``LocIndex``, or a mutation
+
+    Returns:
+        For example ``>=`` for ``ast.GtE``. Constants such as ``True`` stay as they are.
+    """
+    return SYMBOLS.get(operation, str(operation))
 
 
 def get_compatible_operation_sets() -> list[MutationOpSet]:
