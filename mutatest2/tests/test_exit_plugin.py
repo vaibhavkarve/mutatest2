@@ -115,11 +115,10 @@ def test_tests_are_noted(inside: bool, tmp_path: Path, monkeypatch: pytest.Monke
     if inside:
         assert not record.exists()
     else:
-        assert selection.failed_tests(record) == [
-            "test_b.py",
-            "test_a.py::test_2",
-            "test_a.py::test_3",
-        ]
+        tests: selection.RecordedTests = selection.RecordedTests([], [])
+        selection.read_tests(record, tests)
+        assert tests.failed == ["test_b.py", "test_a.py::test_2", "test_a.py::test_3"]
+        assert tests.ran == ["test_b.py", "test_a.py::test_1", *tests.failed[1:]]
         # A test that passes is noted once, for its call.
         assert record.read_text().count('[false, "test_a.py::test_1"]') == 1
         assert len(record.read_text().splitlines()) == 5

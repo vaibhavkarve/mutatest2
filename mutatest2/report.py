@@ -4,6 +4,7 @@ import json
 import linecache
 import logging
 from collections import Counter
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from operator import attrgetter
 from pathlib import Path
@@ -30,6 +31,7 @@ class DisplayResults(NamedTuple):
     survived: str
     timedout: str
     detected: str
+    tests: str = ""
 
 
 def get_reported_results(trial_results: list[MutantTrialResult], status: str) -> ReportedMutants:
@@ -62,7 +64,26 @@ def get_status_summary(trial_results: list[MutantTrialResult]) -> dict[str, str 
     return status
 
 
-def analyze_mutant_trials(trial_results: list[MutantTrialResult]) -> tuple[str, DisplayResults]:
+def count_detections(trial_results: list[MutantTrialResult]) -> dict[str, int]:
+    """Count the mutants that each test detects.
+
+    Args:
+        trial_results: list of mutant trials, each of which ran all tests
+
+    Returns:
+        The number for each test that ran, also for those that detect none. The tests that detect
+        the most mutants come first.
+    """
+    counts: Counter[str] = Counter(
+        name for trial in trial_results if trial.status == "DETECTED" for name in trial.failed_tests
+    )
+    names: set[str] = {name for trial in trial_results for name in trial.ran_tests}
+    return {name: counts[name] for name in sorted(names, key=lambda n: (-counts[n], n))}
+
+
+def analyze_mutant_trials(
+    trial_results: list[MutantTrialResult], count_tests: bool = False
+) -> tuple[str, DisplayResults]:
     """Create the analysis text report string for the trials.
 
     Additionally, return a DisplayResults NamedTuple that includes terminal coloring for the
@@ -89,6 +110,7 @@ def analyze_mutant_trials(trial_results: list[MutantTrialResult]) -> tuple[str, 
 
     Args:
         trial_results: list of ``MutantTrial`` results
+        count_tests: whether to add the number of mutants that each test detects
 
     Returns:
         Tuple: (text report, ``DisplayResults``)
@@ -119,6 +141,12 @@ def analyze_mutant_trials(trial_results: list[MutantTrialResult]) -> tuple[str, 
     display_survived: str = ""
     display_timedout: str = ""
     display_detected: str = ""
+    display_tests: str = ""
+    detected_by: dict[MutantReport, str] = {
+        t.mutant: t.failed_tests[0]
+        for t in trial_results
+        if t.status == "DETECTED" and t.failed_tests
+    }
 
     # build the breakout sections for each type
     section_header: str = "Mutations by result status"
@@ -127,7 +155,10 @@ def analyze_mutant_trials(trial_results: list[MutantTrialResult]) -> tuple[str, 
     for rpt_results in [survived, timeouts, detected, errors, unknowns]:
         if rpt_results.mutants:
             section: str = build_report_section(
-                rpt_results.status, rpt_results.mutants, show_source=rpt_results is survived
+                rpt_results.status,
+                rpt_results.mutants,
+                show_source=rpt_results is survived,
+                detected_by=detected_by if rpt_results is detected else None,
             )
             report_sections.append(section)
 
@@ -140,6 +171,14 @@ def analyze_mutant_trials(trial_results: list[MutantTrialResult]) -> tuple[str, 
             if rpt_results.status == "DETECTED":
                 display_detected = run.colorize_output(section, "green")
 
+    counts: dict[str, int] = count_detections(trial_results) if count_tests else {}
+    if counts:
+        title: str = "Mutants that each test detects"
+        lines: list[str] = [title, "=" * len(title)]
+        lines.extend(f" - {count}: {name}" for name, count in counts.items())
+        display_tests = "\n".join(lines)
+        report_sections.append(f"\n\n{display_tests}")
+
     return (
         "\n".join(report_sections),
         DisplayResults(
@@ -147,6 +186,7 @@ def analyze_mutant_trials(trial_results: list[MutantTrialResult]) -> tuple[str, 
             detected=display_detected,
             timedout=display_timedout,
             survived=display_survived,
+            tests=display_tests,
         ),
     )
 
@@ -167,7 +207,12 @@ def original_code(location: LocIndex) -> str:
     return signs.get(location.op_type) or as_code(location.op_type)
 
 
-def build_report_section(title: str, mutants: list[MutantReport], show_source: bool = False) -> str:
+def build_report_section(
+    title: str,
+    mutants: list[MutantReport],
+    show_source: bool = False,
+    detected_by: Mapping[MutantReport, str] | None = None,
+) -> str:
     """Build a readable mutation report section from the list of mutants.
 
     It will look like:
@@ -184,6 +229,7 @@ def build_report_section(title: str, mutants: list[MutantReport], show_source: b
         title: title for the section.
         mutants: list of mutants for the formatted lines.
         show_source: whether to show the line of the source below each mutant, if it can be read
+        detected_by: the first test that failed for each mutant, to show below it
 
     Returns:
         The report section as a formatted string.
@@ -215,26 +261,31 @@ def build_report_section(title: str, mutants: list[MutantReport], show_source: b
             line: str = linecache.getline(str(mutant.src_file.resolve()), mutant.src_idx.lineno)
             if line.strip():
                 fmt_list.append(f"       {line.strip()}")
+        if detected_by and mutant in detected_by:
+            fmt_list.append(f"       detected by {detected_by[mutant]}")
 
     report: str = "\n".join(["\n", title, "-" * len(title)] + [s for s in fmt_list])
 
     return report
 
 
-def json_report(results_summary: ResultsSummary, details: dict[str, Any]) -> str:
+def json_report(
+    results_summary: ResultsSummary, details: dict[str, Any], count_tests: bool = False
+) -> str:
     """Write the results of the trials as JSON, for other programs to read.
 
     Args:
         results_summary: the results of the trials
         details: what else to say about the run, such as the source location and the random seed.
             Values that JSON has no type for are written as text.
+        count_tests: whether to add ``tests``, with the number of mutants that each test detects
 
     Returns:
         The JSON text. ``results`` has one entry for each trial, with the file as the text report
         names it, lines counted from 1, columns from 0, the ``category`` that ``--only`` and
-        ``--skip`` take, and the ``status``.
+        ``--skip`` take, the ``status``, and the ``failed_tests`` if their names are known.
     """
-    results: list[dict[str, str | int | None]] = []
+    results: list[dict[str, str | int | list[str] | None]] = []
     trial: MutantTrialResult
     for trial in results_summary.results:
         location: LocIndex = trial.mutant.src_idx
@@ -250,6 +301,7 @@ def json_report(results_summary: ResultsSummary, details: dict[str, Any]) -> str
                 "mutation": as_code(trial.mutant.mutation),
                 "status": trial.status,
                 "reason": trial.reason,
+                "failed_tests": list(trial.failed_tests),
             }
         )
     report: dict[str, Any] = {
@@ -262,6 +314,8 @@ def json_report(results_summary: ResultsSummary, details: dict[str, Any]) -> str
         "summary": dict(Counter(trial.status for trial in results_summary.results)),
         "results": results,
     }
+    if count_tests:
+        report["tests"] = count_detections(results_summary.results)
     return json.dumps(report, indent=2, default=str) + "\n"
 
 

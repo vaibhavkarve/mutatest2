@@ -14,10 +14,10 @@ import json
 import logging
 import os
 import tempfile
-from collections.abc import Callable, Generator, Mapping
+from collections.abc import Callable, Generator, Mapping, MutableMapping
 from contextvars import ContextVar, Token
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, NamedTuple
 
 from coverage.data import CoverageData
 
@@ -50,41 +50,55 @@ def trial_environment() -> dict[str, str]:
     return {**os.environ, **(EXTRA_VARIABLES.get() or {})}
 
 
+class RecordedTests(NamedTuple):
+    """The names of the tests that a test command ran and that failed, each once."""
+
+    ran: list[str]
+    failed: list[str]
+
+
 @contextlib.contextmanager
-def record_failures() -> Generator[list[str], None, None]:
-    """Collect the names of the tests that fail in the test commands of this block.
+def record_tests(environment: MutableMapping[str, str]) -> Generator[RecordedTests, None, None]:
+    """Collect the names of the tests in the test commands of this block.
 
     This needs the plugin in ``mutatest2._plugin`` to be loaded. Without it, or with another test
     command than pytest, there are no names.
 
+    Args:
+        environment: the environment variables of the test commands, which get one more for the time
+            of the block
+
     Yields:
-        A list that holds the names after the block, each once and in the order in which they failed
+        Empty lists, which hold the names after the block, in the order in which the tests ran
     """
-    names: list[str] = []
+    tests: RecordedTests = RecordedTests([], [])
     folder: str
     with tempfile.TemporaryDirectory(prefix="mutatest2-") as folder:
         file: Path = Path(folder) / "tests.jsonl"
-        os.environ[RECORD_VARIABLE] = str(file)
+        environment[RECORD_VARIABLE] = str(file)
         try:
-            yield names
+            yield tests
         finally:
-            del os.environ[RECORD_VARIABLE]
+            del environment[RECORD_VARIABLE]
             if file.exists():
-                names.extend(failed_tests(file))
+                read_tests(file, tests)
 
 
-def failed_tests(file: Path) -> list[str]:
-    """Read the names of the failed tests from the file that the plugin writes.
+def read_tests(file: Path, tests: RecordedTests) -> None:
+    """Read the names of the tests from the file that the plugin writes.
 
     Args:
         file: the file
+        tests: the lists to add the names to
 
     Returns:
-        The names, each once and in the order in which they failed
+        None
     """
-    lines: list[str] = file.read_text(encoding="utf-8").splitlines()
+    # A trial that runs out of time can leave half a line behind.
+    lines: list[str] = file.read_text(encoding="utf-8").split("\n")[:-1]
     records: list[list[Any]] = [json.loads(line) for line in lines]
-    return list(dict.fromkeys(name for failed, name in records if failed))
+    tests.ran.extend(dict.fromkeys(name for _, name in records))
+    tests.failed.extend(dict.fromkeys(name for failed, name in records if failed))
 
 
 def lines_in_functions(tree: ast.Module) -> set[int]:
