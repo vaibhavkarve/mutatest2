@@ -195,6 +195,7 @@ def test_detections_by_each_test(mock_Mutant: MutantReport) -> None:
     assert report.endswith(f"\n\n{display.tests}")
     # The first test that failed is named below its mutant, and only below a detected one.
     assert report.count("detected by t::b") == 2
+    assert report.split("DETECTED\n--------")[1].count("detected by t::b") == 2
     assert "detected by t::a" not in report
     assert "detected by t::idle" not in report
 
