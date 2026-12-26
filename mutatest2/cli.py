@@ -34,6 +34,10 @@ LOGGER: logging.Logger = logging.getLogger(__name__)
 FORMAT: Final[str] = "%(asctime)s: %(message)s"
 # The environment variable with more options for pytest.
 PYTEST_OPTIONS: Final[str] = "PYTEST_ADDOPTS"
+
+# A plugin for pytest that stands alone in its folder, so that the folder can go on PYTHONPATH.
+EXIT_PLUGIN: Final[str] = "mutatest2_exit_plugin"
+PLUGIN_FOLDER: Final[Path] = Path(__file__).parent / "_plugin"
 DEBUG_FORMAT: Final[str] = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 HOMEPAGE: Final[str] = "https://vaibhavkarve.github.io/mutatest2/"
 
@@ -1094,7 +1098,8 @@ def stop_at_first_failure(run_tests: Callable[[], timedelta], more_options: str 
     """Make pytest stop at the first failure from now on, and leave its cache folder alone.
 
     One failure is enough to detect a mutant. The options go into the environment of this process,
-    which every test command inherits. Other test commands than pytest ignore them.
+    which every test command inherits. Other test commands than pytest ignore them. A plugin ends
+    pytest after a failure, even if the failed test has left a thread behind.
 
     Args:
         run_tests: runs the unchanged tests, to check that they pass with the options
@@ -1107,7 +1112,24 @@ def stop_at_first_failure(run_tests: Callable[[], timedelta], more_options: str 
         BaselineTestException: if the tests don't pass without the options either.
     """
     before: str = os.environ.get(PYTEST_OPTIONS, "")
+    path_before: str | None = os.environ.get("PYTHONPATH")
     options: str = f"-x -p no:cacheprovider {more_options}".strip()
+    with_plugin: str = f"{options} -p {EXIT_PLUGIN}"
+    os.environ[PYTEST_OPTIONS] = f"{before} {with_plugin}".strip()
+    os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [path_before, str(PLUGIN_FOLDER)]))
+    try:
+        return run_tests()
+    except run.BaselineTestException:
+        # A test command with "python -E" for example doesn't find the plugin.
+        if path_before is None:
+            del os.environ["PYTHONPATH"]
+        else:
+            os.environ["PYTHONPATH"] = path_before
+        LOGGER.info(
+            "The tests fail when pytest gets the options %s. Running them again with %s.",
+            with_plugin,
+            options,
+        )
     os.environ[PYTEST_OPTIONS] = f"{before} {options}".strip()
     try:
         return run_tests()

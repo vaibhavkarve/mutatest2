@@ -948,8 +948,40 @@ def test_tests_that_fail_with_the_options_run_without_them(
     first: str
     others: list[str]
     first, *others = Path("log.txt").read_text().splitlines()
-    assert first == f"{before} -x -p no:cacheprovider".strip()
-    assert set(others) == {before}
+    assert first == f"{before} -x -p no:cacheprovider -p mutatest2_exit_plugin".strip()
+    assert others[0] == f"{before} -x -p no:cacheprovider".strip()
+    assert set(others[1:]) == {before}
+
+
+@pytest.mark.parametrize("path", [None, "", "library"], ids=["unset", "empty", "set"])
+def test_plugin_folder_is_on_the_path_only_while_the_tests_pass_with_it(
+    path: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PYTEST_ADDOPTS", "")
+    monkeypatch.setenv("PYTHONPATH", path or "")
+    if path is None:
+        monkeypatch.delenv("PYTHONPATH")
+    paths: list[str | None] = []
+
+    def run_tests() -> timedelta:
+        paths.append(os.environ.get("PYTHONPATH"))
+        return timedelta(seconds=1)
+
+    cli.stop_at_first_failure(run_tests)
+    folder: str = str(cli.PLUGIN_FOLDER)
+    assert paths == [os.pathsep.join([path, folder]) if path else folder]
+
+    def fail_with_the_plugin() -> timedelta:
+        if cli.EXIT_PLUGIN in os.environ["PYTEST_ADDOPTS"]:
+            raise BaselineTestException
+        return run_tests()
+
+    monkeypatch.setenv("PYTEST_ADDOPTS", "")
+    monkeypatch.setenv("PYTHONPATH", path or "")
+    if path is None:
+        monkeypatch.delenv("PYTHONPATH")
+    cli.stop_at_first_failure(fail_with_the_plugin)
+    assert paths[-1] == path
 
 
 @pytest.mark.slow
