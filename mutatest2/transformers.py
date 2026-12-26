@@ -39,6 +39,16 @@ CATEGORIES: Final[dict[str, str]] = {
     "SliceUS": "su",
 }
 
+# The ways to write a condition that is only true in the file that Python was started with.
+MAIN_GUARDS: Final[frozenset[str]] = frozenset(
+    {
+        "__name__ == '__main__'",
+        "__name__ != '__main__'",
+        "'__main__' == __name__",
+        "'__main__' != __name__",
+    }
+)
+
 ####################################################################################################
 # CORE TYPES
 ####################################################################################################
@@ -111,6 +121,37 @@ class NodeSpan(NamedTuple):
 ####################################################################################################
 # MUTATE AST Definitions
 ####################################################################################################
+
+
+def is_type_checking(test: ast.expr) -> bool:
+    """Tell whether a condition is ``TYPE_CHECKING`` or ``typing.TYPE_CHECKING``.
+
+    Args:
+        test: the condition of an ``if``
+
+    Returns:
+        True if the code below it never runs, because only type checkers read it.
+    """
+    return (isinstance(test, ast.Name) and test.id == "TYPE_CHECKING") or (
+        isinstance(test, ast.Attribute) and test.attr == "TYPE_CHECKING"
+    )
+
+
+def is_guard(test: ast.expr) -> bool:
+    """Tell whether a condition has the same value in every test run.
+
+    Args:
+        test: the condition of an ``if``
+
+    Returns:
+        True for ``TYPE_CHECKING`` and ``__name__ == "__main__"``, and for the opposites.
+    """
+    if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+        return is_type_checking(test.operand)
+    # The text is the same for both kinds of quotes.
+    return is_type_checking(test) or (
+        isinstance(test, ast.Compare) and ast.unparse(test) in MAIN_GUARDS
+    )
 
 
 class MutateBase(ast.NodeTransformer):
@@ -427,8 +468,14 @@ class MutateBase(ast.NodeTransformer):
     def visit_If(self, node: ast.If) -> ast.AST:
         """If statements e.g. If ``x == y`` is transformed to ``if True`` and ``if False``.
 
+        Conditions such as ``TYPE_CHECKING`` and ``__name__ == "__main__"`` are left alone. They are
+        the same in every test run, so a mutant of them says nothing about the tests.
+
         This visit method only works when the appropriate Mixin is used.
         """
+        if is_guard(node.test):
+            return self._visit_guard(node)
+
         self.generic_visit(node)
 
         # default for a comparison is "If_Statement" which will be changed to True/False
@@ -473,6 +520,19 @@ class MutateBase(ast.NodeTransformer):
             node.lineno,
             node.col_offset,
         )
+        return node
+
+    def _visit_guard(self, node: ast.If) -> ast.AST:
+        """Visit only the code that can run below a guard, and not its condition."""
+        body: list[ast.stmt] = node.body
+        test: ast.expr = node.test
+        node.test = ast.Constant(value="")  # Strings are never mutated.
+        if is_type_checking(test):
+            node.body = []
+        self.generic_visit(node)
+        node.test = test
+        if is_type_checking(test):
+            node.body = body
         return node
 
     def Constant(self, node: ast.Constant) -> ast.AST:

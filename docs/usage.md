@@ -185,6 +185,8 @@ The two-letter codes are:
       `x[2]` and `x[-1]`. This includes the keys of a dictionary, such as `prices[2]`.
     - `False` and `None` usually act the same, so mutatest2 doesn't replace one with the other. Both
       become `True`.
+    - The conditions `TYPE_CHECKING` and `__name__ == "__main__"` are not mutated, because they are the
+      same in every test run. The code below `if TYPE_CHECKING:` never runs, so it is skipped too.
     - In a chain such as `a < b < c`, only the first operator is mutated.
     - Type hints are not mutated. A changed hint either breaks the import or changes nothing, and
       neither tells you anything about your tests. Types outside of hints, such as
