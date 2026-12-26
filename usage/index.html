@@ -466,6 +466,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#recheck-detections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recheck detections
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#go-on-after-a-stop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Go on after a stop
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#run-only-the-tests-that-matter" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -944,6 +966,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../api/resume/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    resume
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../api/report/" class="md-nav__link">
         
   
@@ -1192,6 +1242,28 @@
     <span class="md-ellipsis">
       
         Which tests detect the mutants
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#recheck-detections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recheck detections
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#go-on-after-a-stop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Go on after a stop
       
     </span>
   </a>
@@ -1609,6 +1681,10 @@ suite, so start small.</p>
 <p>A random sample can miss small files. With <code>--spread</code>, mutatest2 takes one location from each file in turn,
 so that every file gets its share. A large file then has fewer of its locations tested than a small one, so the
 share of detected mutants no longer estimates that of the whole project.</p>
+<p>A comparison gets two replacements, which <a href="https://homes.cs.washington.edu/~rjust/publ/non_redundant_mutants_jstvr_2014.pdf">research</a>
+finds to stand for the others: <code>&gt;=</code> becomes <code>&gt;</code> and <code>==</code>. <code>--mode f</code> uses all five, for an exact score.
+Arithmetic on a literal string or list, such as <code>"a" + b</code>, is not mutated, because every test that runs it
+would detect the mutant.</p>
 <p>A <em>location</em> is one place in the code. It can have several mutations: <code>+</code> has six. The mode says when
 to move on to the next location:</p>
 <table>
@@ -1684,16 +1760,30 @@ that detects none may be redundant, or check something that isn't mutated. This 
 combined with <code>--select</code>.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>mutatest2<span class="w"> </span>--all-failures<span class="w"> </span>-n<span class="w"> </span>all
 </code></pre></div>
+<h3 id="recheck-detections">Recheck detections<a class="headerlink" href="#recheck-detections" title="Permanent link">&para;</a></h3>
+<p>A flaky test can make a mutant look detected. With <code>--recheck</code>, mutatest2 runs the test that failed once
+more without the mutant. If it fails there too, the mutant is reported as <code>FLAKY</code>, not as <code>DETECTED</code>. A test
+that only passes after another test ran fails on its own too. This needs pytest, and takes one more test run
+for each detected mutant.</p>
+<h3 id="go-on-after-a-stop">Go on after a stop<a class="headerlink" href="#go-on-after-a-stop" title="Permanent link">&para;</a></h3>
+<p>mutatest2 writes each result to <code>.mutatest2_results.jsonl</code> as soon as it is known, and removes the file at the
+end of a run. If a run is stopped, <code>--resume</code> takes the results from the file and runs only the other trials:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>mutatest2<span class="w"> </span>-n<span class="w"> </span>all<span class="w">            </span><span class="c1"># stopped after an hour</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>mutatest2<span class="w"> </span>-n<span class="w"> </span>all<span class="w"> </span>--resume
+</code></pre></div>
+<p>It starts again if the code, the tests or the options have changed. It sees Python files and the settings of
+pytest and Python projects, but not other files, such as test data. Without <code>--rseed</code>, mutatest2 picks a seed
+and prints it in the report, so that <code>--resume</code> draws the same sample.</p>
 <h3 id="run-only-the-tests-that-matter">Run only the tests that matter<a class="headerlink" href="#run-only-the-tests-that-matter" title="Permanent link">&para;</a></h3>
 <p>Most tests never reach the mutated line, so they can't detect the mutant. With <code>--select</code>, mutatest2 leaves
-them out. It needs to know which test runs which line. Let pytest-cov
-record that first:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>pytest<span class="w"> </span>--cov<span class="o">=</span>shop<span class="w"> </span>--cov-context<span class="o">=</span><span class="nb">test</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>mutatest2<span class="w"> </span>--src<span class="w"> </span>shop<span class="w"> </span>--select<span class="w"> </span>--testcmds<span class="w"> </span><span class="s2">"pytest -q --no-cov"</span>
+them out:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>mutatest2<span class="w"> </span>--src<span class="w"> </span>shop<span class="w"> </span>--select
 </code></pre></div>
-<p>If your pytest settings already have <code>--cov</code> and <code>--cov-context=test</code>, you need neither the first command
-nor <code>--no-cov</code>. The first test run of mutatest2 then records the coverage. A threshold such as
-<code>--cov-fail-under</code> doesn't count in trials that leave out tests, but it does when all tests run.</p>
+<p>It needs to know which test runs which line. In the first test run it lets
+<a href="https://pytest-cov.readthedocs.io/">pytest-cov</a> record that in <code>.coverage</code>, replacing what was there.
+This needs pytest-cov where mutatest2 is installed and where the tests run. Don't put <code>--no-cov</code> in
+<code>--testcmds</code>, or record the file yourself first with <code>pytest --cov=shop --cov-context=test</code>. A threshold
+such as <code>--cov-fail-under</code> doesn't count in trials that leave out tests, but it does when all tests run.</p>
 <p>This works with pytest and <a href="https://pytest-cov.readthedocs.io/">pytest-cov</a>, and saves the most when you
 have many tests. All tests still run for code outside of functions and code that a fixture runs,
 because many tests can depend on it.</p>
@@ -1707,16 +1797,16 @@ surprises you, run it again without <code>--select</code>.</p>
 covered. A mutant on any other line would survive for certain. Python reports no line of their own for
 some constants, such as those of a tuple on several lines. They count as covered if the expression or
 statement around them ran.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>mutatest2<span class="w"> </span>--testcmds<span class="w"> </span><span class="s2">"pytest --cov=shop"</span><span class="w">   </span><span class="c1"># record coverage and use it</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>mutatest2<span class="w"> </span>--nocov<span class="w">                          </span><span class="c1"># ignore the .coverage file</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>mutatest2<span class="w"> </span>--testcmds<span class="w"> </span><span class="s2">"pytest --cov=shop"</span><span class="w">   </span><span class="c1"># record coverage and use it</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>mutatest2<span class="w"> </span>--nocov<span class="w">                          </span><span class="c1"># ignore the .coverage file</span>
 </code></pre></div>
 <div class="admonition warning">
 <p class="admonition-title">Turn off coverage thresholds</p>
 <p>If your pytest settings have <code>--cov-fail-under</code>, a mutant that only lowers the coverage makes
 pytest exit with code 1. mutatest2 then reports it as detected, although no test failed. Record
 the coverage once, and turn it off for the trials:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>pytest<span class="w"> </span>--cov<span class="o">=</span>shop
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>mutatest2<span class="w"> </span>--testcmds<span class="w"> </span><span class="s2">"pytest -q --no-cov"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>pytest<span class="w"> </span>--cov<span class="o">=</span>shop
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>mutatest2<span class="w"> </span>--testcmds<span class="w"> </span><span class="s2">"pytest -q --no-cov"</span>
 </code></pre></div>
 <p>This is faster too. With <a href="#run-only-the-tests-that-matter"><code>--select</code></a>, mutatest2 turns coverage off by
 itself in the trials that leave out tests.</p>
@@ -1725,14 +1815,14 @@ itself in the trials that leave out tests.</p>
 <h2 id="save-the-settings">Save the settings<a class="headerlink" href="#save-the-settings" title="Permanent link">&para;</a></h2>
 <p>Put your options in a <code>[tool.mutatest2]</code> table in <code>pyproject.toml</code>, in the folder where you run
 <code>mutatest2</code>. Use the long names of the options. Options on the command line win.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="k">[tool.mutatest2]</span>
-<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="n">src</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"shop"</span>
-<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="n">skip</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"ct"</span><span class="p">,</span><span class="w"> </span><span class="s2">"bc"</span><span class="p">]</span>
-<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="n">exclude</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"shop/__init__.py"</span><span class="p">,</span><span class="w"> </span><span class="s2">"shop/legacy.py"</span><span class="p">]</span>
-<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="n">mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"sd"</span>
-<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="n">nlocations</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">40</span>
-<a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a><span class="n">testcmds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"pytest -q -m 'not slow'"</span>
-<a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a><span class="n">parallel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="k">[tool.mutatest2]</span>
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="n">src</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"shop"</span>
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="n">skip</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"ct"</span><span class="p">,</span><span class="w"> </span><span class="s2">"bc"</span><span class="p">]</span>
+<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="n">exclude</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"shop/__init__.py"</span><span class="p">,</span><span class="w"> </span><span class="s2">"shop/legacy.py"</span><span class="p">]</span>
+<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="n">mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"sd"</span>
+<a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="n">nlocations</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">40</span>
+<a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="n">testcmds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"pytest -q -m 'not slow'"</span>
+<a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="n">parallel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
 </code></pre></div>
 <p>Options that you can repeat, such as <code>exclude</code>, and the category options <code>skip</code> and <code>only</code> take a list.
 On the command line, they replace the whole list in the file. Options without a value, such as <code>parallel</code>,
@@ -1745,49 +1835,49 @@ still work if <code>pyproject.toml</code> has no <code>[tool.mutatest2]</code> t
 <p><code>testcmds</code> is a command that mutatest2 runs, and <code>output</code> is a file that it overwrites. Read these files
 before you run <code>mutatest2</code> in a project that you don't trust, as you would with its tests. mutatest2
 shows both settings at the start, and the file that they come from:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>Test command: pytest -q -m 'not slow' (set in /home/me/project/pyproject.toml)
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>Test command: pytest -q -m 'not slow' (set in /home/me/project/pyproject.toml)
 </code></pre></div>
 <h2 id="use-it-in-continuous-integration">Use it in continuous integration<a class="headerlink" href="#use-it-in-continuous-integration" title="Permanent link">&para;</a></h2>
 <p><code>--exception</code> makes the command fail when there are too many survivors. The number is the count that
 fails, so this fails at the first one:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>mutatest2<span class="w"> </span>--src<span class="w"> </span>shop/prices.py<span class="w"> </span>--nlocations<span class="w"> </span><span class="m">20</span><span class="w"> </span>--rseed<span class="w"> </span><span class="m">7</span><span class="w"> </span>--exception<span class="w"> </span><span class="m">1</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>mutatest2<span class="w"> </span>--src<span class="w"> </span>shop/prices.py<span class="w"> </span>--nlocations<span class="w"> </span><span class="m">20</span><span class="w"> </span>--rseed<span class="w"> </span><span class="m">7</span><span class="w"> </span>--exception<span class="w"> </span><span class="m">1</span>
 </code></pre></div>
 <p>Mutation testing the whole package on every commit is usually too slow. Test your most important
 file on each pull request, or a random sample each week. This GitHub Actions workflow does the
 second:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="nt">on</span><span class="p">:</span>
-<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="w">  </span><span class="nt">schedule</span><span class="p">:</span>
-<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">cron</span><span class="p">:</span><span class="w"> </span><span class="s">"17</span><span class="nv"> </span><span class="s">5</span><span class="nv"> </span><span class="s">*</span><span class="nv"> </span><span class="s">*</span><span class="nv"> </span><span class="s">1"</span>
-<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="nt">jobs</span><span class="p">:</span>
-<a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="w">  </span><span class="nt">mutatest2</span><span class="p">:</span>
-<a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="w">    </span><span class="nt">runs-on</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ubuntu-latest</span>
-<a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="w">    </span><span class="nt">steps</span><span class="p">:</span>
-<a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/checkout@v7</span>
-<a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">astral-sh/setup-uv@v7</span>
-<a id="__codelineno-20-10" name="__codelineno-20-10" href="#__codelineno-20-10"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">uv sync</span>
-<a id="__codelineno-20-11" name="__codelineno-20-11" href="#__codelineno-20-11"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">uv run --with mutatest2 mutatest2 --parallel --nlocations 60 --output report.rst</span>
-<a id="__codelineno-20-12" name="__codelineno-20-12" href="#__codelineno-20-12"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cat report.rst &gt;&gt; "$GITHUB_STEP_SUMMARY"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="nt">on</span><span class="p">:</span>
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="w">  </span><span class="nt">schedule</span><span class="p">:</span>
+<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">cron</span><span class="p">:</span><span class="w"> </span><span class="s">"17</span><span class="nv"> </span><span class="s">5</span><span class="nv"> </span><span class="s">*</span><span class="nv"> </span><span class="s">*</span><span class="nv"> </span><span class="s">1"</span>
+<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="nt">jobs</span><span class="p">:</span>
+<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="w">  </span><span class="nt">mutatest2</span><span class="p">:</span>
+<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="w">    </span><span class="nt">runs-on</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ubuntu-latest</span>
+<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="w">    </span><span class="nt">steps</span><span class="p">:</span>
+<a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/checkout@v7</span>
+<a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">astral-sh/setup-uv@v7</span>
+<a id="__codelineno-21-10" name="__codelineno-21-10" href="#__codelineno-21-10"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">uv sync</span>
+<a id="__codelineno-21-11" name="__codelineno-21-11" href="#__codelineno-21-11"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">uv run --with mutatest2 mutatest2 --parallel --nlocations 60 --output report.rst</span>
+<a id="__codelineno-21-12" name="__codelineno-21-12" href="#__codelineno-21-12"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cat report.rst &gt;&gt; "$GITHUB_STEP_SUMMARY"</span>
 </code></pre></div>
 <p><code>--output</code> writes the report to a file, in the reStructuredText format.</p>
 <p>For another program to read the results, give the file a name that ends in <code>.json</code>, such as
 <code>--output report.json</code>. The file has the settings of the run, the number of locations and of mutants by
 status, and one entry for each mutant:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="p">{</span>
-<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="w">  </span><span class="nt">"file"</span><span class="p">:</span><span class="w"> </span><span class="s2">"/work/project/shop.py"</span><span class="p">,</span>
-<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="w">  </span><span class="nt">"line"</span><span class="p">:</span><span class="w"> </span><span class="mi">12</span><span class="p">,</span>
-<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="w">  </span><span class="nt">"column"</span><span class="p">:</span><span class="w"> </span><span class="mi">11</span><span class="p">,</span>
-<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="w">  </span><span class="nt">"end_line"</span><span class="p">:</span><span class="w"> </span><span class="mi">12</span><span class="p">,</span>
-<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="w">  </span><span class="nt">"end_column"</span><span class="p">:</span><span class="w"> </span><span class="mi">23</span><span class="p">,</span>
-<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="w">  </span><span class="nt">"category"</span><span class="p">:</span><span class="w"> </span><span class="s2">"cp"</span><span class="p">,</span>
-<a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="w">  </span><span class="nt">"original"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&gt;="</span><span class="p">,</span>
-<a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a><span class="w">  </span><span class="nt">"mutation"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&gt;"</span><span class="p">,</span>
-<a id="__codelineno-21-10" name="__codelineno-21-10" href="#__codelineno-21-10"></a><span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SURVIVED"</span><span class="p">,</span>
-<a id="__codelineno-21-11" name="__codelineno-21-11" href="#__codelineno-21-11"></a><span class="w">  </span><span class="nt">"reason"</span><span class="p">:</span><span class="w"> </span><span class="s2">""</span>
-<a id="__codelineno-21-12" name="__codelineno-21-12" href="#__codelineno-21-12"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="p">{</span>
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="w">  </span><span class="nt">"file"</span><span class="p">:</span><span class="w"> </span><span class="s2">"/work/project/shop.py"</span><span class="p">,</span>
+<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a><span class="w">  </span><span class="nt">"line"</span><span class="p">:</span><span class="w"> </span><span class="mi">12</span><span class="p">,</span>
+<a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a><span class="w">  </span><span class="nt">"column"</span><span class="p">:</span><span class="w"> </span><span class="mi">11</span><span class="p">,</span>
+<a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a><span class="w">  </span><span class="nt">"end_line"</span><span class="p">:</span><span class="w"> </span><span class="mi">12</span><span class="p">,</span>
+<a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a><span class="w">  </span><span class="nt">"end_column"</span><span class="p">:</span><span class="w"> </span><span class="mi">23</span><span class="p">,</span>
+<a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a><span class="w">  </span><span class="nt">"category"</span><span class="p">:</span><span class="w"> </span><span class="s2">"cp"</span><span class="p">,</span>
+<a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a><span class="w">  </span><span class="nt">"original"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&gt;="</span><span class="p">,</span>
+<a id="__codelineno-22-9" name="__codelineno-22-9" href="#__codelineno-22-9"></a><span class="w">  </span><span class="nt">"mutation"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&gt;"</span><span class="p">,</span>
+<a id="__codelineno-22-10" name="__codelineno-22-10" href="#__codelineno-22-10"></a><span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SURVIVED"</span><span class="p">,</span>
+<a id="__codelineno-22-11" name="__codelineno-22-11" href="#__codelineno-22-11"></a><span class="w">  </span><span class="nt">"reason"</span><span class="p">:</span><span class="w"> </span><span class="s2">""</span>
+<a id="__codelineno-22-12" name="__codelineno-22-12" href="#__codelineno-22-12"></a><span class="p">}</span>
 </code></pre></div>
 <p>Lines are counted from 1 and columns from 0. <code>category</code> is what <code>--only</code> and <code>--skip</code> take. To list
 the survivors with <a href="https://jqlang.org">jq</a>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.results[] | select(.status == "SURVIVED") | "\(.file):\(.line) \(.original) -&gt; \(.mutation)"'</span><span class="w"> </span>report.json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.results[] | select(.status == "SURVIVED") | "\(.file):\(.line) \(.original) -&gt; \(.mutation)"'</span><span class="w"> </span>report.json
 </code></pre></div>
 <h2 id="keep-secrets-out-of-the-logs">Keep secrets out of the logs<a class="headerlink" href="#keep-secrets-out-of-the-logs" title="Permanent link">&para;</a></h2>
 <p>mutatest2 prints the test command and what your tests print. In continuous integration, everyone who can
@@ -1815,7 +1905,7 @@ read the logs can read both.</p>
 <p><strong>The tests pass, but not under the conditions of <code>--parallel</code>.</strong> Each parallel trial keeps its cache
   files in a folder of its own. A test that expects them next to the source fails there, with or
   without a mutant. mutatest2 checks this first and stops. To find the test, run:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="nv">PYTHONPYCACHEPREFIX</span><span class="o">=</span><span class="k">$(</span>mktemp<span class="w"> </span>-d<span class="k">)</span><span class="w"> </span>pytest
+<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="nv">PYTHONPYCACHEPREFIX</span><span class="o">=</span><span class="k">$(</span>mktemp<span class="w"> </span>-d<span class="k">)</span><span class="w"> </span>pytest
 </code></pre></div>
 </li>
 <li>
@@ -1835,32 +1925,32 @@ read the logs can read both.</p>
 above.</p>
 <p>A <a href="../api/api/#mutatest2.api.Genome"><code>Genome</code></a> is one source file. Its <code>targets</code> are the places that can
 change:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">mutatest2.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">Genome</span>
-<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="gp">&gt;&gt;&gt; </span><span class="n">genome</span> <span class="o">=</span> <span class="n">Genome</span><span class="p">(</span><span class="s2">"shop/prices.py"</span><span class="p">)</span>
-<a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">target</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">genome</span><span class="o">.</span><span class="n">targets</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">lineno</span><span class="p">,</span> <span class="n">t</span><span class="o">.</span><span class="n">col_offset</span><span class="p">)):</span>
-<a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a><span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">ast_class</span><span class="p">,</span> <span class="n">target</span><span class="o">.</span><span class="n">lineno</span><span class="p">,</span> <span class="n">target</span><span class="o">.</span><span class="n">op_type</span><span class="p">)</span>
-<a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a><span class="go">If 6 If_Statement</span>
-<a id="__codelineno-24-6" name="__codelineno-24-6" href="#__codelineno-24-6"></a><span class="go">Compare 6 &lt;class 'ast.GtE'&gt;</span>
-<a id="__codelineno-24-7" name="__codelineno-24-7" href="#__codelineno-24-7"></a><span class="go">BinOp 13 &lt;class 'ast.Add'&gt;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">mutatest2.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">Genome</span>
+<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a><span class="gp">&gt;&gt;&gt; </span><span class="n">genome</span> <span class="o">=</span> <span class="n">Genome</span><span class="p">(</span><span class="s2">"shop/prices.py"</span><span class="p">)</span>
+<a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a><span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">target</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">genome</span><span class="o">.</span><span class="n">targets</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">lineno</span><span class="p">,</span> <span class="n">t</span><span class="o">.</span><span class="n">col_offset</span><span class="p">)):</span>
+<a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a><span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">ast_class</span><span class="p">,</span> <span class="n">target</span><span class="o">.</span><span class="n">lineno</span><span class="p">,</span> <span class="n">target</span><span class="o">.</span><span class="n">op_type</span><span class="p">)</span>
+<a id="__codelineno-25-5" name="__codelineno-25-5" href="#__codelineno-25-5"></a><span class="go">If 6 If_Statement</span>
+<a id="__codelineno-25-6" name="__codelineno-25-6" href="#__codelineno-25-6"></a><span class="go">Compare 6 &lt;class 'ast.GtE'&gt;</span>
+<a id="__codelineno-25-7" name="__codelineno-25-7" href="#__codelineno-25-7"></a><span class="go">BinOp 13 &lt;class 'ast.Add'&gt;</span>
 </code></pre></div>
 <p><code>filter_codes</code> limits them to some categories, and <code>mutate</code> creates a mutant without running
 anything:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">ast</span>
-<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a><span class="gp">&gt;&gt;&gt; </span><span class="n">genome</span><span class="o">.</span><span class="n">filter_codes</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"cp"</span><span class="p">]</span>
-<a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">target</span><span class="p">]</span> <span class="o">=</span> <span class="n">genome</span><span class="o">.</span><span class="n">targets</span>
-<a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a><span class="gp">&gt;&gt;&gt; </span><span class="n">mutant</span> <span class="o">=</span> <span class="n">genome</span><span class="o">.</span><span class="n">mutate</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Gt</span><span class="p">)</span>
-<a id="__codelineno-25-5" name="__codelineno-25-5" href="#__codelineno-25-5"></a><span class="gp">&gt;&gt;&gt; </span><span class="n">namespace</span> <span class="o">=</span> <span class="p">{}</span>
-<a id="__codelineno-25-6" name="__codelineno-25-6" href="#__codelineno-25-6"></a><span class="gp">&gt;&gt;&gt; </span><span class="n">exec</span><span class="p">(</span><span class="n">mutant</span><span class="o">.</span><span class="n">mutant_code</span><span class="p">,</span> <span class="n">namespace</span><span class="p">)</span>
-<a id="__codelineno-25-7" name="__codelineno-25-7" href="#__codelineno-25-7"></a><span class="gp">&gt;&gt;&gt; </span><span class="n">namespace</span><span class="p">[</span><span class="s2">"shipping"</span><span class="p">](</span><span class="mi">50</span><span class="p">)</span>
-<a id="__codelineno-25-8" name="__codelineno-25-8" href="#__codelineno-25-8"></a><span class="go">5</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">ast</span>
+<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="gp">&gt;&gt;&gt; </span><span class="n">genome</span><span class="o">.</span><span class="n">filter_codes</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"cp"</span><span class="p">]</span>
+<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">target</span><span class="p">]</span> <span class="o">=</span> <span class="n">genome</span><span class="o">.</span><span class="n">targets</span>
+<a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="gp">&gt;&gt;&gt; </span><span class="n">mutant</span> <span class="o">=</span> <span class="n">genome</span><span class="o">.</span><span class="n">mutate</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Gt</span><span class="p">)</span>
+<a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a><span class="gp">&gt;&gt;&gt; </span><span class="n">namespace</span> <span class="o">=</span> <span class="p">{}</span>
+<a id="__codelineno-26-6" name="__codelineno-26-6" href="#__codelineno-26-6"></a><span class="gp">&gt;&gt;&gt; </span><span class="n">exec</span><span class="p">(</span><span class="n">mutant</span><span class="o">.</span><span class="n">mutant_code</span><span class="p">,</span> <span class="n">namespace</span><span class="p">)</span>
+<a id="__codelineno-26-7" name="__codelineno-26-7" href="#__codelineno-26-7"></a><span class="gp">&gt;&gt;&gt; </span><span class="n">namespace</span><span class="p">[</span><span class="s2">"shipping"</span><span class="p">](</span><span class="mi">50</span><span class="p">)</span>
+<a id="__codelineno-26-8" name="__codelineno-26-8" href="#__codelineno-26-8"></a><span class="go">5</span>
 </code></pre></div>
 <p><code>run.create_mutation_run_trial</code> does one whole trial:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">mutatest2</span><span class="w"> </span><span class="kn">import</span> <span class="n">run</span>
-<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">run</span><span class="o">.</span><span class="n">create_mutation_run_trial</span><span class="p">(</span>
-<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="gp">... </span>    <span class="n">genome</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Gt</span><span class="p">,</span> <span class="n">test_cmds</span><span class="o">=</span><span class="p">[</span><span class="s2">"python"</span><span class="p">,</span> <span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"pytest"</span><span class="p">,</span> <span class="s2">"-q"</span><span class="p">],</span> <span class="n">max_runtime</span><span class="o">=</span><span class="mi">30</span>
-<a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="gp">... </span><span class="p">)</span>
-<a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a><span class="gp">&gt;&gt;&gt; </span><span class="n">result</span><span class="o">.</span><span class="n">status</span>
-<a id="__codelineno-26-6" name="__codelineno-26-6" href="#__codelineno-26-6"></a><span class="go">'SURVIVED'</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">mutatest2</span><span class="w"> </span><span class="kn">import</span> <span class="n">run</span>
+<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a><span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">run</span><span class="o">.</span><span class="n">create_mutation_run_trial</span><span class="p">(</span>
+<a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a><span class="gp">... </span>    <span class="n">genome</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Gt</span><span class="p">,</span> <span class="n">test_cmds</span><span class="o">=</span><span class="p">[</span><span class="s2">"python"</span><span class="p">,</span> <span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"pytest"</span><span class="p">,</span> <span class="s2">"-q"</span><span class="p">],</span> <span class="n">max_runtime</span><span class="o">=</span><span class="mi">30</span>
+<a id="__codelineno-27-4" name="__codelineno-27-4" href="#__codelineno-27-4"></a><span class="gp">... </span><span class="p">)</span>
+<a id="__codelineno-27-5" name="__codelineno-27-5" href="#__codelineno-27-5"></a><span class="gp">&gt;&gt;&gt; </span><span class="n">result</span><span class="o">.</span><span class="n">status</span>
+<a id="__codelineno-27-6" name="__codelineno-27-6" href="#__codelineno-27-6"></a><span class="go">'SURVIVED'</span>
 </code></pre></div>
 <ul>
 <li>A <a href="../api/api/#mutatest2.api.GenomeGroup"><code>GenomeGroup</code></a> holds all the files of a folder.</li>
@@ -1888,7 +1978,7 @@ anything:</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 26, 2026 09:52:51 UTC">December 26, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 26, 2026 15:04:44 UTC">December 26, 2026</span>
   </span>
 
     
