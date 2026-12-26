@@ -558,3 +558,32 @@ def test_the_text_of_errors_is_not_mutated(code: str, categories: list[str]) -> 
     mast: MutateAST = MutateAST(readonly=True)
     mast.visit(ast.parse(code))
     assert sorted(loc.ast_class for loc in mast.locs) == categories
+
+
+@pytest.mark.parametrize(
+    "code, mutated",
+    [
+        ("def f(a: int | None = None): pass", 0),
+        ("def f(a: Optional[Path] = None, /): pass", 0),
+        ("def f(*, a: 'int | None' = None): pass", 0),
+        ("a: str | None = None", 0),
+        ("def f(a=None): pass", 1),
+        ("def f(a: bool | None = None): pass", 1),
+        ("def f(a: typing.Any = None): pass", 1),
+        ("def f(a: object = None): pass", 1),
+        ("def f(a: Literal[True] | None = None): pass", 1),
+        ("def f(a: Optional['bool'] = None): pass", 1),
+        ("def f(a: Optional['int'] = None): pass", 0),
+        ("def f(a: 'not a type(' = None): pass", 1),
+        ("a: Final = None", 1),
+        ("a: int | None = True", 1),
+        ("a: int", 0),
+        ("def f(a: int = 1, b: int | None = None, c: bool = True, *, d, e: int = 2): pass", 1),
+        ("def f(a: int | None = None, b=None, *, c: int | None = None, d=False): pass", 2),
+        ("lambda a, b=None: a", 1),
+    ],
+)
+def test_none_is_mutated_only_if_the_type_hint_has_room_for_bool(code: str, mutated: int) -> None:
+    mast: MutateAST = MutateAST(readonly=True)
+    mast.visit(ast.parse(code))
+    assert len(mast.locs) == mutated

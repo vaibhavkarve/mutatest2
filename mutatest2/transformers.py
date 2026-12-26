@@ -248,6 +248,54 @@ def is_guard(test: ast.expr) -> bool:
     )
 
 
+def has_room_for_bool(hint: ast.expr) -> bool:
+    """Whether a type hint may allow ``True`` and ``False``.
+
+    Args:
+        hint: the type hint, which may be text such as ``"int | None"``
+
+    Returns:
+        True if the hint names ``bool``, ``Any``, ``object``, ``True`` or ``False``, or says nothing
+        about the type, such as ``Final``, or can't be read.
+    """
+    if isinstance(hint, ast.Constant) and isinstance(hint.value, str):
+        try:
+            return has_room_for_bool(ast.parse(hint.value, mode="eval").body)
+        except SyntaxError:
+            return True
+    if isinstance(hint, ast.Name | ast.Attribute) and last_name(hint) in {"Final", "ClassVar"}:
+        return True
+    part: ast.AST
+    for part in ast.walk(hint):
+        if isinstance(part, ast.Name | ast.Attribute) and last_name(part) in {
+            "bool",
+            "Any",
+            "object",
+        }:
+            return True
+        if isinstance(part, ast.Constant) and isinstance(part.value, bool):
+            return True
+        # A part in quotes, as in Optional["bool"].
+        if isinstance(part, ast.Constant) and part is not hint and isinstance(part.value, str):
+            if has_room_for_bool(part):
+                return True
+    return False
+
+
+def is_typed_none(value: ast.expr, hint: ast.expr | None) -> bool:
+    """Whether a value is a ``None`` that its type hint doesn't let become ``True`` or ``False``.
+
+    Args:
+        value: a default or an assigned value
+        hint: the type hint, if there is one
+
+    Returns:
+        True if the value should be left alone
+    """
+    is_none: bool = isinstance(value, ast.Constant) and value.value is None
+    return is_none and hint is not None and not has_room_for_bool(hint)
+
+
 class MutateBase(ast.NodeTransformer):
     """AST NodeTransformer to replace nodes with mutations by visits."""
 
@@ -308,15 +356,30 @@ class MutateBase(ast.NodeTransformer):
         """Source file name, used for logging purposes."""
         return self._src_file
 
-    def visit_arg(self, node: ast.arg) -> ast.AST:
-        """Skip the parameters of functions. All that they hold is a type hint."""
-        return node
-
     def visit_AnnAssign(self, node: ast.AnnAssign) -> ast.AST:
         """Visit both sides of an assignment such as ``x: int = 1``, but not the type hint."""
         node.target = self.visit(node.target)
-        if node.value is not None:
+        if node.value is not None and not is_typed_none(node.value, node.annotation):
             node.value = self.visit(node.value)
+        return node
+
+    def visit_arguments(self, node: ast.arguments) -> ast.AST:
+        """Visit the defaults, except a ``None`` whose parameter can't be a bool.
+
+        In ``path: Path | None = None``, a type checker rejects ``True`` and ``False``. The
+        parameters themselves aren't visited: all that they hold is a type hint.
+        """
+        positional: list[ast.arg] = [*node.posonlyargs, *node.args]
+        arg: ast.arg
+        default: ast.expr | None
+        i: int
+        first: int = len(positional) - len(node.defaults)
+        for i, default in enumerate(node.defaults):
+            if not is_typed_none(default, positional[first + i].annotation):
+                node.defaults[i] = self.visit(default)
+        for i, (arg, default) in enumerate(zip(node.kwonlyargs, node.kw_defaults, strict=True)):
+            if default is not None and not is_typed_none(default, arg.annotation):
+                node.kw_defaults[i] = self.visit(default)
         return node
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> ast.AST:
