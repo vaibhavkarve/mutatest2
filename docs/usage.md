@@ -175,7 +175,7 @@ The two-letter codes are:
 | `cn` | Membership | `x in y` | `not in` |
 | `cs` | Identity | `x is y` | `is not` |
 | `if` | If statement | `if x:` | `if True:`, `if False:` |
-| `ct` | Constant | `True` | `False`, `None` |
+| `ct` | Constant | `True` | `False` |
 | `su` | Slice | `x[2:]` | `x[:2]`, `x[:]` |
 | `ix` | Index | `x[0]` | `x[1]`, `x[-1]` |
 
@@ -183,10 +183,30 @@ The two-letter codes are:
 
     - The index category `ix` only changes whole numbers that are written out, such as `x[0]`,
       `x[2]` and `x[-1]`. This includes the keys of a dictionary, such as `prices[2]`.
+    - `False` and `None` usually act the same, so mutatest2 doesn't replace one with the other. Both
+      become `True`.
     - In a chain such as `a < b < c`, only the first operator is mutated.
     - Type hints are not mutated. A changed hint either breaks the import or changes nothing, and
       neither tells you anything about your tests. Types outside of hints, such as
       `Number = int | float`, look like any other code and are mutated.
+
+### Skip lines with a comment
+
+Some mutants can't matter, in a way that mutatest2 can't see. Mark their line, and it is not mutated again:
+
+```python
+timeout = max(timeout, 0)
+if timeout <= 0:  # pragma: no mutate
+    timeout = 0
+```
+
+| Comment | Skips |
+| --- | --- |
+| `# pragma: no mutate` or `# mutatest2: ignore` | its line |
+| `# pragma: no cover` | its statement, and the block below if there is one, as in coverage |
+
+For an expression on several lines, put the comment on the line that the report shows. The report counts
+the locations that were skipped this way.
 
 ## Choose how much to run
 
@@ -195,6 +215,8 @@ suite, so start small.
 
 ```shell
 mutatest2 --nlocations 40    # 40 random locations; the default is 10
+mutatest2 --nlocations 25%   # a quarter of all locations
+mutatest2 --nlocations all   # every location
 mutatest2 --rseed 7          # choose the same locations again
 mutatest2 --mode sd          # one mutation per location, the fastest
 mutatest2 --parallel         # use all processors

@@ -112,6 +112,48 @@ class TrialTimes(NamedTuple):
     mutation_trials: timedelta
 
 
+def number_of_locations(text: str) -> int | str:
+    """Check the value of ``--nlocations``.
+
+    Args:
+        text: the value from the command line or the settings
+
+    Returns:
+        A whole number, a percentage such as ``25%``, or ``all``
+
+    Raises:
+        ArgumentTypeError: if it is none of these, or not in the range.
+    """
+    text = text.strip().lower()
+    if text == "all":
+        return text
+    try:
+        if text.endswith("%"):
+            if 0 < float(text.removesuffix("%")) <= 100:
+                return text
+        elif int(text) > 0:
+            return int(text)
+    except ValueError:
+        pass
+    raise argparse.ArgumentTypeError(
+        "must be a non-zero positive integer, a percentage such as 25%, or all"
+    )
+
+
+def percentage_of_locations(nlocations: int | str) -> float | None:
+    """Get the percentage from the value of ``--nlocations``.
+
+    Args:
+        nlocations: the value that ``number_of_locations`` returns
+
+    Returns:
+        The percentage, or None if the value is a number of locations
+    """
+    if isinstance(nlocations, int):
+        return None
+    return 100 if nlocations == "all" else float(nlocations.removesuffix("%"))
+
+
 class PositiveIntegerAction(argparse.Action):
     """Custom action for ensuring positive integers in number of trials."""
 
@@ -247,13 +289,12 @@ def cli_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-n",
         "--nlocations",
-        type=int,
-        action=PositiveIntegerAction,
+        type=number_of_locations,
         default=10,
-        metavar="INT",
+        metavar="INT|PERCENT|all",
         help=(
-            "Number of locations in code to randomly select for mutation from possible targets. "
-            "(default: 10)"
+            "Number of locations in code to randomly select for mutation from possible targets, "
+            "a percentage such as 25%%, or all. (default: 10)"
         ),
     )
     parser.add_argument(
@@ -730,6 +771,7 @@ def cli_summary_report(
     locs_mutated: int,
     locs_identified: int,
     runtimes: TrialTimes,
+    locs_marked: int = 0,
 ) -> str:
     """Create a command line summary header for the final reporting.
 
@@ -739,6 +781,7 @@ def cli_summary_report(
         locs_mutated: total locations that were mutated
         locs_identified: total locations identified as potential mutations
         runtimes: trial times for the clean trials and mutation trials
+        locs_marked: total locations that were skipped because of a comment
 
     Returns:
         str
@@ -759,6 +802,7 @@ def cli_summary_report(
      - Total locations mutated: {locs_mutated}
      - Total locations identified: {locs_identified}
      - Location sample coverage: {coverage} %
+     - Locations skipped because of a comment: {locs_marked}
 
 
     Running time details
@@ -783,6 +827,7 @@ def cli_summary_report(
         "locs_mutated": locs_mutated,
         "locs_identified": locs_identified,
         "coverage": f"{coverage:.2f}",
+        "locs_marked": locs_marked,
         "ct1": runtimes.clean_trial_1,
         "mt": runtimes.mutation_trials,
     }
@@ -1077,6 +1122,7 @@ def main(args: argparse.Namespace) -> None:
         os.environ.clear()
         os.environ.update(kept)
 
+    percentage: float | None = percentage_of_locations(args.nlocations)
     warm_cache: Path | None = None
     if args.parallel:
         warm_cache = run.PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
@@ -1088,7 +1134,8 @@ def main(args: argparse.Namespace) -> None:
                     src_loc=src_loc,
                     test_cmds=args.testcmds,
                     show_output=not args.quiet,
-                    n_locations=args.nlocations,
+                    # A percentage usually gives more locations than there are processors.
+                    n_locations=args.nlocations if percentage is None else sys.maxsize,
                     warm_cache=warm_cache,
                 ),
                 more_options=f"-p {pytest_plugin.__name__}" if args.select else "",
@@ -1104,7 +1151,8 @@ def main(args: argparse.Namespace) -> None:
         run_mode: RunMode = RunMode(args.mode)
 
         config: Config = Config(
-            n_locations=args.nlocations,
+            n_locations=args.nlocations if percentage is None else 0,
+            percentage=percentage,
             exclude_files=args.exclude,
             filter_codes=filter_codes,
             random_seed=args.rseed,
@@ -1172,6 +1220,7 @@ def report_results(
         locs_mutated=results_summary.n_locs_mutated,
         locs_identified=results_summary.n_locs_identified,
         runtimes=runtimes,
+        locs_marked=results_summary.n_locs_marked,
     )
 
     trial_report: str

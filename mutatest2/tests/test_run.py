@@ -346,6 +346,12 @@ def test_generate_sample_FileNotFoundError(
     assert [gt.loc_idx for gt in sample] == sorted_binop_expected_locs
 
 
+@given(available=st.integers(1, 10_000), percentage=st.integers(1, 100))
+def test_percentage_of_locations_is_rounded_up(available: int, percentage: int) -> None:
+    drawn: int = run.locations_to_draw(available, Config(n_locations=3, percentage=percentage))
+    assert (drawn - 1) * 100 < available * percentage <= drawn * 100
+
+
 @pytest.mark.parametrize("popsize, nlocs, nexp", [(3, 1, 1), (3, 2, 2), (3, 5, 3)])
 def test_get_mutation_sample_locations(
     popsize: int, nlocs: int, nexp: int, mock_LocIdx: LocIndex
@@ -780,15 +786,14 @@ def test_run_mutation_trials_bad_binop(
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("bot, exp_timeout_trials", [(False, 3), (True, 2)])
+@pytest.mark.parametrize("bot, exp_timeout_trials", [(False, 2), (True, 2)])
 def test_run_mutation_trials_timeout(
     bot: bool, exp_timeout_trials: int, sleep_timeout: FileAndTest, change_to_tmp: None
 ) -> None:
     """Slow test to run detection trials on a simple mutation on a binop.
 
-    Based on fixture, there are 2 substitutions e.g. and one if statement:
-    one of these changes will cause the sleep function to be executed
-    resulting in a Timeout. In total there are 6 total mutations, 3 of which will timeout.
+    There are 4 mutations in the fixture: one for each of the two constants, and two for the if
+    statement. The sleep function still runs in 2 of them, which gives a timeout.
 
     Args:
         bot: break on timeout
