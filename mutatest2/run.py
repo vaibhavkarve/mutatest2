@@ -36,6 +36,9 @@ from mutatest2.transformers import LocIndex, get_mutations_for_target
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
 
+# Where Linux keeps the processor time that a container gets.
+CPU_MAX_FILE: Final[Path] = Path("/sys/fs/cgroup/cpu.max")
+
 # Additional seconds to add to max_timeout in the multi-processing subprocess
 MULTI_PROC_TIMEOUT_BUFFER: Final[int] = 10  # seconds
 
@@ -67,6 +70,8 @@ class Config:
     multi_processing: bool = False
     # The cache that parallel trials start with. If None, run the unchanged tests to fill one.
     warm_cache: Path | None = None
+    # How many parallel trials run at the same time. If None, one for each available processor.
+    workers: int | None = None
     show_progress: bool = False
     select_tests: bool = False
     # Seconds that all tests took, and each of them by its name. They shorten the timeout of trials
@@ -396,16 +401,41 @@ def clean_trial(src_loc: Path, test_cmds: list[str], show_output: bool = True) -
     return end - start
 
 
-def copies_at_the_same_time(n_locations: int) -> int:
+def available_processors(cpu_max: Path = CPU_MAX_FILE) -> int:
+    """Count the processors that this process may use.
+
+    A container can have fewer than the machine: some of them, or a part of the time of all.
+
+    Args:
+        cpu_max: the file with the time that a container gets, on Linux with cgroups version 2
+
+    Returns:
+        The number of processors, at least 1
+    """
+    processors: int = os.cpu_count() or 1
+    if hasattr(os, "sched_getaffinity"):  # Not on macOS and Windows.
+        processors = min(processors, len(os.sched_getaffinity(0)))
+    # The file holds two numbers, such as "150000 100000" for one and a half processors. The first
+    # one is "max" if there is no limit.
+    with contextlib.suppress(OSError, ValueError):
+        quota: str
+        period: str
+        quota, period = cpu_max.read_text().split()
+        processors = min(processors, math.ceil(int(quota) / int(period)))
+    return max(1, processors)
+
+
+def copies_at_the_same_time(n_locations: int, workers: int | None = None) -> int:
     """Count the parallel trials that run at the same time.
 
     Args:
         n_locations: the number of locations to mutate
+        workers: the number that the user chose, or None for one for each available processor
 
     Returns:
-        The number of processors, or of locations if there are fewer.
+        The number of workers, or of locations if there are fewer.
     """
-    return max(1, min(os.cpu_count() or 1, n_locations))
+    return max(1, min(workers or available_processors(), n_locations))
 
 
 def first_test_run(
@@ -414,6 +444,7 @@ def first_test_run(
     show_output: bool,
     n_locations: int,
     warm_cache: Path | None,
+    workers: int | None = None,
 ) -> timedelta:
     """Run the unchanged tests once, under the conditions of the trials.
 
@@ -424,6 +455,8 @@ def first_test_run(
         n_locations: the number of locations that will be mutated at most
         warm_cache: for parallel trials, the folder to fill with cache files. None for trials one by
             one.
+        workers: how many parallel trials run at the same time, or None for one for each available
+            processor
 
     Returns:
         The time that the tests took
@@ -439,7 +472,7 @@ def first_test_run(
     create_parallel_cache_folder()
     try:
         return parallel_clean_trial(
-            warm_cache, test_cmds, show_output, copies_at_the_same_time(n_locations)
+            warm_cache, test_cmds, show_output, copies_at_the_same_time(n_locations, workers)
         )
     except BaselineTestException:
         # If the tests fail in any case, say that instead of blaming the parallel run.
@@ -1142,7 +1175,8 @@ def run_parallel_trials(
     Returns:
         The results of all trials, in the order of the sample
     """
-    LOGGER.info("Running parallel (multi-processor) dispatch mode. CPUs: %s", os.cpu_count())
+    workers: int = config.workers or available_processors()
+    LOGGER.info("Running parallel (multi-processor) dispatch mode. Workers: %s", workers)
 
     def run_location(
         numbered_target: tuple[int, GenomeGroupTarget],
@@ -1160,7 +1194,7 @@ def run_parallel_trials(
     # the whole run hang.
     bar: ProgressBar
     with progress_bar(len(mutation_sample), config.show_progress) as bar:
-        pool: ThreadPool = ThreadPool(os.cpu_count())
+        pool: ThreadPool = ThreadPool(workers)
         try:
             # Threads take one location at a time, so none of them waits while others have a queue.
             finished: IMapIterator[tuple[int, list[MutantTrialResult]]] = pool.imap_unordered(
@@ -1283,7 +1317,7 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
                 if config.warm_cache is None:
                     # This also fills the cache that every trial starts with.
                     create_parallel_cache_folder()
-                    copies: int = copies_at_the_same_time(len(mutation_sample))
+                    copies: int = copies_at_the_same_time(len(mutation_sample), config.workers)
                     parallel_clean_trial(clean_cache, test_cmds, config.show_output, copies)
                 results = run_parallel_trials(
                     ggrp, mutation_sample, test_cmds, config, trial_runner

@@ -150,6 +150,7 @@ class MockArgs(argparse.Namespace):
     exclude: list[str] | None
     mode: str | None
     nlocations: int | None
+    jobs: int | None
     output: Path
     rseed: int | None
     src: Path
@@ -182,6 +183,7 @@ def mock_args(tmp_path_factory: pytest.TempPathFactory, binop_file: Path) -> Moc
         exclude=["__init__.py"],
         mode="s",
         nlocations=10,
+        jobs=None,
         output=folder / "mock_mutation_report.rst",
         rseed=314,
         src=binop_file,
