@@ -539,3 +539,22 @@ def test_nodes_of_newer_syntax_are_returned_unchanged(name: str) -> None:
     mast: MutateAST = MutateAST(readonly=True)
     assert getattr(mast, f"visit_{name}")(node) is node
     assert mast.locs == set()
+
+
+@pytest.mark.parametrize(
+    "code, categories",
+    [
+        ('assert a, f"{b + c}"', []),
+        ('assert a < b, f"{b + c}"', ["Compare"]),
+        ("assert a or b", ["BoolOp"]),
+        ('raise ValueError(f"{a + b}", key=c or d)', []),
+        ("raise errors[a + b](c or d)", ["BinOp"]),
+        ("raise errors[0]", ["Index"]),
+        ("raise error from (a or b)", ["BoolOp"]),
+        ("raise", []),
+    ],
+)
+def test_the_text_of_errors_is_not_mutated(code: str, categories: list[str]) -> None:
+    mast: MutateAST = MutateAST(readonly=True)
+    mast.visit(ast.parse(code))
+    assert sorted(loc.ast_class for loc in mast.locs) == categories

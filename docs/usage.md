@@ -189,6 +189,8 @@ The two-letter codes are:
     - Calls that write a log message, such as `logger.info(...)`, are not mutated, because few tests should
       check them. An `if` that only decides whether to log is skipped too. mutatest2 knows loggers by
       their names, such as `log`, `logger` and `logging`.
+    - The arguments of the exception in `raise`, and the message of an `assert`, are not mutated,
+      because tests rarely check the words of an error.
     - The conditions `TYPE_CHECKING` and `__name__ == "__main__"` are not mutated, because they are the
       same in every test run. The code below `if TYPE_CHECKING:` never runs, so it is skipped too.
     - In a chain such as `a < b < c`, only the first operator is mutated.

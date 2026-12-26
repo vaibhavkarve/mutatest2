@@ -347,6 +347,21 @@ class MutateBase(ast.NodeTransformer):
         """Skip calls that only log. Tests rarely check log messages, and few should."""
         return node if is_logging_call(node) else self.generic_visit(node)
 
+    def visit_Assert(self, node: ast.Assert) -> ast.AST:
+        """Visit the condition of an ``assert``, but not its message."""
+        node.test = self.visit(node.test)
+        return node
+
+    def visit_Raise(self, node: ast.Raise) -> ast.AST:
+        """Skip the arguments of the exception. Tests rarely check the words of an error."""
+        if isinstance(node.exc, ast.Call):
+            node.exc.func = self.visit(node.exc.func)
+        elif node.exc is not None:
+            node.exc = self.visit(node.exc)
+        if node.cause is not None:
+            node.cause = self.visit(node.cause)
+        return node
+
     def visit_AugAssign(self, node: ast.AugAssign) -> ast.AST:
         """AugAssign is ``-=, +=, /=, *=`` for augmented assignment."""
         self.generic_visit(node)
