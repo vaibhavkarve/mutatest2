@@ -1180,6 +1180,30 @@ def stop_at_first_failure(
         raise
 
 
+def warn_of_flaky_tests(failed: list[str]) -> None:
+    """Say which tests failed once and then passed, and how to leave them out.
+
+    Args:
+        failed: the names of the tests that failed the first time, if they are known
+
+    Returns:
+        None
+    """
+    if not failed:
+        LOGGER.warning(
+            "The tests failed and then passed when run again, so one of them may be flaky. "
+            "A flaky test can make a mutant look detected."
+        )
+        return
+    LOGGER.warning(
+        "These tests failed and then passed when run again, so they may be flaky:\n%s\n"
+        "A flaky test can make a mutant look detected. To leave them out, add this to the pytest "
+        "command in --testcmds: %s",
+        "\n".join(failed),
+        " ".join(f"--deselect {shlex.quote(name)}" for name in failed),
+    )
+
+
 def saved_results(args: argparse.Namespace, src_loc: Path) -> resume.SavedResults:
     """Find the results that a stopped run has left, and get ready to save those of this run.
 
