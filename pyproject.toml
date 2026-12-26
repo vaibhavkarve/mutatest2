@@ -94,7 +94,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-omit = ["mutatest2/tests/*", "mutatest2/_devtools.py"]
+omit = ["mutatest2/tests/*"]
 
 [tool.coverage.report]
 exclude_also = ["raise NotImplementedError", 'if __name__ == "__main__":']
@@ -112,8 +112,6 @@ ignore = ["ANN401"]
 [tool.ruff.lint.per-file-ignores]
 "mutatest2/tests/**" = ["D"]
 "benchmarks/test_*.py" = ["D"]
-# The visitors are named after the nodes they print.
-"mutatest2/_devtools.py" = ["D102"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
