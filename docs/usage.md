@@ -284,6 +284,14 @@ it didn't get to stop, and Python would wait for it until the trial times out. S
 [small plugin](api/exit_plugin.md) that ends pytest in this case. If your tests don't pass with these options,
 mutatest2 runs them without. To let pytest go on after a failure, use `--maxfail=1000` in `--testcmds`.
 
+### Flaky tests
+
+If the tests fail without a mutant, mutatest2 runs them once more. If they then pass, it names the tests
+that failed the first time, goes on, and tells you how to leave them out with `--deselect`. A flaky test
+can make a mutant look detected, so fix it or leave it out. If the tests keep failing, mutatest2 stops and
+names the tests of the first run, also with `--quiet`. It can name tests only with pytest, and only the first
+one that failed, because pytest stops there.
+
 ### Run only the tests that matter
 
 Most tests never reach the mutated line, so they can't detect the mutant. With `--select`, mutatest2 leaves

@@ -33,6 +33,9 @@ RUN_PHASE: Final[str] = "|run"
 # Seconds that a trial with few tests gets at least, because a machine can be slow for a moment.
 MINIMUM_TIMEOUT: Final[float] = 10
 
+# A variable that names the file in which the plugin notes the tests that run and fail.
+RECORD_VARIABLE: Final[str] = "MUTATEST2_TESTS"
+
 # Environment variables for the test command of the current trial. Each thread has its own value, so
 # trials that run at the same time don't get each other's tests.
 EXTRA_VARIABLES: ContextVar[Mapping[str, str] | None] = ContextVar("EXTRA_VARIABLES", default=None)
@@ -45,6 +48,43 @@ def trial_environment() -> dict[str, str]:
         The variables of this process, and those that ``only_run`` adds
     """
     return {**os.environ, **(EXTRA_VARIABLES.get() or {})}
+
+
+@contextlib.contextmanager
+def record_failures() -> Generator[list[str], None, None]:
+    """Collect the names of the tests that fail in the test commands of this block.
+
+    This needs the plugin in ``mutatest2._plugin`` to be loaded. Without it, or with another test
+    command than pytest, there are no names.
+
+    Yields:
+        A list that holds the names after the block, each once and in the order in which they failed
+    """
+    names: list[str] = []
+    folder: str
+    with tempfile.TemporaryDirectory(prefix="mutatest2-") as folder:
+        file: Path = Path(folder) / "tests.jsonl"
+        os.environ[RECORD_VARIABLE] = str(file)
+        try:
+            yield names
+        finally:
+            del os.environ[RECORD_VARIABLE]
+            if file.exists():
+                names.extend(failed_tests(file))
+
+
+def failed_tests(file: Path) -> list[str]:
+    """Read the names of the failed tests from the file that the plugin writes.
+
+    Args:
+        file: the file
+
+    Returns:
+        The names, each once and in the order in which they failed
+    """
+    lines: list[str] = file.read_text(encoding="utf-8").splitlines()
+    records: list[list[Any]] = [json.loads(line) for line in lines]
+    return list(dict.fromkeys(name for failed, name in records if failed))
 
 
 def lines_in_functions(tree: ast.Module) -> set[int]:

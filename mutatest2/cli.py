@@ -1117,8 +1117,14 @@ def stop_at_first_failure(run_tests: Callable[[], timedelta], more_options: str 
     with_plugin: str = f"{options} -p {EXIT_PLUGIN}"
     os.environ[PYTEST_OPTIONS] = f"{before} {with_plugin}".strip()
     os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [path_before, str(PLUGIN_FOLDER)]))
+    failed: list[str]
+    with selection.record_failures() as failed:
+        try:
+            return run_tests()
+        except run.BaselineTestException:
+            LOGGER.info("The tests fail. Running them once more.")
     try:
-        return run_tests()
+        seconds: timedelta = run_tests()
     except run.BaselineTestException:
         # A test command with "python -E" for example doesn't find the plugin.
         if path_before is None:
@@ -1130,6 +1136,9 @@ def stop_at_first_failure(run_tests: Callable[[], timedelta], more_options: str 
             with_plugin,
             options,
         )
+    else:
+        warn_of_flaky_tests(failed)
+        return seconds
     os.environ[PYTEST_OPTIONS] = f"{before} {options}".strip()
     try:
         return run_tests()
@@ -1141,7 +1150,37 @@ def stop_at_first_failure(run_tests: Callable[[], timedelta], more_options: str 
             "Running them again without these options.",
             options,
         )
+    try:
         return run_tests()
+    except run.BaselineTestException:
+        # The message of the exception can't name them, and --quiet hides the output.
+        if failed:
+            LOGGER.error("Failed in the first run:\n%s", "\n".join(failed))
+        raise
+
+
+def warn_of_flaky_tests(failed: list[str]) -> None:
+    """Say which tests failed once and then passed, and how to leave them out.
+
+    Args:
+        failed: the names of the tests that failed the first time, if they are known
+
+    Returns:
+        None
+    """
+    if not failed:
+        LOGGER.warning(
+            "The tests failed and then passed when run again, so one of them may be flaky. "
+            "A flaky test can make a mutant look detected."
+        )
+        return
+    LOGGER.warning(
+        "These tests failed and then passed when run again, so they may be flaky:\n%s\n"
+        "A flaky test can make a mutant look detected. To leave them out, add this to the pytest "
+        "command in --testcmds: %s",
+        "\n".join(failed),
+        " ".join(f"--deselect {shlex.quote(name)}" for name in failed),
+    )
 
 
 def main(args: argparse.Namespace) -> None:

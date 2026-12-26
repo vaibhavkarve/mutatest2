@@ -22,7 +22,7 @@ from freezegun import freeze_time
 from hypothesis import given
 
 import mutatest2.cli
-from mutatest2 import cli
+from mutatest2 import cli, selection
 from mutatest2.cli import ParserActionMap, RunMode, SurvivingMutantException, TrialTimes
 from mutatest2.run import (
     BaselineTestException,
@@ -826,6 +826,92 @@ def test_spread_option(
     assert trials.call_args.kwargs["config"].spread is spread
 
 
+def write_record(*lines: tuple[bool, str]) -> None:
+    """Do what the plugin does in a test run."""
+    record: Path = Path(os.environ[selection.RECORD_VARIABLE])
+    record.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "names, expected",
+    [
+        (["test_a.py::test_b[x y]"], "--deselect 'test_a.py::test_b[x y]'"),
+        ([], "so one of them may be flaky"),
+    ],
+    ids=["named", "no plugin"],
+)
+def test_a_flaky_test_is_named_and_the_run_goes_on(
+    names: list[str],
+    expected: str,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setenv("PYTEST_ADDOPTS", "")
+    monkeypatch.setenv("PYTHONPATH", "")
+    calls: list[str] = []
+
+    def fail_once() -> timedelta:
+        calls.append(os.environ["PYTEST_ADDOPTS"])
+        if len(calls) == 1:
+            write_record((False, "test_a.py::test_a"), *[(True, name) for name in names * 2])
+            raise BaselineTestException
+        return timedelta(seconds=len(calls))
+
+    assert cli.stop_at_first_failure(fail_once) == timedelta(seconds=2)
+
+    assert calls[0] == calls[1]
+    assert selection.RECORD_VARIABLE not in os.environ
+    assert expected in caplog.text
+    assert "test_a.py::test_a" not in caplog.text
+
+
+@pytest.mark.parametrize("names", [["test_a.py::test_b"], []], ids=["named", "no plugin"])
+def test_tests_that_always_fail_are_named(
+    names: list[str], monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("PYTEST_ADDOPTS", "")
+    monkeypatch.setenv("PYTHONPATH", "")
+    calls: list[bool] = []
+
+    def always_fail() -> timedelta:
+        if not calls:
+            write_record(*[(True, name) for name in names])
+        calls.append(True)
+        raise BaselineTestException
+
+    # As with --quiet.
+    caplog.set_level(logging.WARNING)
+    with pytest.raises(BaselineTestException):
+        cli.stop_at_first_failure(always_fail)
+
+    assert len(calls) == 4
+    assert ("Failed in the first run:\ntest_a.py::test_b" in caplog.text) == bool(names)
+
+
+@pytest.mark.slow
+def test_a_real_flaky_test_is_named_with_quiet(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PYTEST_ADDOPTS", "")
+    Path("source.py").write_text("def add(a, b):\n    return a + b\n")
+    Path("test_source.py").write_text(
+        "from pathlib import Path\n\nimport source\n\n\n"
+        "def test_add():\n    assert source.add(1, 2) == 3\n\n\n"
+        "def test_flaky():\n"
+        "    seen = Path('seen')\n"
+        "    first = not seen.exists()\n"
+        "    seen.touch()\n"
+        "    assert not first\n"
+    )
+    command: str = f'"{Path(sys.executable).as_posix()}" -m pytest -q'
+    options: list[str] = ["-s", "source.py", "-t", command, "-m", "f", "--nocov", "--quiet"]
+
+    cli.main(cli.cli_args(options, search_config_files=False))
+
+    assert "--deselect test_source.py::test_flaky" in caplog.text
+
+
 def test_failing_tests_stop_the_run_with_a_message(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
 ) -> None:
@@ -949,8 +1035,9 @@ def test_tests_that_fail_with_the_options_run_without_them(
     others: list[str]
     first, *others = Path("log.txt").read_text().splitlines()
     assert first == f"{before} -x -p no:cacheprovider -p mutatest2_exit_plugin".strip()
-    assert others[0] == f"{before} -x -p no:cacheprovider".strip()
-    assert set(others[1:]) == {before}
+    assert others[0] == first
+    assert others[1] == f"{before} -x -p no:cacheprovider".strip()
+    assert set(others[2:]) == {before}
 
 
 @pytest.mark.parametrize("path", [None, "", "library"], ids=["unset", "empty", "set"])
