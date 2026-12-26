@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.6.1 (2026-12-26)
+
+- Delete the unused module _devtools.py.
+
 ### 5.6.0 (2026-12-26)
 
 Results and reports change in this version, even with the same `--rseed`:
