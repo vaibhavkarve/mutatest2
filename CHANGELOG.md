@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.2.1 (2026-12-26)
+
+- Let users set the number of parallel workers.
+
 ### 5.2.0 (2026-12-26)
 
 This version has the same code as 5.1.17. It gets a new minor version because two changes since 5.1.13
