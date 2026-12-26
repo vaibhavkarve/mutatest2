@@ -10,7 +10,7 @@ from unittest import mock
 
 import pytest
 
-from mutatest2 import cli
+from mutatest2 import cli, selection
 from mutatest2._plugin import mutatest2_exit_plugin as plugin
 
 
@@ -87,3 +87,49 @@ def test_a_thread_left_by_a_failed_test_does_not_delay_the_end(tmp_path: Path) -
 
     assert finished.returncode == 1
     assert "1 failed" in finished.stdout
+
+
+def report(name: str, when: str, failed: bool) -> types.SimpleNamespace:
+    return types.SimpleNamespace(nodeid=name, when=when, failed=failed)
+
+
+@pytest.mark.parametrize("inside", [False, True], ids=["run", "inner run"])
+def test_tests_are_noted(inside: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    record: Path = tmp_path / "tests.jsonl"
+    monkeypatch.setenv(plugin.RECORD, str(record))
+    monkeypatch.setattr(plugin, "RUNS", [])
+    plugin.pytest_configure(types.SimpleNamespace())
+    # pytest inside a test must not write to the file, in the same process or in another.
+    assert plugin.RECORD not in os.environ
+    if inside:
+        plugin.pytest_configure(types.SimpleNamespace())
+
+    plugin.pytest_collectreport(report("test_a.py", "collect", failed=False))
+    plugin.pytest_collectreport(report("test_b.py", "collect", failed=True))
+    plugin.pytest_runtest_logreport(report("test_a.py::test_1", "setup", failed=False))
+    plugin.pytest_runtest_logreport(report("test_a.py::test_1", "call", failed=False))
+    plugin.pytest_runtest_logreport(report("test_a.py::test_2", "setup", failed=True))
+    plugin.pytest_runtest_logreport(report("test_a.py::test_3", "call", failed=True))
+    plugin.pytest_runtest_logreport(report("test_a.py::test_3", "teardown", failed=True))
+
+    if inside:
+        assert not record.exists()
+    else:
+        assert selection.failed_tests(record) == [
+            "test_b.py",
+            "test_a.py::test_2",
+            "test_a.py::test_3",
+        ]
+        assert '[false, "test_a.py::test_1"]' in record.read_text()
+
+
+def test_nothing_is_noted_without_a_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(plugin.RECORD, raising=False)
+    monkeypatch.setattr(plugin, "RUNS", [])
+    plugin.note(True, "before any run")
+    plugin.pytest_configure(types.SimpleNamespace())
+    plugin.note(True, "test_a.py::test_a")
+
+
+def test_plugin_and_mutatest2_use_the_same_variable() -> None:
+    assert plugin.RECORD == selection.RECORD_VARIABLE
