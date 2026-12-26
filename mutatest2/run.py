@@ -102,6 +102,24 @@ class MutantReport(NamedTuple):
     mutation: Any
 
 
+class StatusStyle(NamedTuple):
+    """How to treat the trials with one status."""
+
+    color: str
+    break_setting: str = ""  # the setting of Config that leaves a location after this status
+
+
+# Every status that a trial can have, in the order of the report.
+STATUSES: Final[dict[str, StatusStyle]] = {
+    "SURVIVED": StatusStyle("red", "break_on_survival"),
+    "TIMEOUT": StatusStyle("yellow", "break_on_timeout"),
+    "DETECTED": StatusStyle("green", "break_on_detected"),
+    "FLAKY": StatusStyle("yellow"),
+    "ERROR": StatusStyle("yellow", "break_on_error"),
+    "UNKNOWN": StatusStyle("yellow", "break_on_unknown"),
+}
+
+
 class MutantTrialResult(NamedTuple):
     """Mutant trial result to encode return_code status with mutation information."""
 
@@ -920,54 +938,25 @@ def trial_output_check_break(
     Returns:
         Bool flag for whether or not to break the outer operations loop.
     """
+    status: str = trial_results.status
+    style: StatusStyle = STATUSES[status]
+    reason: str = f" ({trial_results.reason})" if trial_results.reason else ""
+    LOGGER.info(
+        "%s",
+        colorize_output(
+            f"Result: {status.capitalize()}{reason} at "
+            f"{sample_src}: ({sample_idx.lineno}, {sample_idx.col_offset})",
+            style.color,
+        ),
+    )
+    if not getattr(config, style.break_setting, False):
+        return False
 
-    @dataclass
-    class SwitchDatum:
-        status: str
-        break_config_attr: str
-        color: str
-
-        @property
-        def break_desc(self) -> str:
-            return self.break_config_attr.replace("_", " ").capitalize()
-
-        @property
-        def output_desc(self) -> str:
-            reason: str = f" ({trial_results.reason})" if trial_results.reason else ""
-            return f"Result: {self.status.capitalize()}{reason} at "
-
-    switch_data: list[SwitchDatum] = [
-        SwitchDatum(status="SURVIVED", break_config_attr="break_on_survival", color="red"),
-        SwitchDatum(status="DETECTED", break_config_attr="break_on_detected", color="green"),
-        SwitchDatum(status="ERROR", break_config_attr="break_on_error", color="yellow"),
-        SwitchDatum(status="TIMEOUT", break_config_attr="break_on_timeout", color="yellow"),
-        SwitchDatum(status="UNKNOWN", break_config_attr="break_on_unknown", color="yellow"),
-    ]
-
-    switch_type: SwitchDatum
-    for switch_type in switch_data:
-        if trial_results.status == switch_type.status:
-            LOGGER.info(
-                "%s",
-                colorize_output(
-                    (
-                        f"{switch_type.output_desc}"
-                        f"{sample_src}: ({sample_idx.lineno}, {sample_idx.col_offset})"
-                    ),
-                    switch_type.color,
-                ),
-            )
-            if getattr(config, switch_type.break_config_attr, False):
-                LOGGER.info(
-                    "%s",
-                    colorize_output(
-                        f"{switch_type.break_desc}: stopping further mutations at location.",
-                        switch_type.color,
-                    ),
-                )
-                return True
-
-    return False
+    setting: str = style.break_setting.replace("_", " ").capitalize()
+    LOGGER.info(
+        "%s", colorize_output(f"{setting}: stopping further mutations at location.", style.color)
+    )
+    return True
 
 
 def create_mutation_run_trial(
