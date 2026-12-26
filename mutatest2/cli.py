@@ -368,7 +368,23 @@ def cli_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Run only the tests that reach the mutated line, according to the coverage file.",
     )
-    parser.add_argument("--parallel", action="store_true", help="Run with multiprocessing.")
+    parser.add_argument(
+        "--parallel",
+        action="store_true",
+        help="Run trials at the same time, one for each available processor.",
+    )
+    parser.add_argument(
+        "-j",
+        "--jobs",
+        type=int,
+        action=PositiveIntegerAction,
+        default=None,
+        metavar="INT",
+        help=(
+            "Number of trials to run at the same time. 1 runs them one by one. "
+            "(default: 1, or the number of processors with --parallel)"
+        ),
+    )
     parser.add_argument(
         "--cleanenv",
         action="store_true",
@@ -469,7 +485,8 @@ def cli_epilog() -> str:
 
     Parallel:
     ---------
-     - Run tests with multi-processing using all available CPUs detected with os.cpu_count().
+     - Run trials at the same time, one for each processor that is available to mutatest2. Use
+       --jobs N to run N trials at the same time instead, with or without --parallel.
        A buffer of 10s is added to the calculated timeout (based on the clean trial run time and
        timeout_factor argument) to avoid false timeouts with dispatch scheduling on fast test
        trials in subprocess execution. Parallel pycache is managed by setting the environment
@@ -1123,8 +1140,10 @@ def main(args: argparse.Namespace) -> None:
         os.environ.update(kept)
 
     percentage: float | None = percentage_of_locations(args.nlocations)
+    # The number of jobs decides, if there is one.
+    parallel: bool = bool(args.parallel if args.jobs is None else args.jobs > 1)
     warm_cache: Path | None = None
-    if args.parallel:
+    if parallel:
         warm_cache = run.PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
     try:
         test_times: dict[str, float] = {}
@@ -1137,6 +1156,7 @@ def main(args: argparse.Namespace) -> None:
                     # A percentage usually gives more locations than there are processors.
                     n_locations=args.nlocations if percentage is None else sys.maxsize,
                     warm_cache=warm_cache,
+                    workers=args.jobs,
                 ),
                 more_options=f"-p {pytest_plugin.__name__}" if args.select else "",
             )
@@ -1163,7 +1183,8 @@ def main(args: argparse.Namespace) -> None:
             break_on_timeout=run_mode.break_on_timeout,
             ignore_coverage=args.nocov,
             max_runtime=args.timeout_factor * clean_runtime.total_seconds(),
-            multi_processing=args.parallel,
+            multi_processing=parallel,
+            workers=args.jobs,
             warm_cache=warm_cache,
             select_tests=args.select,
             clean_runtime=clean_runtime.total_seconds(),

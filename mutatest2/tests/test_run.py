@@ -346,6 +346,67 @@ def test_generate_sample_FileNotFoundError(
     assert [gt.loc_idx for gt in sample] == sorted_binop_expected_locs
 
 
+@pytest.mark.parametrize(
+    "machine, allowed, limit, expected",
+    [
+        (8, 8, "max 100000", 8),
+        (8, 3, "max 100000", 3),
+        (8, None, None, 8),
+        (None, None, None, 1),
+        (8, 8, "200000 100000", 2),
+        (8, 8, "150000 100000", 2),
+        (8, 8, "10000 100000", 1),
+        (2, 2, "400000 100000", 2),
+        (8, 8, "", 8),
+    ],
+)
+def test_available_processors(
+    machine: int | None,
+    allowed: int | None,
+    limit: str | None,
+    expected: int,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The machine may have more processors than this process may use."""
+    monkeypatch.setattr(os, "cpu_count", lambda: machine)
+    if allowed is None:
+        monkeypatch.delattr(os, "sched_getaffinity", raising=False)
+    else:
+        monkeypatch.setattr(os, "sched_getaffinity", lambda _: set(range(allowed)), raising=False)
+    file: Path = tmp_path / "cpu.max"
+    if limit is not None:
+        file.write_text(f"{limit}\n")
+    assert run.available_processors(file) == expected
+
+
+@pytest.mark.usefixtures("default_pycache")
+@pytest.mark.parametrize("workers", [1, 3])
+def test_number_of_trials_at_the_same_time(
+    workers: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("source.py").write_text("a = 1 + 2\nb = 1 + 2\nc = 1 + 2\n")
+    together: threading.Barrier = threading.Barrier(workers)
+    running: set[int] = set()
+    counts: list[int] = []
+
+    def trial(genome: Genome, target: LocIndex, mutation: Any, *_: object) -> MutantTrialResult:
+        running.add(threading.get_ident())
+        together.wait(timeout=10)
+        counts.append(len(running))
+        time.sleep(0.1)  # Others would start now, if there were more workers.
+        running.discard(threading.get_ident())
+        return MutantTrialResult(MutantReport(Path("source.py"), target, mutation), 0)
+
+    genomes: GenomeGroup = GenomeGroup(Path("source.py"))
+    config: Config = Config(break_on_survival=True, workers=workers)
+    results: list[MutantTrialResult] = run.run_parallel_trials(
+        genomes, sorted(genomes.targets, key=str), [], config, trial
+    )
+    assert (len(results), max(counts)) == (3, workers)
+
+
 @given(available=st.integers(1, 10_000), percentage=st.integers(1, 100))
 def test_percentage_of_locations_is_rounded_up(available: int, percentage: int) -> None:
     drawn: int = run.locations_to_draw(available, Config(n_locations=3, percentage=percentage))
@@ -1068,7 +1129,7 @@ def test_parallel_run_stops_if_the_tests_disturb_each_other(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Without this, mutants would look detected. One trial at a time disturbs nothing."""
-    monkeypatch.setattr(os, "cpu_count", lambda: 3)
+    monkeypatch.setattr(run, "available_processors", lambda: 3)
     caplog.set_level("INFO", logger="mutatest2.run")
     Path("source.py").write_text("a = 1 + 2\nb = 1 + 2\n")
     config: Config = Config(n_locations=locations, break_on_survival=True, multi_processing=True)

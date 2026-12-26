@@ -140,7 +140,7 @@ def test_trials_run_the_selected_tests(project: Path, parallel: bool) -> None:
     assert statuses == all_statuses
     assert len(statuses) == 36
     # A parallel run starts with runs of all tests without a mutant, at the same time.
-    copies: int = min(os.cpu_count() or 1, 6) if parallel else 0
+    copies: int = min(run.available_processors(), 6) if parallel else 0
     assert all_runs == 36 + copies
     # The mutants in add and sub leave out the test that writes the file. The other 4 locations
     # have 6 mutants each, and run it.
@@ -373,7 +373,7 @@ def test_trials_with_few_tests_get_a_shorter_timeout(
         monkeypatch.setattr(pytest_plugin, "__name__", "no_such_plugin")
     monkeypatch.setattr(selection, "MINIMUM_TIMEOUT", 0)
     monkeypatch.setattr(run, "MULTI_PROC_TIMEOUT_BUFFER", 0)
-    monkeypatch.setattr(os, "cpu_count", lambda: 1)
+    monkeypatch.setattr(run, "available_processors", lambda: 1)
     timeouts: list[float] = []
     run_with_timeout: Callable[..., int | None] = run.run_with_timeout
 

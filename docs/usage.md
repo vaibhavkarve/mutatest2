@@ -220,6 +220,7 @@ mutatest2 --nlocations all   # every location
 mutatest2 --rseed 7          # choose the same locations again
 mutatest2 --mode sd          # one mutation per location, the fastest
 mutatest2 --parallel         # use all processors
+mutatest2 --jobs 2           # run 2 trials at the same time
 ```
 
 A *location* is one place in the code. It can have several mutations: `+` has six. The mode says when
@@ -245,6 +246,10 @@ each trial gets at least 10 seconds.
 `--parallel` first runs your tests once more, to fill a cache that all trials start with. It runs as many
 copies at the same time as there will be trials, to check that they don't disturb each other. This pays
 off after a few trials for each processor. See [Benchmarks](benchmarks.md#whole-trials).
+
+It counts only the processors that mutatest2 may use, which can be fewer than the machine has, such as in
+a container. If the trials need a lot of memory or slow each other down, choose a smaller number with
+`--jobs`. `--jobs 1` runs them one by one, even if the settings turn on `parallel`.
 
 A progress bar shows how many locations are finished and about how long the rest will take. It goes to
 stderr, and only if that is a terminal, so there is no bar in the logs of continuous integration.

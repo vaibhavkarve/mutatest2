@@ -754,7 +754,7 @@ def test_number_of_locations(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(os, "cpu_count", lambda: 2)
+    monkeypatch.setattr(cli.run, "available_processors", lambda: 2)
     Path("source.py").write_text("a = 1 + 2\nb = 1 + 2\nc = 1 + 2\nd = 1 + 2\n")
     Path("pyproject.toml").write_text(f"[tool.mutatest2]\nnlocations = '{value}'\n")
     command: str = f'"{Path(sys.executable).as_posix()}" -c "import source; source.a // 3 or 1 / 0"'
@@ -1139,13 +1139,23 @@ def test_older_files_are_only_used_without_settings_in_pyproject(
 
 
 @pytest.mark.usefixtures("default_pycache")
-@pytest.mark.parametrize("options, runs", [([], 1), (["--parallel"], 3), (["-n", "2"], 1)])
+@pytest.mark.parametrize(
+    "options, runs",
+    [
+        ([], 1),
+        (["--parallel"], 3),
+        (["-n", "2"], 1),
+        (["-j", "2"], 2),
+        (["--parallel", "--jobs", "4"], 4),
+        (["--parallel", "--jobs", "1"], 1),
+    ],
+)
 def test_unchanged_tests_run_once(
     options: list[str], runs: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Parallel runs use as many copies at the same time as there are trials."""
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(os, "cpu_count", lambda: 3)
+    monkeypatch.setattr(cli.run, "available_processors", lambda: 3)
     Path("source.py").write_text("a = 1 + 2\nb = 1 + 2\nc = 1 + 2\nd = 1 + 2\n")
     Path("command.py").write_text(
         "import os, source\n"
@@ -1166,6 +1176,35 @@ def test_unchanged_tests_run_once(
     # Nothing is left of the trials.
     assert len(Path(".coverage").read_text().splitlines()) == runs
     assert not cli.run.PARALLEL_PYCACHE_DIR.exists()
+
+
+@pytest.mark.parametrize(
+    "options, parallel, workers",
+    [
+        ([], False, None),
+        (["--parallel"], True, None),
+        (["-j", "1"], False, 1),
+        (["--parallel", "-j1"], False, 1),
+        (["--jobs", "2"], True, 2),
+    ],
+)
+def test_number_of_jobs_decides_about_parallel_trials(
+    options: list[str],
+    parallel: bool,
+    workers: int | None,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("source.py").touch()
+    first_test_run: mock.Mock = mock.Mock(side_effect=BaselineTestException)
+    monkeypatch.setattr(cli.run, "first_test_run", first_test_run)
+
+    with pytest.raises(BaselineTestException):
+        cli.main(cli.cli_args(["-s", "source.py", *options], search_config_files=False))
+
+    arguments: dict[str, Any] = dict(first_test_run.call_args.kwargs)
+    assert (arguments["warm_cache"] is not None, arguments["workers"]) == (parallel, workers)
 
 
 @pytest.mark.usefixtures("default_pycache")
