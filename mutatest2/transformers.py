@@ -356,10 +356,6 @@ class MutateBase(ast.NodeTransformer):
         """Source file name, used for logging purposes."""
         return self._src_file
 
-    def visit_arg(self, node: ast.arg) -> ast.AST:
-        """Skip the parameters of functions. All that they hold is a type hint."""
-        return node
-
     def visit_AnnAssign(self, node: ast.AnnAssign) -> ast.AST:
         """Visit both sides of an assignment such as ``x: int = 1``, but not the type hint."""
         node.target = self.visit(node.target)
@@ -370,7 +366,8 @@ class MutateBase(ast.NodeTransformer):
     def visit_arguments(self, node: ast.arguments) -> ast.AST:
         """Visit the defaults, except a ``None`` whose parameter can't be a bool.
 
-        In ``path: Path | None = None``, a type checker rejects ``True`` and ``False``.
+        In ``path: Path | None = None``, a type checker rejects ``True`` and ``False``. The parameters
+        themselves aren't visited: all that they hold is a type hint.
         """
         positional: list[ast.arg] = [*node.posonlyargs, *node.args]
         arg: ast.arg
