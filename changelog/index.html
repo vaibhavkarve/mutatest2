@@ -831,6 +831,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#530-2026-12-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.3.0 (2026-12-26)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#521-2026-12-26" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1769,6 +1780,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#530-2026-12-26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.3.0 (2026-12-26)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#521-2026-12-26" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2684,6 +2706,16 @@
 <p>Releases from 4.0.0 on are of <code>mutatest2</code>, the fork that Vaibhav Karve maintains. Earlier
 releases are of the original <a href="https://github.com/EvanKepner/mutatest"><code>mutatest</code></a> by Evan Kepner.</p>
 <h2 id="fork-releases">Fork releases<a class="headerlink" href="#fork-releases" title="Permanent link">&para;</a></h2>
+<h3 id="530-2026-12-26">5.3.0 (2026-12-26)<a class="headerlink" href="#530-2026-12-26" title="Permanent link">&para;</a></h3>
+<p>Results and reports change in this version, even with the same <code>--rseed</code>:</p>
+<ul>
+<li>Print mutations as code, such as <code>from &gt;= to &gt;</code>, and show the source line below each survivor.
+  <strong>Scripts that read the report have to change.</strong> <code>mutatest2 --help</code> lists operations in the same way.</li>
+<li>Skip the conditions <code>TYPE_CHECKING</code> and <code>__name__ == "__main__"</code>, and the code below
+  <code>if TYPE_CHECKING:</code>.</li>
+<li>Skip logging calls, such as <code>logger.info(...)</code>, and an <code>if</code> that only logs. mutatest2 knows a logger by
+  its name, such as <code>log</code>, <code>logger</code> or <code>logging</code>.</li>
+</ul>
 <h3 id="521-2026-12-26">5.2.1 (2026-12-26)<a class="headerlink" href="#521-2026-12-26" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Let users set the number of parallel workers.</li>

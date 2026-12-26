@@ -1301,7 +1301,8 @@ the tests again after each change. At the end it prints a report. This is the pa
 <a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>
 <a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>SURVIVED
 <a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>--------
-<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a> - shop/prices.py: (l: 6, c: 7) - mutation from &lt;class 'ast.GtE'&gt; to &lt;class 'ast.Gt'&gt;
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a> - shop/prices.py: (l: 6, c: 7) - mutation from &gt;= to &gt;
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>       if total &gt;= 50:
 </code></pre></div>
 <p>The survivor is on line 6, column 7 of <code>prices.py</code>. When <code>total &gt;= 50</code> becomes <code>total &gt; 50</code>, all
 tests still pass, although an order of exactly 50 now pays for shipping. The fix is a test for that
@@ -1479,6 +1480,11 @@ folders named <code>test</code> or <code>tests</code>. If such a folder holds co
   <code>x[2]</code> and <code>x[-1]</code>. This includes the keys of a dictionary, such as <code>prices[2]</code>.</li>
 <li><code>False</code> and <code>None</code> usually act the same, so mutatest2 doesn't replace one with the other. Both
   become <code>True</code>.</li>
+<li>Calls that write a log message, such as <code>logger.info(...)</code>, are not mutated, because few tests should
+  check them. An <code>if</code> that only decides whether to log is skipped too. mutatest2 knows loggers by
+  their names, such as <code>log</code>, <code>logger</code> and <code>logging</code>.</li>
+<li>The conditions <code>TYPE_CHECKING</code> and <code>__name__ == "__main__"</code> are not mutated, because they are the
+  same in every test run. The code below <code>if TYPE_CHECKING:</code> never runs, so it is skipped too.</li>
 <li>In a chain such as <code>a &lt; b &lt; c</code>, only the first operator is mutated.</li>
 <li>Type hints are not mutated. A changed hint either breaks the import or changes nothing, and
   neither tells you anything about your tests. Types outside of hints, such as
