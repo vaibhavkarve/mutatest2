@@ -1523,11 +1523,15 @@ suite, so start small.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>mutatest2<span class="w"> </span>--nlocations<span class="w"> </span><span class="m">40</span><span class="w">    </span><span class="c1"># 40 random locations; the default is 10</span>
 <a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>mutatest2<span class="w"> </span>--nlocations<span class="w"> </span><span class="m">25</span>%<span class="w">   </span><span class="c1"># a quarter of all locations</span>
 <a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>mutatest2<span class="w"> </span>--nlocations<span class="w"> </span>all<span class="w">   </span><span class="c1"># every location</span>
-<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>mutatest2<span class="w"> </span>--rseed<span class="w"> </span><span class="m">7</span><span class="w">          </span><span class="c1"># choose the same locations again</span>
-<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>mutatest2<span class="w"> </span>--mode<span class="w"> </span>sd<span class="w">          </span><span class="c1"># one mutation per location, the fastest</span>
-<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>mutatest2<span class="w"> </span>--parallel<span class="w">         </span><span class="c1"># use all processors</span>
-<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a>mutatest2<span class="w"> </span>--jobs<span class="w"> </span><span class="m">2</span><span class="w">           </span><span class="c1"># run 2 trials at the same time</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>mutatest2<span class="w"> </span>--spread<span class="w">           </span><span class="c1"># take locations from every file in turn</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>mutatest2<span class="w"> </span>--rseed<span class="w"> </span><span class="m">7</span><span class="w">          </span><span class="c1"># choose the same locations again</span>
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>mutatest2<span class="w"> </span>--mode<span class="w"> </span>sd<span class="w">          </span><span class="c1"># one mutation per location, the fastest</span>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a>mutatest2<span class="w"> </span>--parallel<span class="w">         </span><span class="c1"># use all processors</span>
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a>mutatest2<span class="w"> </span>--jobs<span class="w"> </span><span class="m">2</span><span class="w">           </span><span class="c1"># run 2 trials at the same time</span>
 </code></pre></div>
+<p>A random sample can miss small files. With <code>--spread</code>, mutatest2 takes one location from each file in turn,
+so that every file gets its share. A large file then has fewer of its locations tested than a small one, so the
+share of detected mutants no longer estimates that of the whole project.</p>
 <p>A <em>location</em> is one place in the code. It can have several mutations: <code>+</code> has six. The mode says when
 to move on to the next location:</p>
 <table>
