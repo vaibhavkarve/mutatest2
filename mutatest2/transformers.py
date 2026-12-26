@@ -366,8 +366,8 @@ class MutateBase(ast.NodeTransformer):
     def visit_arguments(self, node: ast.arguments) -> ast.AST:
         """Visit the defaults, except a ``None`` whose parameter can't be a bool.
 
-        In ``path: Path | None = None``, a type checker rejects ``True`` and ``False``. The parameters
-        themselves aren't visited: all that they hold is a type hint.
+        In ``path: Path | None = None``, a type checker rejects ``True`` and ``False``. The
+        parameters themselves aren't visited: all that they hold is a type hint.
         """
         positional: list[ast.arg] = [*node.posonlyargs, *node.args]
         arg: ast.arg
