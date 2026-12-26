@@ -5,6 +5,11 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.3.3 (2026-12-26)
+
+- Add --spread to sample locations from every file in turn.
+- Test that the sample is random unless --spread is given.
+
 ### 5.3.2 (2026-12-26)
 
 - Write the report as JSON if the output file ends in .json.
