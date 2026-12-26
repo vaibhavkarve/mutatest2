@@ -1558,7 +1558,9 @@ to move on to the next location:</p>
 <p><code>--rseed</code> fixes the locations and the order of the mutations at each location, so two runs with the same
 seed do the same trials. This also holds with <code>--parallel</code>.</p>
 <p>A trial stops as a <code>TIMEOUT</code> when it takes 5 times as long as your tests normally do. Change this
-with <code>--timeout_factor</code>. With <code>--parallel</code>, each trial gets 10 more seconds.</p>
+with <code>--timeout_factor</code>. With <code>--parallel</code>, each trial gets 10 more seconds. With
+<a href="#run-only-the-tests-that-matter"><code>--select</code></a>, the time of the tests that are left out doesn't count, but
+each trial gets at least 10 seconds.</p>
 <p><code>--parallel</code> first runs your tests once more, to fill a cache that all trials start with. It runs as many
 copies at the same time as there will be trials, to check that they don't disturb each other. This pays
 off after a few trials for each processor. See <a href="../benchmarks/#whole-trials">Benchmarks</a>.</p>

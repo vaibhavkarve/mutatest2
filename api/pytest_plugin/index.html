@@ -723,6 +723,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#mutatest2.pytest_plugin.pytest_runtest_logreport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pytest_runtest_logreport
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mutatest2.pytest_plugin.pytest_sessionfinish" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pytest_sessionfinish
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -898,6 +920,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#mutatest2.pytest_plugin.pytest_runtest_logreport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pytest_runtest_logreport
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mutatest2.pytest_plugin.pytest_sessionfinish" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pytest_sessionfinish
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -931,8 +975,9 @@
     <div class="doc doc-contents first">
 
         <p>A pytest plugin that runs only the tests that are named in a file, without measuring coverage.</p>
-<p><code>mutatest2 --select</code> loads this in the test command. It must not import anything outside of the
-standard library, because it is loaded in every trial.</p>
+<p>It can also write down how long each test takes. <code>mutatest2 --select</code> loads this in the test
+command. It must not import anything outside of the standard library, because it is loaded in every
+trial.</p>
 
 
 
@@ -1044,14 +1089,7 @@ standard library, because it is loaded in every trial.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>mutatest2/pytest_plugin.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-35">35</a></span>
-<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-36">36</a></span>
-<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-37">37</a></span>
-<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-38">38</a></span>
-<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-39">39</a></span>
-<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-40">40</a></span>
-<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-41">41</a></span>
-<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-42">42</a></span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-42">42</a></span>
 <span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-43">43</a></span>
 <span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-44">44</a></span>
 <span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-45">45</a></span>
@@ -1062,25 +1100,32 @@ standard library, because it is loaded in every trial.</p>
 <span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-50">50</a></span>
 <span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-51">51</a></span>
 <span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-52">52</a></span>
-<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-53">53</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-35" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-35"></a><span class="k">def</span><span class="w"> </span><span class="nf">pytest_collection_modifyitems</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">items</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-36" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-36"></a><span class="w">    </span><span class="sd">"""Leave out all other tests. If none of the named tests is there, leave out nothing.</span>
-<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-37" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-37"></a>
-<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-38" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-38"></a><span class="sd">    Args:</span>
-<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-39" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-39"></a><span class="sd">        config: the configuration of pytest</span>
-<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-40" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-40"></a><span class="sd">        items: the tests that pytest found, which are changed in place</span>
-<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-41" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-41"></a>
-<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-42" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-42"></a><span class="sd">    Returns:</span>
-<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-43" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-43"></a><span class="sd">        None</span>
-<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-44" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-44"></a><span class="sd">    """</span>
-<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-45" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-45"></a>    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">FILE</span><span class="p">)</span>
-<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-46" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-46"></a>    <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="p">:</span>
-<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-47" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-47"></a>        <span class="k">return</span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-53">53</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-54">54</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-55">55</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-56">56</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-57">57</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-58">58</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-59">59</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-60">60</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-42" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-42"></a><span class="k">def</span><span class="w"> </span><span class="nf">pytest_collection_modifyitems</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">items</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-43" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-43"></a><span class="w">    </span><span class="sd">"""Leave out all other tests. If none of the named tests is there, leave out nothing.</span>
+<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-44" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-44"></a>
+<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-45" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-45"></a><span class="sd">    Args:</span>
+<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-46" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-46"></a><span class="sd">        config: the configuration of pytest</span>
+<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-47" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-47"></a><span class="sd">        items: the tests that pytest found, which are changed in place</span>
 <a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-48" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-48"></a>
-<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-49" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-49"></a>    <span class="n">names</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)))</span>
-<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-50" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-50"></a>    <span class="n">selected</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">item</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">items</span> <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">nodeid</span> <span class="ow">in</span> <span class="n">names</span><span class="p">]</span>
-<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-51" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-51"></a>    <span class="k">if</span> <span class="n">selected</span><span class="p">:</span>
-<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-52" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-52"></a>        <span class="n">config</span><span class="o">.</span><span class="n">hook</span><span class="o">.</span><span class="n">pytest_deselected</span><span class="p">(</span><span class="n">items</span><span class="o">=</span><span class="p">[</span><span class="n">item</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">items</span> <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">nodeid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">names</span><span class="p">])</span>
-<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-53" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-53"></a>        <span class="n">items</span><span class="p">[:]</span> <span class="o">=</span> <span class="n">selected</span>
+<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-49" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-49"></a><span class="sd">    Returns:</span>
+<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-50" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-50"></a><span class="sd">        None</span>
+<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-51" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-51"></a><span class="sd">    """</span>
+<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-52" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-52"></a>    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">FILE</span><span class="p">)</span>
+<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-53" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-53"></a>    <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="p">:</span>
+<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-54" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-54"></a>        <span class="k">return</span>
+<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-55" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-55"></a>
+<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-56" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-56"></a>    <span class="n">names</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)))</span>
+<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-57" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-57"></a>    <span class="n">selected</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">item</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">items</span> <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">nodeid</span> <span class="ow">in</span> <span class="n">names</span><span class="p">]</span>
+<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-58" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-58"></a>    <span class="k">if</span> <span class="n">selected</span><span class="p">:</span>
+<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-59" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-59"></a>        <span class="n">config</span><span class="o">.</span><span class="n">hook</span><span class="o">.</span><span class="n">pytest_deselected</span><span class="p">(</span><span class="n">items</span><span class="o">=</span><span class="p">[</span><span class="n">item</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">items</span> <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">nodeid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">names</span><span class="p">])</span>
+<a id="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-60" name="mutatest2.pytest_plugin.pytest_collection_modifyitems--source--__codelineno-0-60"></a>        <span class="n">items</span><span class="p">[:]</span> <span class="o">=</span> <span class="n">selected</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -1162,14 +1207,7 @@ the mutant would look detected although no test failed. This has the same effect
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>mutatest2/pytest_plugin.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-16">16</a></span>
-<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-17">17</a></span>
-<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-18">18</a></span>
-<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-19">19</a></span>
-<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-20">20</a></span>
-<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-21">21</a></span>
-<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-22">22</a></span>
-<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-23">23</a></span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-23">23</a></span>
 <span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-24">24</a></span>
 <span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-25">25</a></span>
 <span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-26">26</a></span>
@@ -1178,23 +1216,236 @@ the mutant would look detected although no test failed. This has the same effect
 <span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-29">29</a></span>
 <span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-30">30</a></span>
 <span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-31">31</a></span>
-<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-32">32</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-16" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-16"></a><span class="k">def</span><span class="w"> </span><span class="nf">pytest_configure</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-17" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-17"></a><span class="w">    </span><span class="sd">"""Turn off pytest-cov, if it is there.</span>
-<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-18" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-18"></a>
-<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-19" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-19"></a><span class="sd">    Fewer tests cover fewer lines. With a threshold for the coverage, the run would then fail, and</span>
-<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-20" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-20"></a><span class="sd">    the mutant would look detected although no test failed. This has the same effect as the option</span>
-<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-21" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-21"></a><span class="sd">    ``--no-cov``, which is an error without pytest-cov.</span>
-<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-22" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-22"></a>
-<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-23" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-23"></a><span class="sd">    Args:</span>
-<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-24" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-24"></a><span class="sd">        config: the configuration of pytest</span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-32">32</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-33">33</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-34">34</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-35">35</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-36">36</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-37">37</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-38">38</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-39">39</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-23" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-23"></a><span class="k">def</span><span class="w"> </span><span class="nf">pytest_configure</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-24" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-24"></a><span class="w">    </span><span class="sd">"""Turn off pytest-cov, if it is there.</span>
 <a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-25" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-25"></a>
-<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-26" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-26"></a><span class="sd">    Returns:</span>
-<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-27" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-27"></a><span class="sd">        None</span>
-<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-28" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-28"></a><span class="sd">    """</span>
-<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-29" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-29"></a>    <span class="n">coverage</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">pluginmanager</span><span class="o">.</span><span class="n">get_plugin</span><span class="p">(</span><span class="s2">"_cov"</span><span class="p">)</span>
-<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-30" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-30"></a>    <span class="k">if</span> <span class="n">coverage</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">FILE</span><span class="p">):</span>
-<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-31" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-31"></a>        <span class="c1"># The plugin has a copy of the options, and reads this one when the session starts.</span>
-<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-32" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-32"></a>        <span class="n">coverage</span><span class="o">.</span><span class="n">options</span><span class="o">.</span><span class="n">no_cov</span> <span class="o">=</span> <span class="kc">True</span>
+<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-26" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-26"></a><span class="sd">    Fewer tests cover fewer lines. With a threshold for the coverage, the run would then fail, and</span>
+<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-27" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-27"></a><span class="sd">    the mutant would look detected although no test failed. This has the same effect as the option</span>
+<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-28" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-28"></a><span class="sd">    ``--no-cov``, which is an error without pytest-cov.</span>
+<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-29" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-29"></a>
+<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-30" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-30"></a><span class="sd">    Args:</span>
+<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-31" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-31"></a><span class="sd">        config: the configuration of pytest</span>
+<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-32" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-32"></a>
+<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-33" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-33"></a><span class="sd">    Returns:</span>
+<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-34" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-34"></a><span class="sd">        None</span>
+<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-35" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-35"></a><span class="sd">    """</span>
+<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-36" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-36"></a>    <span class="n">coverage</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">pluginmanager</span><span class="o">.</span><span class="n">get_plugin</span><span class="p">(</span><span class="s2">"_cov"</span><span class="p">)</span>
+<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-37" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-37"></a>    <span class="k">if</span> <span class="n">coverage</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">FILE</span><span class="p">):</span>
+<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-38" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-38"></a>        <span class="c1"># The plugin has a copy of the options, and reads this one when the session starts.</span>
+<a id="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-39" name="mutatest2.pytest_plugin.pytest_configure--source--__codelineno-0-39"></a>        <span class="n">coverage</span><span class="o">.</span><span class="n">options</span><span class="o">.</span><span class="n">no_cov</span> <span class="o">=</span> <span class="kc">True</span>
+</code></pre></div></td></tr></table></div>
+            </details>
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="mutatest2.pytest_plugin.pytest_runtest_logreport" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">pytest_runtest_logreport</span>
+
+
+<a href="#mutatest2.pytest_plugin.pytest_runtest_logreport" class="headerlink" title="Permanent link">&para;</a></h2>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">pytest_runtest_logreport</span><span class="p">(</span><span class="n">report</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Remember how long a test took. With pytest-xdist, the main process gets all reports.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>report</code>
+            </td>
+            <td>
+                  <code><span title="typing.Any">Any</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the report on one phase of a test</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code>None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>None</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+            <details class="mkdocstrings-source">
+              <summary>Source code in <code>mutatest2/pytest_plugin.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-63">63</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-64">64</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-65">65</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-66">66</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-67">67</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-68">68</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-69">69</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-70">70</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-71">71</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-72">72</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-73">73</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-63" name="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-63"></a><span class="k">def</span><span class="w"> </span><span class="nf">pytest_runtest_logreport</span><span class="p">(</span><span class="n">report</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-64" name="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-64"></a><span class="w">    </span><span class="sd">"""Remember how long a test took. With pytest-xdist, the main process gets all reports.</span>
+<a id="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-65" name="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-65"></a>
+<a id="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-66" name="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-66"></a><span class="sd">    Args:</span>
+<a id="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-67" name="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-67"></a><span class="sd">        report: the report on one phase of a test</span>
+<a id="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-68" name="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-68"></a>
+<a id="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-69" name="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-69"></a><span class="sd">    Returns:</span>
+<a id="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-70" name="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-70"></a><span class="sd">        None</span>
+<a id="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-71" name="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-71"></a><span class="sd">    """</span>
+<a id="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-72" name="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-72"></a>    <span class="k">if</span> <span class="n">report</span><span class="o">.</span><span class="n">when</span> <span class="o">==</span> <span class="s2">"call"</span><span class="p">:</span>
+<a id="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-73" name="mutatest2.pytest_plugin.pytest_runtest_logreport--source--__codelineno-0-73"></a>        <span class="n">TIMES</span><span class="p">[</span><span class="n">report</span><span class="o">.</span><span class="n">nodeid</span><span class="p">]</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">duration</span>
+</code></pre></div></td></tr></table></div>
+            </details>
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="mutatest2.pytest_plugin.pytest_sessionfinish" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">pytest_sessionfinish</span>
+
+
+<a href="#mutatest2.pytest_plugin.pytest_sessionfinish" class="headerlink" title="Permanent link">&para;</a></h2>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">pytest_sessionfinish</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Write the times of the tests to the file, if the variable is set.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>session</code>
+            </td>
+            <td>
+                  <code><span title="typing.Any">Any</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the session of pytest</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code>None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>None</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+            <details class="mkdocstrings-source">
+              <summary>Source code in <code>mutatest2/pytest_plugin.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-76">76</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-77">77</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-78">78</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-79">79</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-80">80</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-81">81</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-82">82</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-83">83</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-84">84</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-85">85</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-86">86</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-87">87</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-88">88</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-89">89</a></span>
+<span class="normal"><a href="#mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-90">90</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-76" name="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-76"></a><span class="k">def</span><span class="w"> </span><span class="nf">pytest_sessionfinish</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-77" name="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-77"></a><span class="w">    </span><span class="sd">"""Write the times of the tests to the file, if the variable is set.</span>
+<a id="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-78" name="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-78"></a>
+<a id="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-79" name="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-79"></a><span class="sd">    Args:</span>
+<a id="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-80" name="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-80"></a><span class="sd">        session: the session of pytest</span>
+<a id="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-81" name="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-81"></a>
+<a id="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-82" name="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-82"></a><span class="sd">    Returns:</span>
+<a id="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-83" name="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-83"></a><span class="sd">        None</span>
+<a id="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-84" name="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-84"></a><span class="sd">    """</span>
+<a id="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-85" name="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-85"></a>    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">TIMES_FILE</span><span class="p">)</span>
+<a id="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-86" name="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-86"></a>    <span class="k">if</span> <span class="n">path</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">config</span><span class="p">,</span> <span class="s2">"workerinput"</span><span class="p">):</span>  <span class="c1"># Not in the workers of pytest-xdist.</span>
+<a id="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-87" name="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-87"></a>        <span class="c1"># Several runs at the same time may write the same file, so replace it in one step.</span>
+<a id="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-88" name="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-88"></a>        <span class="n">new_file</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">os</span><span class="o">.</span><span class="n">getpid</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-89" name="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-89"></a>        <span class="n">new_file</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">TIMES</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+<a id="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-90" name="mutatest2.pytest_plugin.pytest_sessionfinish--source--__codelineno-0-90"></a>        <span class="n">new_file</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
