@@ -118,13 +118,6 @@ def analyze_mutant_trials(
     """
     status: dict[str, str | int] = get_status_summary(trial_results)
 
-    detected: ReportedMutants = get_reported_results(trial_results, "DETECTED")
-    timeouts: ReportedMutants = get_reported_results(trial_results, "TIMEOUT")
-    survived: ReportedMutants = get_reported_results(trial_results, "SURVIVED")
-    errors: ReportedMutants = get_reported_results(trial_results, "ERROR")
-    unknowns: ReportedMutants = get_reported_results(trial_results, "UNKNOWN")
-    flaky: ReportedMutants = get_reported_results(trial_results, "FLAKY")
-
     report_sections: list[str] = []
 
     # build the summary section
@@ -140,11 +133,7 @@ def analyze_mutant_trials(
 
     # prepare display of summary results, no color applied
     display_summary: str = "\n".join(report_sections)
-    display_survived: str = ""
-    display_timedout: str = ""
-    display_detected: str = ""
     display_tests: str = ""
-    display_flaky: str = ""
     detected_by: dict[MutantReport, str] = {
         t.mutant: t.failed_tests[0]
         for t in trial_results
@@ -154,28 +143,20 @@ def analyze_mutant_trials(
     # build the breakout sections for each type
     section_header: str = "Mutations by result status"
     report_sections.append("\n".join(["\n", section_header, "=" * len(section_header)]))
-    rpt_results: ReportedMutants
-    for rpt_results in [survived, timeouts, detected, flaky, errors, unknowns]:
-        if rpt_results.mutants:
+    colored: dict[str, str] = {}
+    name: str
+    style: run.StatusStyle
+    for name, style in run.STATUSES.items():
+        results: ReportedMutants = get_reported_results(trial_results, name)
+        if results.mutants:
             section: str = build_report_section(
-                rpt_results.status,
-                rpt_results.mutants,
-                show_source=rpt_results is survived,
-                detected_by=detected_by if rpt_results in [detected, flaky] else None,
+                name,
+                results.mutants,
+                show_source=name == "SURVIVED",
+                detected_by=detected_by if name in {"DETECTED", "FLAKY"} else None,
             )
             report_sections.append(section)
-
-            if rpt_results.status == "SURVIVED":
-                display_survived = run.colorize_output(section, "red")
-
-            if rpt_results.status == "TIMEOUT":
-                display_timedout = run.colorize_output(section, "yellow")
-
-            if rpt_results.status == "DETECTED":
-                display_detected = run.colorize_output(section, "green")
-
-            if rpt_results.status == "FLAKY":
-                display_flaky = run.colorize_output(section, "yellow")
+            colored[name] = run.colorize_output(section, style.color)
 
     counts: dict[str, int] = count_detections(trial_results) if count_tests else {}
     if counts:
@@ -189,11 +170,11 @@ def analyze_mutant_trials(
         "\n".join(report_sections),
         DisplayResults(
             summary=display_summary,
-            detected=display_detected,
-            timedout=display_timedout,
-            survived=display_survived,
+            detected=colored.get("DETECTED", ""),
+            timedout=colored.get("TIMEOUT", ""),
+            survived=colored.get("SURVIVED", ""),
             tests=display_tests,
-            flaky=display_flaky,
+            flaky=colored.get("FLAKY", ""),
         ),
     )
 

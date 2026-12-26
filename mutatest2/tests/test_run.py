@@ -592,6 +592,23 @@ def test_reason_of_a_detection_is_logged(
     assert f"Result: {text} a.py" in caplog.text
 
 
+def test_a_flaky_result_is_logged_and_does_not_stop_the_location(
+    mock_Mutant: MutantReport, mock_LocIdx: LocIndex, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO", logger="mutatest2.run")
+    trial: MutantTrialResult = MutantTrialResult(mock_Mutant, 1, flaky=True)
+    config: Config = Config(
+        break_on_survival=True,
+        break_on_detected=True,
+        break_on_error=True,
+        break_on_timeout=True,
+        break_on_unknown=True,
+    )
+
+    assert not run.trial_output_check_break(trial, config, Path("a.py"), mock_LocIdx)
+    assert "Result: Flaky at a.py" in caplog.text
+
+
 @pytest.mark.usefixtures("default_pycache")
 @pytest.mark.parametrize(
     "trial_runner", [run.create_mutation_run_trial, run.create_mutation_run_parallelcache_trial]
