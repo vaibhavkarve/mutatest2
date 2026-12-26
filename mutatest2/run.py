@@ -21,6 +21,7 @@ import tempfile
 import threading
 import uuid
 from collections.abc import Callable, Collection, Generator, Mapping
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from multiprocessing.pool import IMapIterator, ThreadPool
@@ -35,6 +36,9 @@ from mutatest2.progress import ProgressBar, progress_bar
 from mutatest2.transformers import LocIndex, get_mutations_for_target
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
+
+# Whether colors are allowed at all. The command line turns them off with --no-color.
+COLOR: ContextVar[bool] = ContextVar("COLOR", default=True)
 
 # Where Linux keeps the processor time that a container gets.
 CPU_MAX_FILE: Final[Path] = Path("/sys/fs/cgroup/cpu.max")
@@ -147,6 +151,9 @@ TRIAL_RUNNER_TYPE: TypeAlias = Callable[
 def colorize_output(output: str, color: str) -> str:
     """Color output for the terminal display as either red or green.
 
+    There are no color codes if stdout is not a terminal, if the environment variable ``NO_COLOR``
+    is set, or after ``--no-color``. Codes make a log in a file hard to read and to search.
+
     Args:
         output: string to colorize
         color: choice of terminal color, "red" vs. "green"
@@ -161,7 +168,8 @@ def colorize_output(output: str, color: str) -> str:
         "blue": f"\033[94m{output}\033[0m",  # Blue text
     }
 
-    return colors.get(color, output)
+    wanted: bool = bool(COLOR.get() and not os.environ.get("NO_COLOR") and sys.stdout.isatty())
+    return colors.get(color, output) if wanted else output
 
 
 def capture_output(log_level: int) -> bool:

@@ -386,6 +386,11 @@ def cli_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--no-color",
+        action="store_true",
+        help="Print no color codes. There are none anyway if the output is not a terminal.",
+    )
+    parser.add_argument(
         "--cleanenv",
         action="store_true",
         help="Hide environment variables from the tests, except for basic ones such as PATH.",
@@ -1131,6 +1136,7 @@ def main(args: argparse.Namespace) -> None:
         stream=sys.stdout,
     )
 
+    run.COLOR.set(not args.no_color)
     log_commands_and_output(args)
     if args.cleanenv:
         # Every test command inherits the environment of this process.
