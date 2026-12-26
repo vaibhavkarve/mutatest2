@@ -536,7 +536,14 @@ def test_help_names_version_license_and_authors() -> None:
 @pytest.mark.parametrize(
     "arguments, message",
     [
+        (["--exception", "0"], "must be a non-zero positive integer"),
         (["--nlocations", "0"], "must be a non-zero positive integer"),
+        (["--nlocations=-5"], "must be a non-zero positive integer"),
+        (["--nlocations=-5%"], "a percentage such as 25%, or all"),
+        (["--nlocations", "0%"], "a percentage such as 25%, or all"),
+        (["--nlocations", "100.1%"], "a percentage such as 25%, or all"),
+        (["--nlocations", "nan%"], "a percentage such as 25%, or all"),
+        (["--nlocations", "some"], "a percentage such as 25%, or all"),
         (["--timeout_factor", "0.5"], "must be no smaller than 1"),
         (["--only", "zz"], "must only hold valid categories"),
         (["--skip", "bn", "zz"], "must only hold valid categories"),
@@ -724,6 +731,40 @@ def test_variables_to_keep_can_be_set_in_a_file(
     args: argparse.Namespace = cli.cli_args([])
     assert args.cleanenv
     assert args.keepenv == ["ONE", "TWO"]
+
+
+@pytest.mark.parametrize("option", ["rseed", "exception"])
+def test_positive_numbers_are_accepted(option: str) -> None:
+    args: argparse.Namespace = cli.cli_args([f"--{option}", "1"], search_config_files=False)
+    assert getattr(args, option) == 1
+
+
+@pytest.mark.usefixtures("default_pycache")
+@pytest.mark.parametrize(
+    "value, shown, locations",
+    [("2", "2", 2), ("50%", "50%", 2), ("1%", "1%", 1), ("100%", "100%", 4), ("ALL", "all", 4)],
+)
+@pytest.mark.parametrize("parallel", [False, True])
+def test_number_of_locations(
+    value: str,
+    shown: str,
+    locations: int,
+    parallel: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(os, "cpu_count", lambda: 2)
+    Path("source.py").write_text("a = 1 + 2\nb = 1 + 2\nc = 1 + 2\nd = 1 + 2\n")
+    Path("pyproject.toml").write_text(f"[tool.mutatest2]\nnlocations = '{value}'\n")
+    command: str = f'"{Path(sys.executable).as_posix()}" -c "import source; source.a // 3 or 1 / 0"'
+    options: list[str] = ["-s", "source.py", "-t", command, "--nocov", "-m", "sd", "-o", "r.rst"]
+
+    cli.main(cli.cli_args([*options, "--parallel"] if parallel else options))
+
+    text: str = Path("r.rst").read_text()
+    assert f" - N locations input: {shown}\n" in text
+    assert f" - Total locations mutated: {locations}\n" in text
 
 
 def test_failing_tests_stop_the_run_with_a_message(
