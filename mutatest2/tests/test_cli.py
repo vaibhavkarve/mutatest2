@@ -333,7 +333,7 @@ def mock_ini_file(tmp_path: Path) -> MockINI:
     skip = ct su ix
     exclude =
         mutatest2/__init__.py
-        mutatest2/_devtools.py
+        mutatest2/api.py
     mode = sd
     rseed = 567
     testcmds = pytest -m 'not slow'
@@ -355,7 +355,7 @@ def mock_ini_file(tmp_path: Path) -> MockINI:
         "--exclude",
         "mutatest2/__init__.py",
         "--exclude",
-        "mutatest2/_devtools.py",
+        "mutatest2/api.py",
         "--mode",
         "sd",
         "--rseed",
@@ -458,7 +458,7 @@ def test_parse_ini_config_with_cli_overrides(mock_ini_file: MockINI) -> None:
         "--exclude",
         "mutatest2/__init__.py",
         "--exclude",
-        "mutatest2/_devtools.py",
+        "mutatest2/api.py",
         "--testcmds",
         "pytest -m 'not slow'",
     ]
