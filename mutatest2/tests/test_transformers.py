@@ -41,6 +41,15 @@ def test_get_mutations_for_target(test_op: type) -> None:
     assert result == expected
 
 
+@pytest.mark.parametrize("value, mutation", [(True, False), (False, True), (None, True)])
+def test_constants_get_the_opposite_truth_value(value: bool | None, mutation: bool) -> None:
+    mast: MutateAST = MutateAST(readonly=True)
+    mast.visit(ast.parse(f"a = {value}"))
+    target: LocIndex
+    [target] = mast.locs
+    assert get_mutations_for_target(target) == {mutation}
+
+
 def test_get_mutations_for_unknown_target() -> None:
     """There is nothing to change an unknown operation to."""
     target: LocIndex = LocIndex(ast_class="BinOp", lineno=1, col_offset=1, op_type="unknown")

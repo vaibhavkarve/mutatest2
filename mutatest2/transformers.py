@@ -764,7 +764,7 @@ def get_compatible_operation_sets() -> list[MutationOpSet]:
         ),
         MutationOpSet(
             name="Constant",
-            desc="Constant mutations e.g. True, False, None",
+            desc="Constant mutations: True becomes False, and False and None become True",
             operations=const_singletons,
             category=CATEGORIES["Constant"],
         ),
@@ -783,12 +783,19 @@ def get_compatible_operation_sets() -> list[MutationOpSet]:
 def get_mutations_for_target(target: LocIndex) -> set[Any]:
     """Given a target, find all the mutations that could apply from the AST definitions.
 
+    A constant only gets the one of the opposite truth value. ``None`` and ``False`` usually act the
+    same, so replacing one with the other tells little about the tests, and trying both in place of
+    ``True`` repeats a trial.
+
     Args:
         target: the location index target
 
     Returns:
         Set of types that can mutated into the target location.
     """
+    if target.op_type is None or isinstance(target.op_type, bool):
+        return {not target.op_type}
+
     search_space: list[set[Any]] = [m.operations for m in get_compatible_operation_sets()]
     mutation_ops: set[Any] = set()
 
