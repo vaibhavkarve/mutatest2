@@ -1,7 +1,6 @@
 """Tests for the cli module."""
 
 import argparse
-import configparser
 import contextlib
 import importlib.metadata
 import json
@@ -24,7 +23,7 @@ from hypothesis import given
 
 import mutatest2.cli
 from mutatest2 import cli, selection
-from mutatest2.cli import ParserActionMap, RunMode, SurvivingMutantException, TrialTimes
+from mutatest2.cli import RunMode, SurvivingMutantException, TrialTimes
 from mutatest2.run import (
     BaselineTestException,
     Config,
@@ -284,190 +283,6 @@ def test_expected_arg_attrs() -> None:
         assert hasattr(args, e)
 
 
-@pytest.fixture
-def mock_parser() -> argparse.ArgumentParser:
-    """Mock parser."""
-    parser: argparse.ArgumentParser = argparse.ArgumentParser(
-        prog="mock_parser", description=("Mock parser")
-    )
-    parser.add_argument("-e", "--exclude", action="append", default=[], help="Append")
-    parser.add_argument("-k", "--skip", nargs="*", default=[], help="Nargs")
-    parser.add_argument("--debug", action="store_true", help="Store True.")
-
-    return parser
-
-
-def test_get_parser_actions(mock_parser: argparse.ArgumentParser) -> None:
-    """Parser action types based on basic inputs."""
-    expected_actions: dict[str, str] = {
-        "-h": "--help",
-        "-e": "--exclude",
-        "-k": "--skip",
-        "--debug": "--debug",
-    }
-    expected_types: dict[type[argparse.Action], list[str]] = {
-        argparse._HelpAction: ["help"],
-        argparse._AppendAction: ["exclude"],
-        argparse._StoreAction: ["skip"],
-        argparse._StoreTrueAction: ["debug"],
-    }
-
-    parser_actions: ParserActionMap = cli.get_parser_actions(mock_parser)
-    assert parser_actions.actions == expected_actions
-    assert parser_actions.action_types == expected_types
-
-
-class MockINI(NamedTuple):
-    """Container for the Mock ini config."""
-
-    ini_file: Path
-    args: list[str]
-
-
-@pytest.fixture
-def mock_ini_file(tmp_path: Path) -> MockINI:
-    """Basic ini file with mutatest2 configuration."""
-    ini_contents: str = dedent(
-        """\
-    [mutatest2]
-    skip = ct su ix
-    exclude =
-        mutatest2/__init__.py
-        mutatest2/_devtools.py
-    mode = sd
-    rseed = 567
-    testcmds = pytest -m 'not slow'
-    debug = no
-    nocov = no
-    """
-    )
-
-    ini_file: Path = tmp_path / "testing.ini"
-    fstream: TextIO
-    with open(ini_file, "w") as fstream:
-        fstream.write(ini_contents)
-
-    default_args: list[str] = [
-        "--skip",
-        "ct",
-        "su",
-        "ix",
-        "--exclude",
-        "mutatest2/__init__.py",
-        "--exclude",
-        "mutatest2/_devtools.py",
-        "--mode",
-        "sd",
-        "--rseed",
-        "567",
-        "--testcmds",
-        "pytest -m 'not slow'",
-    ]
-
-    return MockINI(ini_file, default_args)
-
-
-def test_read_config_key_error(mock_ini_file: MockINI) -> None:
-    """Ensure KeyError is raised if missing section from config file."""
-    with pytest.raises(KeyError):
-        _: configparser.SectionProxy = cli.read_ini_config(
-            mock_ini_file.ini_file, sections=["missing"]
-        )
-
-
-@pytest.mark.parametrize("section", ["mutatest2", "tool:mutatest2"])
-def test_read_setup_cfg_missing_mutatest2_ini(
-    tmp_path: Path, section: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Setup.cfg will support both [mutatest2] and [tool:mutatest2] sections."""
-    ini_contents: str = dedent(
-        f"""\
-    [{section}]
-    only = ct su ix"""
-    )
-
-    expected: list[str] = ["ct", "su", "ix"]
-
-    fstream: TextIO
-    with open(tmp_path / "setup.cfg", "w") as fstream:
-        fstream.write(ini_contents)
-
-    monkeypatch.chdir(tmp_path)
-    result: argparse.Namespace = cli.cli_args([])
-    print(result.__dict__)
-
-    assert len(result.only) == 3
-    r: str
-    e: str
-    for r, e in zip(result.only, expected, strict=True):
-        assert r == e
-
-
-@pytest.mark.parametrize("section", ["mutatest2", "tool:mutatest2"])
-def test_search_file_order_bad_key_mutatest2_ini(
-    tmp_path: Path, section: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Ensuring the search hierarchy works, if the mutatest2.ini is configured without the
-    required [mutatest2] key, the setup.cfg is searched next for each key type.
-    """
-    f1: str = "[mypy]\nmval=123"
-    f2: str = f"[isort]\nival=456\n\n[{section}]\nmode=sd"
-
-    write_order: list[str] = ["mutatest2.ini", "setup.cfg"]
-
-    fp: str
-    contents: str
-    for fp, contents in zip(write_order, [f1, f2], strict=True):
-        fstream: TextIO
-        with open(tmp_path / fp, "w") as fstream:
-            fstream.write(contents)
-
-    monkeypatch.chdir(tmp_path)
-    result: argparse.Namespace = cli.cli_args([])
-
-    assert result.mode == "sd"
-
-
-def test_read_ini_config_keys(mock_ini_file: MockINI) -> None:
-    """Ensure the keys align to the mock from reading the file."""
-    section: configparser.SectionProxy = cli.read_ini_config(mock_ini_file.ini_file)
-    expected_keys: list[str] = ["skip", "exclude", "mode", "rseed", "testcmds", "debug", "nocov"]
-    result: list[str] = [k for k in section]
-    assert result == expected_keys
-
-
-def test_parse_ini_config_with_cli_empty(mock_ini_file: MockINI) -> None:
-    """With default empty args the ini file should be the only values"""
-    config: configparser.SectionProxy = cli.read_ini_config(mock_ini_file.ini_file)
-    parser: argparse.ArgumentParser = cli.cli_parser()
-    result: list[str] = cli.parse_ini_config_with_cli(parser, config, [])
-    assert result == mock_ini_file.args
-
-
-def test_parse_ini_config_with_cli_overrides(mock_ini_file: MockINI) -> None:
-    """Input from the CLI will override the values from the ini file."""
-    override: list[str] = ["--skip", "aa", "-m", "s", "-r", "314", "--debug"]
-    expected: list[str] = [
-        "--skip",
-        "aa",
-        "--mode",
-        "s",
-        "--rseed",
-        "314",
-        "--debug",
-        "--exclude",
-        "mutatest2/__init__.py",
-        "--exclude",
-        "mutatest2/_devtools.py",
-        "--testcmds",
-        "pytest -m 'not slow'",
-    ]
-    config: configparser.SectionProxy = cli.read_ini_config(mock_ini_file.ini_file)
-    parser: argparse.ArgumentParser = cli.cli_parser()
-    result: list[str] = cli.parse_ini_config_with_cli(parser, config, override)
-    assert result == expected
-
-
 ####################################################################################################
 # PROPERTY TESTS
 ####################################################################################################
@@ -572,17 +387,6 @@ def test_constrained_float_action_maximum(capsys: pytest.CaptureFixture[str]) ->
     assert "must be no greater than 2" in capsys.readouterr().err
 
 
-def test_ini_flags_are_added_when_true(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A flag in the config file is on only if it is set to true."""
-    (tmp_path / "mutatest2.ini").write_text("[mutatest2]\nparallel = yes\ndebug = no\n")
-    monkeypatch.chdir(tmp_path)
-
-    args: argparse.Namespace = cli.cli_args([])
-
-    assert args.parallel
-    assert not args.debug
-
-
 def test_main_passes_categories_and_checks_survivors(
     monkeypatch: pytest.MonkeyPatch, mock_args: MockArgs, mock_results_summary: ResultsSummary
 ) -> None:
@@ -682,7 +486,7 @@ def test_timeout_factor_limits() -> None:
 
 def test_config_files_can_be_ignored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The config file is not read if it is turned off."""
-    (tmp_path / "mutatest2.ini").write_text("[mutatest2]\nparallel = yes\n")
+    (tmp_path / "pyproject.toml").write_text("[tool.mutatest2]\nparallel = true\n")
     monkeypatch.chdir(tmp_path)
 
     assert cli.cli_args([]).parallel
@@ -729,7 +533,9 @@ def test_variables_to_keep_can_be_set_in_a_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    Path("mutatest2.ini").write_text("[mutatest2]\ncleanenv = yes\nkeepenv =\n    ONE\n    TWO\n")
+    Path("pyproject.toml").write_text(
+        "[tool.mutatest2]\ncleanenv = true\nkeepenv = ['ONE', 'TWO']\n"
+    )
     args: argparse.Namespace = cli.cli_args([])
     assert args.cleanenv
     assert args.keepenv == ["ONE", "TWO"]
@@ -940,23 +746,17 @@ def test_settings_that_come_from_a_file_are_shown(
 ) -> None:
     """Somebody else may have written the file, so show which command it is about to run."""
     monkeypatch.chdir(tmp_path)
-    Path("mutatest2.ini").write_text(
-        "[mutatest2]\ntestcmds = rm -r 'my files'\noutput = notes.txt\n"
+    Path("pyproject.toml").write_text(
+        "[tool.mutatest2]\ntestcmds = \"rm -r 'my files'\"\noutput = 'notes.txt'\n"
     )
     caplog.set_level("INFO", logger="mutatest2.cli")
 
     cli.log_commands_and_output(cli.cli_args(options))
 
-    source: str = f" (set in {tmp_path.resolve() / 'mutatest2.ini'})"
+    source: str = f" (set in {tmp_path.resolve() / 'pyproject.toml'})"
     assert caplog.messages == [
         "Test command: pytest" if options else f"Test command: rm -r 'my files'{source}",
         f"Report file: {Path('notes.txt').resolve()}{source}",
-        cli.run.colorize_output(
-            f"Move the settings in {tmp_path.resolve() / 'mutatest2.ini'} to the [tool.mutatest2] "
-            "table of pyproject.toml. mutatest2 6 will no longer read them. "
-            "See https://vaibhavkarve.github.io/mutatest2/usage/#save-the-settings",
-            "yellow",
-        ),
     ]
 
 
@@ -1227,22 +1027,14 @@ def test_options_replace_settings_in_pyproject(
 
 
 @pytest.mark.parametrize("options", [["-n", "1"], ["-n1"], ["--nlocations=1"], ["--nloc", "1"]])
-@pytest.mark.parametrize(
-    "file, text",
-    [
-        ("pyproject.toml", "[tool.mutatest2]\nnlocations = 7\nmode = 'f'\n"),
-        ("mutatest2.ini", "[mutatest2]\nnlocations = 7\nmode = f\n"),
-        ("setup.cfg", "[tool:mutatest2]\nnlocations = 7\nmode = f\n"),
-    ],
-)
 def test_every_spelling_of_an_option_replaces_the_setting(
-    options: list[str], file: str, text: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    options: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    Path(file).write_text(text)
+    Path("pyproject.toml").write_text("[tool.mutatest2]\nnlocations = 7\nmode = 'f'\n")
     args: argparse.Namespace = cli.cli_args(options)
     assert (args.nlocations, args.mode) == (1, "f")
-    assert args.set_in_file == {"mode": tmp_path.resolve() / file}
+    assert args.set_in_file == {"mode": tmp_path.resolve() / "pyproject.toml"}
 
 
 @pytest.mark.parametrize(
@@ -1291,30 +1083,6 @@ def test_quiet_replaces_debug_in_pyproject(tmp_path: Path, monkeypatch: pytest.M
     args = cli.cli_args(["--debug"])
     assert args.debug
     assert not args.quiet
-
-
-@pytest.mark.parametrize(
-    "pyproject, mode",
-    [("[tool.mutatest2]\nmode = 'd'", "d"), ("[tool.other]\nmode = 'd'", "f"), ("", "f")],
-)
-def test_older_files_are_only_used_without_settings_in_pyproject(
-    pyproject: str,
-    mode: str,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    Path("pyproject.toml").write_text(pyproject)
-    Path("mutatest2.ini").write_text("[mutatest2]\nmode = f\nnlocations = 3\n")
-    caplog.set_level("INFO", logger="mutatest2.cli")
-
-    args: argparse.Namespace = cli.cli_args([])
-    cli.log_commands_and_output(args)
-
-    assert args.mode == mode
-    assert args.nlocations == (10 if mode == "d" else 3)
-    assert ("Move the settings" in caplog.text) == (mode == "f")
 
 
 @pytest.mark.usefixtures("default_pycache")
@@ -1663,3 +1431,12 @@ def test_select_records_the_coverage_itself(
 
     assert "Tests are selected for 2 of 2 locations" in caplog.text
     assert "can't record" not in caplog.text
+
+
+@pytest.mark.parametrize("file", ["mutatest2.ini", "setup.cfg"])
+def test_older_settings_files_are_not_read(
+    file: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path(file).write_text("[mutatest2]\nmode = f\n")
+    assert cli.cli_args([]).mode == "s"

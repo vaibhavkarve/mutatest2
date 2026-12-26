@@ -17,8 +17,8 @@ runs them. The package, the command and the import are all called `mutatest2`.
     `mutatest`. Since 5.0.0:
 
     - Run `mutatest2` instead of `mutatest`, and import from `mutatest2`.
-    - Rename `mutatest.ini` to `mutatest2.ini`, and its `[mutatest]` section to `[mutatest2]`. In
-      `setup.cfg`, use `[mutatest2]` or `[tool:mutatest2]`. The old names are ignored.
+    - Move the settings in `mutatest.ini` or `setup.cfg` to the `[tool.mutatest2]` table of
+      `pyproject.toml`. See [Save the settings](#save-the-settings).
     - The cache folder of `--parallel` is `.mutatest2_cache`. Update your `.gitignore`.
 
 ## A first run
@@ -410,8 +410,8 @@ On the command line, they replace the whole list in the file. Options without a 
 are `true` or `false`. mutatest2 stops with an error if a name or a value is wrong.
 
 !!! note "Coming from `mutatest2.ini` or `setup.cfg`?"
-    Move your settings to `pyproject.toml`, and write lists, texts and `true` as above. The older files
-    still work if `pyproject.toml` has no `[tool.mutatest2]` table, but version 6 will no longer read them.
+    mutatest2 6 no longer reads them. Move your settings to the `[tool.mutatest2]` table of
+    `pyproject.toml`, and write lists, texts and `true` as above.
 
 `testcmds` is a command that mutatest2 runs, and `output` is a file that it overwrites. Read these files
 before you run `mutatest2` in a project that you don't trust, as you would with its tests. mutatest2

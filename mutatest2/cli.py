@@ -5,13 +5,10 @@ main trial routine - clean trials, mutations trials, reporting results.
 """
 
 import argparse
-import configparser
 import contextlib
 import importlib.metadata
-import itertools
 import logging
 import os
-import re
 import shlex
 import shutil
 import signal
@@ -42,22 +39,8 @@ DEBUG_FORMAT: Final[str] = "%(asctime)s - %(name)s - %(levelname)s - %(message)s
 HOMEPAGE: Final[str] = "https://vaibhavkarve.github.io/mutatest2/"
 
 
-class SettingsFile(NamedTuple):
-    """Container for settings file in ini or cfg parsing format."""
-
-    path: Path
-    sections: list[str]  # hierarchy of keys to search
-
-
 # The file for settings, which go in its [tool.mutatest2] table.
 PYPROJECT_FILE: Final[Path] = Path("pyproject.toml")
-
-# SETTINGS_FILES is the search hierarchy for the older configuration files. They are only used if
-# there are no settings in PYPROJECT_FILE, and version 6 will no longer read them.
-SETTINGS_FILES: Final[list[SettingsFile]] = [
-    SettingsFile(Path("mutatest2.ini"), ["mutatest2"]),
-    SettingsFile(Path("setup.cfg"), ["mutatest2", "tool:mutatest2"]),
-]
 
 
 # Environment variables that --cleanenv leaves in place. The tests need them to start, and they
@@ -236,13 +219,6 @@ class ValidCategoryAction(argparse.Action):
 
 class SurvivingMutantException(Exception):
     """Exception for surviving mutations."""
-
-
-class ParserActionMap(NamedTuple):
-    """Container for parser mappings used in ConfigParsing with CLI args."""
-
-    actions: dict[str, str]
-    action_types: dict[Any, list[str]]
 
 
 ####################################################################################################
@@ -573,150 +549,6 @@ def cli_epilog() -> str:
 
 
 ####################################################################################################
-# INI FILE CONFIGURATION AND OVERRIDES FROM CLI
-####################################################################################################
-
-
-def get_parser_actions(parser: argparse.ArgumentParser) -> ParserActionMap:
-    """Create a parser action map.
-
-    It is used to mix the command list from the CLI and the ini config file.
-
-    ParserActionMap has both actions and types e.g.,
-
-    .. code-block:: python
-
-        # action-types:
-
-        {argparse._HelpAction: ['help'],
-         mutatest2.cli.ValidCategoryAction: ['skip', 'only'],
-         argparse._AppendAction: ['exclude'],
-         argparse._StoreAction: ['mode', 'output', 'src', 'testcmds'],
-         mutatest2.cli.PositiveIntegerAction: ['nlocations', 'rseed', 'exception'],
-         argparse._StoreTrueAction: ['debug', 'nocov']}
-
-        # actions:
-
-        {'-h': '--help',
-         '-k': '--skip',
-         '-e': '--exclude',
-         '-m': '--mode',
-         '-n': '--nlocations',
-         '-o': '--output',
-         '-r': '--rseed',
-         '-s': '--src',
-         '-t': '--testcmds',
-         '-x': '--exception',
-         '-y': '--only',
-         '--debug': '--debug',
-         '--parallel': '--parallel',
-         '--nocov': '--nocov'}
-
-    Args:
-        parser: the argparser
-
-    Returns:
-        ParserActionMap: includes actions and action_types
-    """
-    actions: dict[str, str] = {}
-    action_types: dict[Any, list[str]] = {}
-
-    action: argparse.Action
-    for action in parser._actions:
-        # build the actions
-        # option_strings is either [-r, --rseed] or [--debug] for short-hand options
-        actions[action.option_strings[0]] = action.option_strings[-1]
-
-        # build the action_types
-        # values align to the keywords that can be used in the INI config
-        try:
-            action_types[type(action)].append(action.option_strings[-1].removeprefix("--"))
-
-        except KeyError:
-            action_types[type(action)] = [action.option_strings[-1].removeprefix("--")]
-
-    return ParserActionMap(actions=actions, action_types=action_types)
-
-
-def read_ini_config(
-    config_path: Path, sections: list[str] | None = None
-) -> configparser.SectionProxy:
-    """Read a config_path using ConfigParser.
-
-    Args:
-        config_path: path to the INI config file
-        sections: sections of config file to return, default to ['mutatest2'] if None
-
-    Returns:
-        config section proxy
-
-    Raises:
-        KeyError: if none of the ``sections`` is in ``config_path``.
-    """
-    sections = sections or ["mutatest2"]
-    config: configparser.ConfigParser = configparser.ConfigParser()
-    # ensures [  mutatest2  ] is valid like [mutatest2] in a section key
-    config.SECTCRE = re.compile(r"\[ *(?P<header>[^]]+?) *\]")
-
-    config.read(config_path)
-
-    # Attempt sections in the list, if none are matched raise a KeyError
-    section: str
-    for section in sections:
-        try:
-            return config[section]
-        except KeyError:
-            continue
-
-    raise KeyError
-
-
-def parse_ini_config_with_cli(
-    parser: argparse.ArgumentParser, ini_config: configparser.SectionProxy, cli_args: Sequence[str]
-) -> list[str]:
-    """Combine the INI file settings with the CLI args, using the CLI args as the override.
-
-    Args:
-        parser: the argparser
-        ini_config: the section of the parsed INI file
-        cli_args: the original cli args
-
-    Returns:
-        Updated args mixing INI and CLI, with CLI used as the override
-    """
-    action_maps: ParserActionMap = get_parser_actions(parser)
-    final_args_list: list[str] = [action_maps.actions.get(i, i) for i in cli_args]
-
-    def ws_proc(value: str) -> list[str]:
-        """Split a configparser section value on spaces and newlines."""
-        return value.replace("\n", " ").split()
-
-    k: str
-    for k in ini_config:
-        arg_key: str = f"--{k}"
-
-        if arg_key in action_maps.actions.values() and arg_key not in final_args_list:
-            if k in action_maps.action_types[ValidCategoryAction]:
-                values: list[str] = ws_proc(ini_config[k])
-                final_args_list.extend([arg_key] + values)
-
-            elif k in action_maps.action_types[argparse._StoreTrueAction]:
-                if ini_config.getboolean(k):
-                    final_args_list.append(arg_key)
-
-            elif k in action_maps.action_types[argparse._AppendAction]:
-                values = ws_proc(ini_config[k])
-                final_args_list.extend(
-                    [i for j in list(itertools.product([arg_key], values)) for i in j]
-                )
-
-            else:
-                final_args_list.extend([arg_key, ini_config[k]])
-
-    return final_args_list
-
-
-####################################################################################################
 # SETTINGS IN PYPROJECT.TOML
 ####################################################################################################
 
@@ -1000,12 +832,11 @@ def exception_processing(n_survivors: int, trial_results: list[MutantTrialResult
 def cli_args(args: Sequence[str], search_config_files: bool = True) -> argparse.Namespace:
     """Command line arguments as parsed args.
 
-    Settings in ``pyproject.toml`` replace the default values, and the arguments replace both. The
-    files in ``SETTINGS_FILES`` are only used if ``pyproject.toml`` has no settings.
+    Settings in ``pyproject.toml`` replace the default values, and the arguments replace both.
 
     Args:
         args: the argument sequence from the command line
-        search_config_files: flag for looking for settings in files
+        search_config_files: flag for reading the settings in ``pyproject.toml``
 
     Returns:
         Parsed args from ArgumentParser. The extra attribute ``set_in_file`` maps the options that
@@ -1029,37 +860,11 @@ def cli_args(args: Sequence[str], search_config_files: bool = True) -> argparse.
                 | {"set_in_file": dict.fromkeys(from_file, PYPROJECT_FILE.resolve())}
             )
 
-        ini_config_file: SettingsFile
-        for ini_config_file in SETTINGS_FILES:
-            if ini_config_file.path.exists():
-                try:
-                    ini_config: configparser.SectionProxy = read_ini_config(
-                        ini_config_file.path, ini_config_file.sections
-                    )
-                    name: str
-                    for name in given:
-                        ini_config.pop(name, None)
-                    ini_cli_args: list[str] = parse_ini_config_with_cli(parser, ini_config, args)
-                    parsed_args: argparse.Namespace = parser.parse_args(ini_cli_args)
-                    # The settings from the file come after the original arguments.
-                    parsed_args.set_in_file = {
-                        arg.removeprefix("--"): ini_config_file.path.resolve()
-                        for arg in ini_cli_args[len(args) :]
-                        if arg.startswith("--")
-                    }
-                    return parsed_args
-
-                except KeyError:
-                    # read_ini_config will raise KeyError if the section is not valid
-                    continue
-
     return parser.parse_args(args)
 
 
 def log_commands_and_output(args: argparse.Namespace) -> None:
     """Show the test command and the output file, and whether they come from a configuration file.
-
-    Also warn about settings in one of the older configuration files.
 
     A configuration file that somebody else wrote can run any command and overwrite any file.
     Show this before it happens.
@@ -1080,17 +885,6 @@ def log_commands_and_output(args: argparse.Namespace) -> None:
     for option, (name, value) in shown.items():
         file: Any = args.set_in_file.get(option)
         LOGGER.info("%s: %s%s", name, value, f" (set in {file})" if file else "")
-
-    old_file: Any
-    for old_file in set(args.set_in_file.values()) - {PYPROJECT_FILE.resolve()}:
-        LOGGER.info(
-            "%s",
-            run.colorize_output(
-                f"Move the settings in {old_file} to the [tool.mutatest2] table of pyproject.toml. "
-                f"mutatest2 6 will no longer read them. See {HOMEPAGE}usage/#save-the-settings",
-                "yellow",
-            ),
-        )
 
 
 def cli_main() -> None:
