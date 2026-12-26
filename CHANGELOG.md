@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.1.14 (2026-12-26)
+
+- Only replace a constant with one of the opposite truth value.
+
 ### 5.1.13 (2026-12-25)
 
 - Run the unchanged tests once instead of two or three times.
