@@ -271,8 +271,10 @@ mutatest2 --src shop/prices.py --testcmds "pytest -q tests/test_prices.py"
 
 pytest stops at the first test that fails, which is all that mutatest2 needs to know. For this, mutatest2
 adds `-x` to the environment variable `PYTEST_ADDOPTS`. It also adds `-p no:cacheprovider`, so that the
-trials don't write to your `.pytest_cache`. If your tests don't pass with these options, mutatest2 runs
-them without. To let pytest go on after a failure, use `--maxfail=1000` in `--testcmds`.
+trials don't write to your `.pytest_cache`. A failed test can leave a thread behind, such as a server that
+it didn't get to stop, and Python would wait for it until the trial times out. So mutatest2 also adds a
+[small plugin](api/exit_plugin.md) that ends pytest in this case. If your tests don't pass with these options,
+mutatest2 runs them without. To let pytest go on after a failure, use `--maxfail=1000` in `--testcmds`.
 
 ### Run only the tests that matter
 
