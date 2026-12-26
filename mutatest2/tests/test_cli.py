@@ -9,6 +9,7 @@ import logging
 import os
 import sys
 import tempfile
+from contextvars import ContextVar
 from datetime import timedelta
 from pathlib import Path
 from textwrap import dedent
@@ -791,6 +792,21 @@ def test_report_format_follows_the_name_of_the_file(
         assert len(report["results"]) == 5
     else:
         assert text.startswith("mutatest2 diagnostic summary")
+
+
+@pytest.mark.parametrize("options, allowed", [([], True), (["--no-color"], False)])
+def test_no_color_option(
+    options: list[str], allowed: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("source.py").touch()
+    monkeypatch.setattr(cli.run, "first_test_run", mock.Mock(side_effect=BaselineTestException))
+    monkeypatch.setattr(cli.run, "COLOR", ContextVar("COLOR", default=None))
+
+    with pytest.raises(BaselineTestException):
+        cli.main(cli.cli_args(["-s", "source.py", *options], search_config_files=False))
+
+    assert cli.run.COLOR.get() is allowed
 
 
 def test_failing_tests_stop_the_run_with_a_message(

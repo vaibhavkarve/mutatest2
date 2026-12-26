@@ -2,6 +2,7 @@
 
 import ast
 import json
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from textwrap import dedent
@@ -225,8 +226,12 @@ def test_write_report(tmp_path: Path) -> None:
         assert f.read() == rpt_content
 
 
-def test_display_colors_match_the_status(mock_Mutant: MutantReport) -> None:
+def test_display_colors_match_the_status(
+    mock_Mutant: MutantReport, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Each status has its own colored section, and a status without mutants has none."""
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
     codes: dict[str, int] = {
         "SURVIVED": 0,
         "DETECTED": 1,
