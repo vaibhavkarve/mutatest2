@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.1.15 (2026-12-26)
+
+- Skip lines marked with a pragma comment.
+
 ### 5.1.14 (2026-12-26)
 
 - Only replace a constant with one of the opposite truth value.
