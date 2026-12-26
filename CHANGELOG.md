@@ -5,6 +5,17 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.6.0 (2026-12-26)
+
+Results and reports change in this version, even with the same `--rseed`:
+
+- Give each comparison two replacements unless `--mode f` is used, and leave arithmetic on literal
+  text, bytes and lists alone.
+- Add `--recheck`, which reports a detection by tests that also fail without a mutant as `FLAKY`.
+- Save results during a run, and go on from a stopped run with `--resume`.
+- With `--select`, record which test runs which line in the first test run. This overwrites
+  `.coverage`, and needs pytest-cov.
+
 ### 5.5.0 (2026-12-26)
 
 Results and reports change in this version, even with the same `--rseed`:
