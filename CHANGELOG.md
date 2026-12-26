@@ -5,6 +5,17 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.3.0 (2026-12-26)
+
+Results and reports change in this version, even with the same `--rseed`:
+
+- Print mutations as code, such as `from >= to >`, and show the source line below each survivor.
+  **Scripts that read the report have to change.** `mutatest2 --help` lists operations in the same way.
+- Skip the conditions `TYPE_CHECKING` and `__name__ == "__main__"`, and the code below
+  `if TYPE_CHECKING:`.
+- Skip logging calls, such as `logger.info(...)`, and an `if` that only logs. mutatest2 knows a logger by
+  its name, such as `log`, `logger` or `logging`.
+
 ### 5.2.1 (2026-12-26)
 
 - Let users set the number of parallel workers.

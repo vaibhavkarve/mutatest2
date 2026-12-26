@@ -216,27 +216,27 @@ def test_main(
 
         SURVIVED
         --------
-         - src.py: (l: 1, c: 2) - mutation from <class 'ast.Add'> to <class 'ast.Mult'>
+         - src.py: (l: 1, c: 2) - mutation from + to *
 
 
         TIMEOUT
         -------
-         - src.py: (l: 1, c: 2) - mutation from <class 'ast.Add'> to <class 'ast.Mult'>
+         - src.py: (l: 1, c: 2) - mutation from + to *
 
 
         DETECTED
         --------
-         - src.py: (l: 1, c: 2) - mutation from <class 'ast.Add'> to <class 'ast.Mult'>
+         - src.py: (l: 1, c: 2) - mutation from + to *
 
 
         ERROR
         -----
-         - src.py: (l: 1, c: 2) - mutation from <class 'ast.Add'> to <class 'ast.Mult'>
+         - src.py: (l: 1, c: 2) - mutation from + to *
 
 
         UNKNOWN
         -------
-         - src.py: (l: 1, c: 2) - mutation from <class 'ast.Add'> to <class 'ast.Mult'>"""
+         - src.py: (l: 1, c: 2) - mutation from + to *"""
     ).format_map({"src_loc": mock_args.src.resolve()})
 
     def mock_clean_trial(*args: object, **kwargs: object) -> timedelta:
