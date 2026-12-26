@@ -120,15 +120,21 @@ def test_tests_are_noted(inside: bool, tmp_path: Path, monkeypatch: pytest.Monke
             "test_a.py::test_2",
             "test_a.py::test_3",
         ]
-        assert '[false, "test_a.py::test_1"]' in record.read_text()
+        # A test that passes is noted once, for its call.
+        assert record.read_text().count('[false, "test_a.py::test_1"]') == 1
+        assert len(record.read_text().splitlines()) == 5
 
 
-def test_nothing_is_noted_without_a_file(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_nothing_is_noted_without_a_file(
+    monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
     monkeypatch.delenv(plugin.RECORD, raising=False)
     monkeypatch.setattr(plugin, "RUNS", [])
     plugin.note(True, "before any run")
     plugin.pytest_configure(types.SimpleNamespace())
     plugin.note(True, "test_a.py::test_a")
+
+    assert capfd.readouterr().out == ""
 
 
 def test_plugin_and_mutatest2_use_the_same_variable() -> None:
