@@ -1193,6 +1193,44 @@ def warn_of_flaky_tests(failed: list[str]) -> None:
     )
 
 
+def first_test_runs(
+    args: argparse.Namespace, src_loc: Path, run_tests: Callable[[], timedelta]
+) -> timedelta:
+    """Run the unchanged tests, and record which test runs which line if ``--select`` needs it.
+
+    Args:
+        args: argparse arguments
+        src_loc: the source location
+        run_tests: runs the unchanged tests once
+
+    Returns:
+        The time that the tests took
+
+    Raises:
+        BaselineTestException: if the tests don't pass.
+    """
+    more_options: str = f"-p {pytest_plugin.__name__}" if args.select else ""
+    stop: bool = not args.all_failures
+
+    def recorded() -> timedelta:
+        """Run the tests with coverage, by test."""
+        with selection.record_coverage(src_loc):
+            return run_tests()
+
+    if args.select and not selection.can_record_coverage():
+        LOGGER.warning(
+            "Without pytest-cov, mutatest2 can't record which test runs which line. "
+            "--select then needs a coverage file from `pytest --cov --cov-context=test`."
+        )
+    elif args.select:
+        try:
+            return stop_at_first_failure(recorded, more_options, stop)
+        except run.BaselineTestException:
+            # The tests may run in another environment, which doesn't have pytest-cov.
+            LOGGER.warning("The tests fail while their coverage is recorded. Trying without.")
+    return stop_at_first_failure(run_tests, more_options, stop)
+
+
 def main(args: argparse.Namespace) -> None:
     """Main CLI function to run the mutation trials and report results.
 
@@ -1232,7 +1270,9 @@ def main(args: argparse.Namespace) -> None:
     try:
         test_times: dict[str, float] = {}
         with selection.record_times(test_times) if args.select else contextlib.nullcontext():
-            clean_runtime: timedelta = stop_at_first_failure(
+            clean_runtime: timedelta = first_test_runs(
+                args,
+                src_loc,
                 lambda: run.first_test_run(
                     src_loc=src_loc,
                     test_cmds=args.testcmds,
@@ -1242,8 +1282,6 @@ def main(args: argparse.Namespace) -> None:
                     warm_cache=warm_cache,
                     workers=args.jobs,
                 ),
-                more_options=f"-p {pytest_plugin.__name__}" if args.select else "",
-                stop=not args.all_failures,
             )
 
         # Run the mutation trials based on the input argument
