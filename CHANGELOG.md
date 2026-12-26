@@ -5,6 +5,19 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 5.2.0 (2026-12-26)
+
+This version has the same code as 5.1.17. It gets a new minor version because two changes since 5.1.13
+can give you other results than before, even with the same `--rseed`:
+
+- Constants get fewer mutations, since 5.1.14. `True` only becomes `False`, and `False` and `None` only
+  become `True`. The locations stay the same.
+- Code with one of these comments is no longer mutated, since 5.1.15. The report shows how many
+  locations were skipped.
+    - `# pragma: no mutate` or `# mutatest2: ignore` skips its line.
+    - `# pragma: no cover` skips its statement, and the block below if there is one. Your code may
+      already have this comment, because coverage uses it too.
+
 ### 5.1.17 (2026-12-26)
 
 - Base the timeout on the tests that run.
