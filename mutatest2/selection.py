@@ -232,11 +232,12 @@ def time_limit(
 
 
 @contextlib.contextmanager
-def only_run(tests: frozenset[str]) -> Generator[None, None, None]:
+def only_run(tests: frozenset[str], stop: bool = True) -> Generator[None, None, None]:
     """Make the test command of a trial in this block run only some tests, and stop at a failure.
 
     Args:
         tests: the names of the tests in the form that pytest uses
+        stop: whether to stop at the first failure
 
     Yields:
         None, while ``trial_environment`` includes the settings
@@ -246,7 +247,10 @@ def only_run(tests: frozenset[str]) -> Generator[None, None, None]:
         file: Path = Path(folder) / "tests.json"
         file.write_text(json.dumps(sorted(tests)), encoding="utf-8")
 
-        options: str = f"{os.environ.get('PYTEST_ADDOPTS', '')} -x -p {pytest_plugin.__name__}"
+        first_failure: str = " -x" if stop else ""
+        options: str = (
+            f"{os.environ.get('PYTEST_ADDOPTS', '')}{first_failure} -p {pytest_plugin.__name__}"
+        )
         token: Token[Mapping[str, str] | None] = EXTRA_VARIABLES.set(
             {"PYTEST_ADDOPTS": options.strip(), pytest_plugin.FILE: str(file)}
         )

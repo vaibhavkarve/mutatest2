@@ -309,6 +309,13 @@ combined with `--select`.
 mutatest2 --all-failures -n all
 ```
 
+### Recheck detections
+
+A flaky test can make a mutant look detected. With `--recheck`, mutatest2 runs the test that failed once
+more without the mutant. If it fails there too, the mutant is reported as `FLAKY`, not as `DETECTED`. A test
+that only passes after another test ran fails on its own too. This needs pytest, and takes one more test run
+for each detected mutant.
+
 ### Run only the tests that matter
 
 Most tests never reach the mutated line, so they can't detect the mutant. With `--select`, mutatest2 leaves

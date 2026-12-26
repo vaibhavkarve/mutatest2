@@ -302,3 +302,16 @@ def test_display_colors_match_the_status(
         for other, field in fields.items():
             expected: str = colorize_output(section, colors[other]) if other == status else ""
             assert getattr(display, field) == expected
+
+
+def test_flaky_detections_have_their_own_section(mock_Mutant: MutantReport) -> None:
+    trials: list[MutantTrialResult] = [
+        MutantTrialResult(mock_Mutant, 1, ("t::a",), flaky=True),
+    ]
+    report: str
+    display: DisplayResults
+    report, display = analyze_mutant_trials(trials)
+    assert " - FLAKY: 1" in report
+    assert "DETECTED" not in report
+    assert "FLAKY\n-----" in display.flaky
+    assert "detected by t::a" in display.flaky
