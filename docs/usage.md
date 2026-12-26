@@ -185,6 +185,9 @@ The two-letter codes are:
       `x[2]` and `x[-1]`. This includes the keys of a dictionary, such as `prices[2]`.
     - `False` and `None` usually act the same, so mutatest2 doesn't replace one with the other. Both
       become `True`.
+    - Calls that write a log message, such as `logger.info(...)`, are not mutated, because few tests should
+      check them. An `if` that only decides whether to log is skipped too. mutatest2 knows loggers by
+      their names, such as `log`, `logger` and `logging`.
     - In a chain such as `a < b < c`, only the first operator is mutated.
     - Type hints are not mutated. A changed hint either breaks the import or changes nothing, and
       neither tells you anything about your tests. Types outside of hints, such as
