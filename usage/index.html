@@ -444,6 +444,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#flaky-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Flaky tests
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#run-only-the-tests-that-matter" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1155,6 +1166,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#flaky-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Flaky tests
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#run-only-the-tests-that-matter" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1621,6 +1643,12 @@ trials don't write to your <code>.pytest_cache</code>. A failed test can leave a
 it didn't get to stop, and Python would wait for it until the trial times out. So mutatest2 also adds a
 <a href="../api/exit_plugin/">small plugin</a> that ends pytest in this case. If your tests don't pass with these options,
 mutatest2 runs them without. To let pytest go on after a failure, use <code>--maxfail=1000</code> in <code>--testcmds</code>.</p>
+<h3 id="flaky-tests">Flaky tests<a class="headerlink" href="#flaky-tests" title="Permanent link">&para;</a></h3>
+<p>If the tests fail without a mutant, mutatest2 runs them once more. If they then pass, it names the tests
+that failed the first time, goes on, and tells you how to leave them out with <code>--deselect</code>. A flaky test
+can make a mutant look detected, so fix it or leave it out. If the tests keep failing, mutatest2 stops and
+names the tests of the first run, also with <code>--quiet</code>. It can name tests only with pytest, and only the first
+one that failed, because pytest stops there.</p>
 <h3 id="run-only-the-tests-that-matter">Run only the tests that matter<a class="headerlink" href="#run-only-the-tests-that-matter" title="Permanent link">&para;</a></h3>
 <p>Most tests never reach the mutated line, so they can't detect the mutant. With <code>--select</code>, mutatest2 leaves
 them out. It needs to know which test runs which line. Let pytest-cov
@@ -1825,7 +1853,7 @@ anything:</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 26, 2026 03:30:09 UTC">December 26, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 26, 2026 09:43:26 UTC">December 26, 2026</span>
   </span>
 
     

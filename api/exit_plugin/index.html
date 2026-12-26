@@ -730,10 +730,43 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#mutatest2._plugin.mutatest2_exit_plugin.note" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        note
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pytest_collectreport
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure" class="md-nav__link">
     <span class="md-ellipsis">
       
         pytest_configure
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pytest_runtest_logreport
       
     </span>
   </a>
@@ -916,10 +949,43 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#mutatest2._plugin.mutatest2_exit_plugin.note" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        note
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pytest_collectreport
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure" class="md-nav__link">
     <span class="md-ellipsis">
       
         pytest_configure
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pytest_runtest_logreport
       
     </span>
   </a>
@@ -980,7 +1046,7 @@
 
     <div class="doc doc-contents first">
 
-        <p>A pytest plugin that ends pytest if a test has failed and threads are left over.</p>
+        <p>A pytest plugin that notes which tests fail, and ends pytest if their threads are left over.</p>
 <p>Python waits for every thread that isn't a daemon before it exits. A failed test often leaves such
 a thread behind, for example a server that the test didn't get to stop. The trial would then end at
 its time limit, and count as a timeout although the mutant was detected.</p>
@@ -1007,6 +1073,228 @@ mutatest2 isn't installed, as in a test command with its own environment.</p>
 
 
 
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="mutatest2._plugin.mutatest2_exit_plugin.note" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">note</span>
+
+
+<a href="#mutatest2._plugin.mutatest2_exit_plugin.note" class="headerlink" title="Permanent link">&para;</a></h2>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">note</span><span class="p">(</span><span class="n">failed</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Add a test to the file for them, if there is one.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>failed</code>
+            </td>
+            <td>
+                  <code><span title="bool">bool</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>whether the test failed</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>name</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the name of the test, as pytest takes it</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code>None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>None</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+            <details class="mkdocstrings-source">
+              <summary>Source code in <code>mutatest2/_plugin/mutatest2_exit_plugin.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-43">43</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-44">44</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-45">45</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-46">46</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-47">47</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-48">48</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-49">49</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-50">50</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-51">51</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-52">52</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-53">53</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-54">54</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-55">55</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-56">56</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-57">57</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-43" name="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-43"></a><span class="k">def</span><span class="w"> </span><span class="nf">note</span><span class="p">(</span><span class="n">failed</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-44" name="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-44"></a><span class="w">    </span><span class="sd">"""Add a test to the file for them, if there is one.</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-45" name="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-45"></a>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-46" name="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-46"></a><span class="sd">    Args:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-47" name="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-47"></a><span class="sd">        failed: whether the test failed</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-48" name="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-48"></a><span class="sd">        name: the name of the test, as pytest takes it</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-49" name="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-49"></a>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-50" name="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-50"></a><span class="sd">    Returns:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-51" name="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-51"></a><span class="sd">        None</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-52" name="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-52"></a><span class="sd">    """</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-53" name="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-53"></a>    <span class="n">file</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">RUNS</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"mutatest2_record"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">RUNS</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="kc">None</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-54" name="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-54"></a>    <span class="k">if</span> <span class="n">file</span><span class="p">:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-55" name="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-55"></a>        <span class="n">lines</span><span class="p">:</span> <span class="n">Any</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-56" name="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-56"></a>        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">file</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">lines</span><span class="p">:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-57" name="mutatest2._plugin.mutatest2_exit_plugin.note--source--__codelineno-0-57"></a>            <span class="n">lines</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">([</span><span class="n">failed</span><span class="p">,</span> <span class="n">name</span><span class="p">])</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+</code></pre></div></td></tr></table></div>
+            </details>
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">pytest_collectreport</span>
+
+
+<a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport" class="headerlink" title="Permanent link">&para;</a></h2>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">pytest_collectreport</span><span class="p">(</span><span class="n">report</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Note a test file that pytest can't load.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>report</code>
+            </td>
+            <td>
+                  <code><span title="typing.Any">Any</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the result of collecting the tests of one file or class</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code>None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>None</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+            <details class="mkdocstrings-source">
+              <summary>Source code in <code>mutatest2/_plugin/mutatest2_exit_plugin.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-73">73</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-74">74</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-75">75</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-76">76</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-77">77</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-78">78</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-79">79</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-80">80</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-81">81</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-82">82</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-83">83</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-73" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-73"></a><span class="k">def</span><span class="w"> </span><span class="nf">pytest_collectreport</span><span class="p">(</span><span class="n">report</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-74" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-74"></a><span class="w">    </span><span class="sd">"""Note a test file that pytest can't load.</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-75" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-75"></a>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-76" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-76"></a><span class="sd">    Args:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-77" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-77"></a><span class="sd">        report: the result of collecting the tests of one file or class</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-78" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-78"></a>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-79" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-79"></a><span class="sd">    Returns:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-80" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-80"></a><span class="sd">        None</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-81" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-81"></a><span class="sd">    """</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-82" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-82"></a>    <span class="k">if</span> <span class="n">report</span><span class="o">.</span><span class="n">failed</span><span class="p">:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-83" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_collectreport--source--__codelineno-0-83"></a>        <span class="n">note</span><span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="n">report</span><span class="o">.</span><span class="n">nodeid</span><span class="p">)</span>
+</code></pre></div></td></tr></table></div>
+            </details>
+    </div>
+
+</div>
 
 <div class="doc doc-object doc-function">
 
@@ -1080,25 +1368,130 @@ mutatest2 isn't installed, as in a test command with its own environment.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>mutatest2/_plugin/mutatest2_exit_plugin.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-24">24</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-25">25</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-26">26</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-27">27</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-28">28</a></span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-28">28</a></span>
 <span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-29">29</a></span>
 <span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-30">30</a></span>
 <span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-31">31</a></span>
 <span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-32">32</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-33">33</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-24" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-24"></a><span class="k">def</span><span class="w"> </span><span class="nf">pytest_configure</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-25" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-25"></a><span class="w">    </span><span class="sd">"""Note that a run of pytest starts.</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-26" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-26"></a>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-27" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-27"></a><span class="sd">    Args:</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-28" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-28"></a><span class="sd">        config: the settings of the run</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-29" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-29"></a>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-30" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-30"></a><span class="sd">    Returns:</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-31" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-31"></a><span class="sd">        None</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-32" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-32"></a><span class="sd">    """</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-33" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-33"></a>    <span class="n">RUNS</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-33">33</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-34">34</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-35">35</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-36">36</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-37">37</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-38">38</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-39">39</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-40">40</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-28" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-28"></a><span class="k">def</span><span class="w"> </span><span class="nf">pytest_configure</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-29" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-29"></a><span class="w">    </span><span class="sd">"""Note that a run of pytest starts.</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-30" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-30"></a>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-31" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-31"></a><span class="sd">    Args:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-32" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-32"></a><span class="sd">        config: the settings of the run</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-33" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-33"></a>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-34" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-34"></a><span class="sd">    Returns:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-35" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-35"></a><span class="sd">        None</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-36" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-36"></a><span class="sd">    """</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-37" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-37"></a>    <span class="n">RUNS</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-38" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-38"></a>    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">RUNS</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-39" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-39"></a>        <span class="c1"># Taken out of the environment, so that pytest inside a test doesn't write to the file too.</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-40" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_configure--source--__codelineno-0-40"></a>        <span class="n">config</span><span class="o">.</span><span class="n">mutatest2_record</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">RECORD</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</code></pre></div></td></tr></table></div>
+            </details>
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">pytest_runtest_logreport</span>
+
+
+<a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport" class="headerlink" title="Permanent link">&para;</a></h2>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">pytest_runtest_logreport</span><span class="p">(</span><span class="n">report</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Note a test that ran, or whose setup or teardown failed.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>report</code>
+            </td>
+            <td>
+                  <code><span title="typing.Any">Any</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>the result of one phase of a test</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code>None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>None</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+            <details class="mkdocstrings-source">
+              <summary>Source code in <code>mutatest2/_plugin/mutatest2_exit_plugin.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-60">60</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-61">61</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-62">62</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-63">63</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-64">64</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-65">65</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-66">66</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-67">67</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-68">68</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-69">69</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-70">70</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-60" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-60"></a><span class="k">def</span><span class="w"> </span><span class="nf">pytest_runtest_logreport</span><span class="p">(</span><span class="n">report</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-61" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-61"></a><span class="w">    </span><span class="sd">"""Note a test that ran, or whose setup or teardown failed.</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-62" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-62"></a>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-63" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-63"></a><span class="sd">    Args:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-64" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-64"></a><span class="sd">        report: the result of one phase of a test</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-65" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-65"></a>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-66" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-66"></a><span class="sd">    Returns:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-67" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-67"></a><span class="sd">        None</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-68" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-68"></a><span class="sd">    """</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-69" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-69"></a>    <span class="k">if</span> <span class="n">report</span><span class="o">.</span><span class="n">failed</span> <span class="ow">or</span> <span class="n">report</span><span class="o">.</span><span class="n">when</span> <span class="o">==</span> <span class="s2">"call"</span><span class="p">:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-70" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_runtest_logreport--source--__codelineno-0-70"></a>        <span class="n">note</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">failed</span><span class="p">,</span> <span class="n">report</span><span class="o">.</span><span class="n">nodeid</span><span class="p">)</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -1193,27 +1586,27 @@ mutatest2 isn't installed, as in a test command with its own environment.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>mutatest2/_plugin/mutatest2_exit_plugin.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-36">36</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-37">37</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-38">38</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-39">39</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-40">40</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-41">41</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-42">42</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-43">43</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-44">44</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-45">45</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-46">46</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-36" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-36"></a><span class="k">def</span><span class="w"> </span><span class="nf">pytest_sessionfinish</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">exitstatus</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-37" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-37"></a><span class="w">    </span><span class="sd">"""Keep the exit status, which the last hook doesn't get.</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-38" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-38"></a>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-39" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-39"></a><span class="sd">    Args:</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-40" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-40"></a><span class="sd">        session: the test session</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-41" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-41"></a><span class="sd">        exitstatus: what pytest is going to exit with</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-42" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-42"></a>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-43" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-43"></a><span class="sd">    Returns:</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-44" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-44"></a><span class="sd">        None</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-45" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-45"></a><span class="sd">    """</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-46" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-46"></a>    <span class="n">session</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">mutatest2_status</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">exitstatus</span><span class="p">)</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-86">86</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-87">87</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-88">88</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-89">89</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-90">90</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-91">91</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-92">92</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-93">93</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-94">94</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-95">95</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-96">96</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-86" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-86"></a><span class="k">def</span><span class="w"> </span><span class="nf">pytest_sessionfinish</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">exitstatus</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-87" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-87"></a><span class="w">    </span><span class="sd">"""Keep the exit status, which the last hook doesn't get.</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-88" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-88"></a>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-89" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-89"></a><span class="sd">    Args:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-90" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-90"></a><span class="sd">        session: the test session</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-91" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-91"></a><span class="sd">        exitstatus: what pytest is going to exit with</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-92" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-92"></a>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-93" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-93"></a><span class="sd">    Returns:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-94" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-94"></a><span class="sd">        None</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-95" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-95"></a><span class="sd">    """</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-96" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_sessionfinish--source--__codelineno-0-96"></a>    <span class="n">session</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">mutatest2_status</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">exitstatus</span><span class="p">)</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -1304,57 +1697,57 @@ of pytest-xdist, are left alone.</p>
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>mutatest2/_plugin/mutatest2_exit_plugin.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-49">49</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-50">50</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-51">51</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-52">52</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-53">53</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-54">54</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-55">55</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-56">56</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-57">57</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-58">58</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-59">59</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-60">60</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-61">61</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-62">62</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-63">63</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-64">64</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-65">65</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-66">66</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-67">67</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-68">68</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-69">69</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-70">70</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-71">71</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-72">72</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-73">73</a></span>
-<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-74">74</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-49" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-49"></a><span class="k">def</span><span class="w"> </span><span class="nf">pytest_unconfigure</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-50" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-50"></a><span class="w">    </span><span class="sd">"""End the process if a test failed and Python would wait for other threads.</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-51" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-51"></a>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-52" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-52"></a><span class="sd">    This comes after the reports and the clean-up of pytest. A run inside another run, and a worker</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-53" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-53"></a><span class="sd">    of pytest-xdist, are left alone.</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-54" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-54"></a>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-55" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-55"></a><span class="sd">    Args:</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-56" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-56"></a><span class="sd">        config: the settings of the run</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-57" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-57"></a>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-58" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-58"></a><span class="sd">    Returns:</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-59" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-59"></a><span class="sd">        None. If the process ends, it does so with the exit status of pytest, and without the</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-60" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-60"></a><span class="sd">        functions that ``atexit`` knows.</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-61" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-61"></a><span class="sd">    """</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-62" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-62"></a>    <span class="k">if</span> <span class="n">config</span> <span class="ow">in</span> <span class="n">RUNS</span><span class="p">:</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-63" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-63"></a>        <span class="n">RUNS</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-64" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-64"></a>    <span class="n">status</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="s2">"mutatest2_status"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-65" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-65"></a>    <span class="k">if</span> <span class="n">RUNS</span> <span class="ow">or</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="s2">"workerinput"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">status</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">FAILED</span><span class="p">:</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-66" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-66"></a>        <span class="k">return</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-67" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-67"></a>    <span class="n">waited_for</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-68" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-68"></a>        <span class="ow">not</span> <span class="n">thread</span><span class="o">.</span><span class="n">daemon</span> <span class="ow">and</span> <span class="n">thread</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">threading</span><span class="o">.</span><span class="n">main_thread</span><span class="p">()</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-69" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-69"></a>        <span class="k">for</span> <span class="n">thread</span> <span class="ow">in</span> <span class="n">threading</span><span class="o">.</span><span class="n">enumerate</span><span class="p">()</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-70" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-70"></a>    <span class="p">)</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-71" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-71"></a>    <span class="k">if</span> <span class="n">waited_for</span><span class="p">:</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-72" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-72"></a>        <span class="n">sys</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-73" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-73"></a>        <span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
-<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-74" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-74"></a>        <span class="n">os</span><span class="o">.</span><span class="n">_exit</span><span class="p">(</span><span class="n">status</span><span class="p">)</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-99"> 99</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-100">100</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-101">101</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-102">102</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-103">103</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-104">104</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-105">105</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-106">106</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-107">107</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-108">108</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-109">109</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-110">110</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-111">111</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-112">112</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-113">113</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-114">114</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-115">115</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-116">116</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-117">117</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-118">118</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-119">119</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-120">120</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-121">121</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-122">122</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-123">123</a></span>
+<span class="normal"><a href="#mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-124">124</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-99" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-99"></a><span class="k">def</span><span class="w"> </span><span class="nf">pytest_unconfigure</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-100" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-100"></a><span class="w">    </span><span class="sd">"""End the process if a test failed and Python would wait for other threads.</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-101" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-101"></a>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-102" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-102"></a><span class="sd">    This comes after the reports and the clean-up of pytest. A run inside another run, and a worker</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-103" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-103"></a><span class="sd">    of pytest-xdist, are left alone.</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-104" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-104"></a>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-105" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-105"></a><span class="sd">    Args:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-106" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-106"></a><span class="sd">        config: the settings of the run</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-107" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-107"></a>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-108" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-108"></a><span class="sd">    Returns:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-109" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-109"></a><span class="sd">        None. If the process ends, it does so with the exit status of pytest, and without the</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-110" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-110"></a><span class="sd">        functions that ``atexit`` knows.</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-111" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-111"></a><span class="sd">    """</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-112" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-112"></a>    <span class="k">if</span> <span class="n">config</span> <span class="ow">in</span> <span class="n">RUNS</span><span class="p">:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-113" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-113"></a>        <span class="n">RUNS</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-114" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-114"></a>    <span class="n">status</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="s2">"mutatest2_status"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-115" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-115"></a>    <span class="k">if</span> <span class="n">RUNS</span> <span class="ow">or</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="s2">"workerinput"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">status</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">FAILED</span><span class="p">:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-116" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-116"></a>        <span class="k">return</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-117" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-117"></a>    <span class="n">waited_for</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-118" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-118"></a>        <span class="ow">not</span> <span class="n">thread</span><span class="o">.</span><span class="n">daemon</span> <span class="ow">and</span> <span class="n">thread</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">threading</span><span class="o">.</span><span class="n">main_thread</span><span class="p">()</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-119" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-119"></a>        <span class="k">for</span> <span class="n">thread</span> <span class="ow">in</span> <span class="n">threading</span><span class="o">.</span><span class="n">enumerate</span><span class="p">()</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-120" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-120"></a>    <span class="p">)</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-121" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-121"></a>    <span class="k">if</span> <span class="n">waited_for</span><span class="p">:</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-122" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-122"></a>        <span class="n">sys</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-123" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-123"></a>        <span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
+<a id="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-124" name="mutatest2._plugin.mutatest2_exit_plugin.pytest_unconfigure--source--__codelineno-0-124"></a>        <span class="n">os</span><span class="o">.</span><span class="n">_exit</span><span class="p">(</span><span class="n">status</span><span class="p">)</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
