@@ -894,6 +894,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../api/exit_plugin/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    exit_plugin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../api/report/" class="md-nav__link">
         
   
@@ -1589,8 +1617,10 @@ stderr, and only if that is a terminal, so there is no bar in the logs of contin
 </code></pre></div>
 <p>pytest stops at the first test that fails, which is all that mutatest2 needs to know. For this, mutatest2
 adds <code>-x</code> to the environment variable <code>PYTEST_ADDOPTS</code>. It also adds <code>-p no:cacheprovider</code>, so that the
-trials don't write to your <code>.pytest_cache</code>. If your tests don't pass with these options, mutatest2 runs
-them without. To let pytest go on after a failure, use <code>--maxfail=1000</code> in <code>--testcmds</code>.</p>
+trials don't write to your <code>.pytest_cache</code>. A failed test can leave a thread behind, such as a server that
+it didn't get to stop, and Python would wait for it until the trial times out. So mutatest2 also adds a
+<a href="../api/exit_plugin/">small plugin</a> that ends pytest in this case. If your tests don't pass with these options,
+mutatest2 runs them without. To let pytest go on after a failure, use <code>--maxfail=1000</code> in <code>--testcmds</code>.</p>
 <h3 id="run-only-the-tests-that-matter">Run only the tests that matter<a class="headerlink" href="#run-only-the-tests-that-matter" title="Permanent link">&para;</a></h3>
 <p>Most tests never reach the mutated line, so they can't detect the mutant. With <code>--select</code>, mutatest2 leaves
 them out. It needs to know which test runs which line. Let pytest-cov
