@@ -1,6 +1,7 @@
 """Tests for the selection of tests and the pytest plugin."""
 
 import ast
+import importlib.util
 import json
 import os
 import shlex
@@ -475,3 +476,36 @@ def test_only_run_stops_at_a_failure_unless_told_not_to(
     with selection.only_run(frozenset({"t::a"}), stop=stop):
         options: list[str] = selection.trial_environment()["PYTEST_ADDOPTS"].split()
     assert options == ["-q", *(["-x"] if stop else []), "-p", "mutatest2.pytest_plugin"]
+
+
+@pytest.mark.parametrize("before", [None, "-q"])
+def test_record_coverage_adds_options_for_one_block(
+    before: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder: Path = tmp_path / "my code"
+    folder.mkdir()
+    (folder / "source.py").touch()
+    monkeypatch.setenv("PYTEST_ADDOPTS", before or "")
+    if before is None:
+        monkeypatch.delenv("PYTEST_ADDOPTS")
+
+    source: Path
+    for source in [folder, folder / "source.py"]:
+        with selection.record_coverage(source):
+            options: list[str] = shlex.split(os.environ["PYTEST_ADDOPTS"])
+        assert options == [
+            *([before] if before else []),
+            f"--cov={folder.resolve().as_posix()}",
+            "--cov-context=test",
+            "--cov-report=",
+            "--cov-fail-under=0",
+        ]
+        assert os.environ.get("PYTEST_ADDOPTS") == before
+
+
+@pytest.mark.parametrize("installed", [True, False])
+def test_can_record_coverage(installed: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    find: mock.Mock = mock.Mock(return_value=object() if installed else None)
+    monkeypatch.setattr(importlib.util, "find_spec", find)
+    assert selection.can_record_coverage() == installed
+    find.assert_called_once_with("pytest_cov")

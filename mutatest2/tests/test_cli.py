@@ -9,6 +9,7 @@ import logging
 import os
 import sys
 import tempfile
+from collections.abc import Callable
 from contextvars import ContextVar
 from datetime import timedelta
 from pathlib import Path
@@ -1592,3 +1593,73 @@ def test_results_are_removed_if_survivors_end_the_run(
         cli.main(cli.cli_args(["-s", "source.py"], search_config_files=False))
 
     assert not Path(".mutatest2_results.jsonl").exists()
+
+
+@pytest.mark.parametrize(
+    "select, installed, fails, recorded",
+    [
+        (False, True, False, [False]),
+        (True, True, False, [True]),
+        (True, False, False, [False]),
+        # The tests run where pytest-cov is missing.
+        (True, True, True, [True, False]),
+    ],
+    ids=["no --select", "recorded", "no pytest-cov", "tests without pytest-cov"],
+)
+def test_first_test_runs_record_coverage_for_select(
+    select: bool,
+    installed: bool,
+    fails: bool,
+    recorded: list[bool],
+    tmp_path: Path,
+    mock_args: MockArgs,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    args: argparse.Namespace = argparse.Namespace(**vars(mock_args))
+    args.select = select
+    monkeypatch.setenv("PYTEST_ADDOPTS", "")
+    monkeypatch.setattr(cli.selection, "can_record_coverage", lambda: installed)
+    calls: list[bool] = []
+
+    def stop_at_first_failure(
+        run_tests: Callable[[], timedelta], more_options: str, stop: bool
+    ) -> timedelta:
+        assert ("mutatest2.pytest_plugin" in more_options) == select
+        return run_tests()
+
+    def run_tests() -> timedelta:
+        calls.append("--cov-context=test" in os.environ["PYTEST_ADDOPTS"])
+        if fails and calls[-1]:
+            raise BaselineTestException
+        return timedelta(seconds=1)
+
+    monkeypatch.setattr(cli, "stop_at_first_failure", stop_at_first_failure)
+    assert cli.first_test_runs(args, tmp_path, run_tests) == timedelta(seconds=1)
+    assert calls == recorded
+
+
+@pytest.mark.slow
+def test_select_records_the_coverage_itself(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    name: str
+    for name in [name for name in os.environ if name.startswith(("COV", "PYTEST"))]:
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("PYTEST_ADDOPTS", "")
+    Path("source.py").write_text(
+        "def add(a, b):\n    return a + b\n\n\ndef sub(a, b):\n    return a - b\n"
+    )
+    Path("test_source.py").write_text(
+        "import source\n\n\n"
+        "def test_add():\n    assert source.add(2, 3) == 5\n\n\n"
+        "def test_sub():\n    assert source.sub(2, 3) == -1\n"
+    )
+    command: str = f'"{Path(sys.executable).as_posix()}" -m pytest -q'
+    options: list[str] = ["-s", "source.py", "-t", command, "-n", "all", "--select"]
+    caplog.set_level(logging.INFO)
+
+    cli.main(cli.cli_args([*options, "-m", "f"], search_config_files=False))
+
+    assert "Tests are selected for 2 of 2 locations" in caplog.text
+    assert "can't record" not in caplog.text

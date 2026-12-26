@@ -338,17 +338,17 @@ and prints it in the report, so that `--resume` draws the same sample.
 ### Run only the tests that matter
 
 Most tests never reach the mutated line, so they can't detect the mutant. With `--select`, mutatest2 leaves
-them out. It needs to know which test runs which line. Let pytest-cov
-record that first:
+them out:
 
 ```shell
-pytest --cov=shop --cov-context=test
-mutatest2 --src shop --select --testcmds "pytest -q --no-cov"
+mutatest2 --src shop --select
 ```
 
-If your pytest settings already have `--cov` and `--cov-context=test`, you need neither the first command
-nor `--no-cov`. The first test run of mutatest2 then records the coverage. A threshold such as
-`--cov-fail-under` doesn't count in trials that leave out tests, but it does when all tests run.
+It needs to know which test runs which line. In the first test run it lets
+[pytest-cov](https://pytest-cov.readthedocs.io/) record that in `.coverage`, replacing what was there.
+This needs pytest-cov where mutatest2 is installed and where the tests run. Don't put `--no-cov` in
+`--testcmds`, or record the file yourself first with `pytest --cov=shop --cov-context=test`. A threshold
+such as `--cov-fail-under` doesn't count in trials that leave out tests, but it does when all tests run.
 
 This works with pytest and [pytest-cov](https://pytest-cov.readthedocs.io/), and saves the most when you
 have many tests. All tests still run for code outside of functions and code that a fixture runs,
