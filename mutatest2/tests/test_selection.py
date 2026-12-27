@@ -192,7 +192,7 @@ class A:
 def test_only_run_is_for_the_trials_in_the_block(
     before: str | None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Trials in other threads run other tests, and nothing is left afterwards."""
+    """Trials in other threads run other tests, and nothing is left afterward."""
     monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
     if before:
         monkeypatch.setenv("PYTEST_ADDOPTS", before)
