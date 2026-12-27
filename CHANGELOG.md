@@ -5,6 +5,19 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 7.0.0 (2026-12-27)
+
+Five options that were redundant or rarely used are gone. Settings in `pyproject.toml` with these
+names are now errors.
+
+- `--parallel`: use `--jobs auto`, or `jobs = "auto"`, which is new.
+- `--no-color`: set the `NO_COLOR` variable.
+- `--mode d` and `--mode sd`: use `s`, the default, or `f`.
+- `--recheck`, and the `FLAKY` status: run a suspect test on its own.
+- `--all-failures`, and `tests` in the JSON report: there is no replacement.
+
+The API loses `Config.recheck`, `MutantTrialResult.flaky` and `MutantTrialResult.ran_tests`.
+
 ### 6.2.0 (2026-12-27)
 
 Test selection is now on by default: for each mutant, only the tests that reach the mutated line run.
