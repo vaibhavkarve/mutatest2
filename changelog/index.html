@@ -696,6 +696,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../api/rerun/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    rerun
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../api/resume/" class="md-nav__link">
         
   
@@ -885,6 +913,17 @@
   
     <nav class="md-nav" aria-label="Fork releases">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#610-2026-12-27" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.1.0 (2026-12-27)
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#601-2026-12-27" class="md-nav__link">
@@ -1957,6 +1996,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#610-2026-12-27" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.1.0 (2026-12-27)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#601-2026-12-27" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3004,6 +3054,18 @@
 <p>Releases from 4.0.0 on are of <code>mutatest2</code>, the fork that Vaibhav Karve maintains. Earlier
 releases are of the original <a href="https://github.com/EvanKepner/mutatest"><code>mutatest</code></a> by Evan Kepner.</p>
 <h2 id="fork-releases">Fork releases<a class="headerlink" href="#fork-releases" title="Permanent link">&para;</a></h2>
+<h3 id="610-2026-12-27">6.1.0 (2026-12-27)<a class="headerlink" href="#610-2026-12-27" title="Permanent link">&para;</a></h3>
+<p>The text report changes in this version: survivors are listed by line.</p>
+<ul>
+<li>List each line with survivors once, and show what it looks like with each mutation.</li>
+<li>Let a comment such as <code># pragma: no mutate[== -&gt; &gt;=]</code> leave out one mutant instead of its whole
+  line. A comment with such a list skipped the whole line before.</li>
+<li>Add <code>--skip-likely-equivalent</code> to leave out mutants that tests can rarely detect.</li>
+<li>Add <code>--rerun</code> to run only the survivors of an earlier JSON report.</li>
+<li>Add <code>--max-memory</code> to stop trials that use too much memory, on Linux.</li>
+<li>Add <code>--confirm-cmd</code> to check survivors with a second test command.</li>
+<li>Let settings in <code>pyproject.toml</code> use option names with dashes, such as <code>all-failures</code>.</li>
+</ul>
 <h3 id="601-2026-12-27">6.0.1 (2026-12-27)<a class="headerlink" href="#601-2026-12-27" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Use American spelling in comments and docstrings.</li>
