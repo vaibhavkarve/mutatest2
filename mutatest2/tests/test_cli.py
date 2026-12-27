@@ -23,7 +23,7 @@ from freezegun import freeze_time
 from hypothesis import given
 
 import mutatest2.cli
-from mutatest2 import cli, selection
+from mutatest2 import cli, report, selection
 from mutatest2.cli import RunMode, SurvivingMutantException, TrialTimes
 from mutatest2.run import (
     BaselineTestException,
@@ -1423,3 +1423,60 @@ def test_older_settings_files_are_not_read(
     monkeypatch.chdir(tmp_path)
     Path(file).write_text("[mutatest2]\nmode = f\n")
     assert cli.cli_args([]).mode == "s"
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("recheck", [False, True], ids=["plain", "recheck"])
+def test_survivors_are_tried_with_a_second_command(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recheck: bool
+) -> None:
+    """Only what both commands miss is reported as survived."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "source.py").write_text("def add(a, b):\n    return a + b\n")
+    (tmp_path / "test_fast.py").write_text(
+        "from source import add\n\ndef test_fast():\n    assert add(1, 0) == 1\n"
+    )
+    (tmp_path / "test_full.py").write_text(
+        "from source import add\n\ndef test_full():\n    assert add(3, 2) == 5\n"
+    )
+    options: list[str] = ["-s", "source.py", "-n", "all", "-m", "f", "-o", "report.json"]
+    options += ["--recheck"] if recheck else []
+
+    cli.main(
+        cli.cli_args(
+            [*options, "-t", "pytest -q test_fast.py"]
+            + ["--confirm-cmd", "pytest -q test_fast.py test_full.py"]
+        )
+    )
+
+    results: list[dict[str, Any]] = json.loads((tmp_path / "report.json").read_text())["results"]
+    statuses: dict[str, str] = {r["mutation"]: r["status"] for r in results}
+    assert statuses["-"] == "DETECTED"
+    assert [r for r in results if r["mutation"] == "-"][0]["only_by_confirm_cmd"]
+    assert "SURVIVED" not in statuses.values()
+
+
+def test_report_counts_the_confirmed_detections(mock_results_summary: ResultsSummary) -> None:
+    result: MutantTrialResult = mock_results_summary.results[0]._replace(
+        return_code=1, by_confirm=True
+    )
+
+    text: str
+    _: object
+    text, _ = report.analyze_mutant_trials([result])
+
+    assert " - DETECTED: 1\n   - only by --confirm-cmd: 1\n" in text
+
+
+@pytest.mark.slow
+def test_second_command_must_pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "source.py").write_text("a = 1 + 1\n")
+    (tmp_path / "check.py").write_text("import source\n")
+
+    with pytest.raises(BaselineTestException, match="fail without any mutation"):
+        cli.main(
+            cli.cli_args(
+                ["-s", "source.py", "-t", "python check.py", "--confirm-cmd", "python gone.py"]
+            )
+        )

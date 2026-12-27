@@ -6,6 +6,7 @@ parameters for the full trial suite. Sampling functions are defined here as well
 """
 
 import contextlib
+import dataclasses
 import functools
 import itertools
 import logging
@@ -76,6 +77,10 @@ class Config:
     break_on_timeout: bool = False
     ignore_coverage: bool = False
     max_runtime: float = 10
+    # A second test command, which each survivor of the first has to pass too.
+    confirm_cmds: list[str] | None = None
+    # The timeout of confirm_cmds is this many times what the unchanged code takes with them.
+    confirm_timeout_factor: float = 5
     # The cache that every trial starts with. If None, run the unchanged tests to fill one.
     warm_cache: Path | None = None
     # How many trials run at the same time. If None, one for each available processor.
@@ -127,6 +132,7 @@ class MutantTrialResult(NamedTuple):
     failed_tests: tuple[str, ...] = ()  # In the order in which they failed, if they are known.
     ran_tests: tuple[str, ...] = ()
     flaky: bool = False  # The tests that failed also fail without the mutant.
+    by_confirm: bool = False  # Only the second test command noticed the mutant.
 
     @property
     def status(self) -> str:
@@ -1163,6 +1169,50 @@ def remove_parallel_cache_folder() -> None:
             LOGGER.info("%s is not empty and cannot be removed.", str(PARALLEL_PYCACHE_DIR))
 
 
+def run_in_threads(
+    function: Callable[[int], None], count: int, config: Config, message: str
+) -> None:
+    """Call a function that runs tests with each number, ``config.workers`` at the same time.
+
+    Args:
+        function: the function, which keeps what it finds
+        count: how many times to call it, with the numbers from 0
+        config: the running config object
+        message: what to log after each call, with places for the number done and the total
+
+    Returns:
+        None
+    """
+    workers: int = config.workers or available_processors()
+    done: int = 0
+
+    # Threads are enough, because the tests run in processes of their own, and they share the parsed
+    # source. Worker processes would get signals too, and one that ends at the wrong moment makes
+    # the whole run hang.
+    bar: ProgressBar
+    with progress_bar(count, config.show_progress) as bar:
+        pool: ThreadPool = ThreadPool(workers)
+        try:
+            # Threads take one number at a time, so none of them waits while others have a queue.
+            finished: IMapIterator[None] = pool.imap_unordered(function, range(count))
+            while done < count:
+                # Without a time limit, a signal just before the wait can go unnoticed.
+                with contextlib.suppress(multiprocessing.TimeoutError):
+                    finished.next(timeout=1)
+                    done += 1
+                    # The other threads need the same locks to print. Don't stop while holding one.
+                    with STOPPING.after_trial():
+                        bar.update()
+                        LOGGER.info(message, done, count)
+        except BaseException:
+            STOPPING.request(lambda: None)
+            raise
+        finally:
+            # Wait for trials that are still cleaning up. After a request, no new ones start.
+            pool.close()
+            pool.join()
+
+
 def run_trials(
     ggrp: GenomeGroup,
     mutation_sample: list[GenomeGroupTarget],
@@ -1182,58 +1232,96 @@ def run_trials(
     Returns:
         The results of all trials, in the order of the sample
     """
-    workers: int = config.workers or available_processors()
-    LOGGER.info("Running trials. Workers: %s", workers)
-
-    def run_location(
-        numbered_target: tuple[int, GenomeGroupTarget],
-    ) -> tuple[int, list[MutantTrialResult]]:
-        """Run the trials of one location, and return its number with the results."""
-        number: int
-        target: GenomeGroupTarget
-        number, target = numbered_target
-        return number, mutation_sample_dispatch(target, ggrp, test_cmds, config, trial_runner)
-
-    results_by_location: dict[int, list[MutantTrialResult]] = {}
-
-    # Threads are enough, because the tests run in processes of their own, and they share the parsed
-    # source. Worker processes would get signals too, and one that ends at the wrong moment makes
-    # the whole run hang.
-    bar: ProgressBar
-    with progress_bar(len(mutation_sample), config.show_progress) as bar:
-        pool: ThreadPool = ThreadPool(workers)
-        try:
-            # Threads take one location at a time, so none of them waits while others have a queue.
-            finished: IMapIterator[tuple[int, list[MutantTrialResult]]] = pool.imap_unordered(
-                run_location, enumerate(mutation_sample)
-            )
-            while len(results_by_location) < len(mutation_sample):
-                # Without a time limit, a signal just before the wait can go unnoticed.
-                with contextlib.suppress(multiprocessing.TimeoutError):
-                    number: int
-                    location_results: list[MutantTrialResult]
-                    number, location_results = finished.next(timeout=1)
-                    results_by_location[number] = location_results
-                    # The other threads need the same locks to print. Don't stop while holding one.
-                    with STOPPING.after_trial():
-                        bar.update()
-                        LOGGER.info(
-                            "Finished %s of %s locations.",
-                            len(results_by_location),
-                            len(mutation_sample),
-                        )
-        except BaseException:
-            STOPPING.request(lambda: None)
-            raise
-        finally:
-            # Wait for trials that are still cleaning up. After a request, no new ones start.
-            pool.close()
-            pool.join()
-
+    LOGGER.info("Running trials. Workers: %s", config.workers or available_processors())
     # The order in which locations finish differs between runs. Report them in a fixed order.
-    return [
-        result for number in sorted(results_by_location) for result in results_by_location[number]
-    ]
+    by_location: list[list[MutantTrialResult]] = [[] for _ in mutation_sample]
+
+    def run_location(number: int) -> None:
+        """Run the trials of one location."""
+        by_location[number] = mutation_sample_dispatch(
+            mutation_sample[number], ggrp, test_cmds, config, trial_runner
+        )
+
+    run_in_threads(run_location, len(mutation_sample), config, "Finished %s of %s locations.")
+    return [result for results in by_location for result in results]
+
+
+def confirm_survivors(
+    ggrp: GenomeGroup,
+    results: list[MutantTrialResult],
+    test_cmds: list[str],
+    config: Config,
+    trial_runner: TRIAL_RUNNER_TYPE,
+    max_runtime: float,
+) -> list[MutantTrialResult]:
+    """Try each survivor again with the second test command.
+
+    Args:
+        ggrp: the GenomeGroup
+        results: the results of the first test command
+        test_cmds: the second test command
+        config: the running config object
+        trial_runner: function that runs one trial
+        max_runtime: the timeout of the second test command
+
+    Returns:
+        The results, where a survivor that the second command notices has the result of that
+    """
+    survivors: list[int] = [i for i, result in enumerate(results) if result.status == "SURVIVED"]
+    LOGGER.info("Checking %s survivors with %s", len(survivors), shlex.join(test_cmds))
+    confirmed: list[MutantTrialResult] = list(results)
+
+    def confirm(number: int) -> None:
+        """Run the second test command with the mutant of a survivor."""
+        if STOPPING.requested:
+            return
+        index: int = survivors[number]
+        mutant: MutantReport = results[index].mutant
+        result: MutantTrialResult = trial_runner(
+            ggrp[mutant.src_file], mutant.src_idx, mutant.mutation, test_cmds, max_runtime
+        )
+        if result.status != "SURVIVED":
+            trial_output_check_break(result, config, mutant.src_file, mutant.src_idx)
+            confirmed[index] = result._replace(by_confirm=True)
+
+    run_in_threads(confirm, len(survivors), config, "Checked %s of %s survivors.")
+    return confirmed
+
+
+def prepare_confirmation(
+    src_loc: Path,
+    test_cmds: list[str],
+    cache_folder: Path,
+    config: Config,
+    n_locations: int,
+) -> float:
+    """Check that the second test command passes, and that it runs the mutants.
+
+    Args:
+        src_loc: the source location
+        test_cmds: the second test command
+        cache_folder: the folder to fill with the cache files that its trials start with
+        config: the running config object
+        n_locations: the number of locations that are mutated
+
+    Returns:
+        The seconds that the command takes without a mutant
+
+    Raises:
+        BaselineTestException: if the tests don't pass, or pass with all code broken.
+    """
+    create_parallel_cache_folder()
+    copies: int = copies_at_the_same_time(n_locations, config.workers)
+    with keep_coverage_file():
+        seconds: float = clean_trial(
+            cache_folder, test_cmds, config.show_output, copies
+        ).total_seconds()
+    check_mutants_are_loaded(
+        src_loc,
+        test_cmds,
+        dataclasses.replace(config, max_runtime=config.confirm_timeout_factor * seconds),
+    )
+    return seconds
 
 
 def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> ResultsSummary:
@@ -1272,6 +1360,7 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
     )
 
     clean_cache: Path = config.warm_cache or PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
+    confirm_cache: Path = PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
     workers: int = config.workers or available_processors()
     trial_runner: TRIAL_RUNNER_TYPE = functools.partial(
         create_mutation_run_trial,
@@ -1315,19 +1404,33 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
             limit_for=limit_for,
         )
 
+    # Without the tests that the selection picks, which only the first command runs with.
+    confirm_runner: TRIAL_RUNNER_TYPE = functools.partial(
+        create_mutation_run_trial,
+        warm_cache=confirm_cache,
+        buffer=MULTI_PROC_TIMEOUT_BUFFER if workers > 1 else 0,
+    )
     if config.recheck:
 
-        def fails_unchanged(names: frozenset[str], timeout: float) -> bool:
+        def fails_unchanged(cmds: list[str], names: frozenset[str], timeout: float) -> bool:
             """Run some tests without a mutant, and tell whether all of them fail."""
             environment: dict[str, str]
             tests: selection.RecordedTests
             with selection.only_run(names, stop=False):
                 environment = selection.trial_environment()
                 with selection.record_tests(environment) as tests:
-                    run_with_timeout(test_cmds, timeout + MULTI_PROC_TIMEOUT_BUFFER, environment)
+                    run_with_timeout(cmds, timeout + MULTI_PROC_TIMEOUT_BUFFER, environment)
             return names <= set(tests.failed)
 
-        trial_runner = functools.partial(recheck_detection, trial_runner, fails_unchanged)
+        trial_runner = functools.partial(
+            recheck_detection, trial_runner, functools.partial(fails_unchanged, test_cmds)
+        )
+        if config.confirm_cmds:
+            confirm_runner = functools.partial(
+                recheck_detection,
+                confirm_runner,
+                functools.partial(fails_unchanged, config.confirm_cmds),
+            )
 
     if config.reuse_trials:
         trial_runner = config.reuse_trials(trial_runner)
@@ -1342,8 +1445,19 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
             create_parallel_cache_folder()
             copies: int = copies_at_the_same_time(len(mutation_sample), config.workers)
             clean_trial(clean_cache, test_cmds, config.show_output, copies)
+        confirm_runtime: float = 0
+        if config.confirm_cmds:
+            # Before the trials, so that a command that doesn't work doesn't waste them.
+            confirm_runtime = config.confirm_timeout_factor * prepare_confirmation(
+                src_loc, config.confirm_cmds, confirm_cache, config, len(mutation_sample)
+            )
         results = run_trials(ggrp, mutation_sample, test_cmds, config, trial_runner)
+        if config.confirm_cmds:
+            results = confirm_survivors(
+                ggrp, results, config.confirm_cmds, config, confirm_runner, confirm_runtime
+            )
     finally:
+        shutil.rmtree(confirm_cache, ignore_errors=True)
         shutil.rmtree(clean_cache, ignore_errors=True)
         remove_parallel_cache_folder()
 
