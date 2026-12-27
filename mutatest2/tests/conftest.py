@@ -217,30 +217,8 @@ def mock_args(tmp_path_factory: pytest.TempPathFactory, binop_file: Path) -> Moc
 ####################################################################################################
 
 
-@pytest.fixture(scope="session")
-def mock_coverage_file(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
-    """Mock .coverage file to read into the CoverageOptimizer."""
-
-    folder: Path = tmp_path_factory.mktemp("cov")
-
-    # aligned to fixture mock_source_and_targets for file3.py used in positive filter.
-    mock_contents: dict[str, list[int]] = {
-        "file1.py": [1],
-        "file2.py": [1, 3, 4],
-        "file3.py": [1, 2, 4],
-    }
-
-    mock_cov_file: Path = folder / ".coverage"
-    str_cov_file: str = str(mock_cov_file.resolve())
-    write_cov_file(mock_contents, str_cov_file)
-
-    yield mock_cov_file
-
-    mock_cov_file.unlink()
-
-
 class SourceAndTargets(NamedTuple):
-    """Container for use with Coverage Filter mock sets."""
+    """A source file and targets in it."""
 
     source_file: Path
     targets: set[LocIndex]
@@ -248,11 +226,7 @@ class SourceAndTargets(NamedTuple):
 
 @pytest.fixture(scope="session")
 def mock_source_and_targets() -> SourceAndTargets:
-    """Mock source file with uncovered/covered targets to use with mock_coverage_file.
-
-    Covered lines include: 1, 2, 4
-    """
-    # see mock_coverage_file fixture
+    """Mock source file with targets on lines 1 to 5."""
     source_file: Path = Path("file3.py")
     targets: set[LocIndex] = {
         LocIndex(ast_class="AugAssign", lineno=1, col_offset=1, op_type="o"),

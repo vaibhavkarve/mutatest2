@@ -2,16 +2,21 @@
 
 import subprocess
 import sys
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from unittest import mock
 
 import pytest
 from coverage import CoverageData
 
+from mutatest2 import filters
 from mutatest2.api import Genome
-from mutatest2.filters import CategoryCodeFilter, CoverageFilter
-from mutatest2.tests.conftest import SourceAndTargets
+from mutatest2.filters import (
+    filter_by_codes,
+    filter_by_coverage,
+    mutations_for_codes,
+    read_coverage,
+)
+from mutatest2.tests.conftest import SourceAndTargets, write_cov_file
 from mutatest2.transformers import CATEGORIES, LocIndex
 
 ####################################################################################################
@@ -19,76 +24,25 @@ from mutatest2.transformers import CATEGORIES, LocIndex
 ####################################################################################################
 
 
-@pytest.fixture(scope="module")
-def mock_CoverageFilter(mock_coverage_file: Path) -> CoverageFilter:
-    """Mock CoverageFilter on the mock_coverage_file defined in conftest."""
-    print(mock_coverage_file)
-    return CoverageFilter(coverage_file=mock_coverage_file)
-
-
-def test_coverage_file_property(
-    mock_CoverageFilter: CoverageFilter, mock_coverage_file: Path
-) -> None:
-    """Coverage file property should be set from initialization in the mock."""
-    covfn: Path = mock_CoverageFilter.coverage_file
-    assert covfn == mock_coverage_file
-
-
 @pytest.mark.parametrize("fn", ["doesntexist", Path("doesntexist")], ids=["str", "path"])
-def test_unset_coverage_file(fn: str | Path) -> None:
-    """Accessing coverage data on an unset file raises FileNotFoundError"""
-    ccf: CoverageFilter = CoverageFilter(coverage_file=fn)
-    with pytest.raises(FileNotFoundError):
-        _: CoverageData = ccf.coverage_data
+def test_missing_coverage_file(fn: str | Path) -> None:
+    with pytest.raises(FileNotFoundError, match="doesntexist does not exist"):
+        read_coverage(fn)
 
 
 @pytest.mark.coverage
-def test_setting_the_coverage_file_reads_the_new_one(
-    mock_coverage_file: Path, mock_binop_coverage_file: Path
-) -> None:
-    """Data of the old coverage file is not kept."""
-    ccf: CoverageFilter = CoverageFilter(coverage_file=mock_coverage_file)
-    before: set[str] = ccf.coverage_data.measured_files()
+def test_filter_by_coverage(tmp_path: Path, mock_source_and_targets: SourceAndTargets) -> None:
+    """Only the locations on the lines of this file that ran are kept."""
+    source: Path = tmp_path / "file3.py"
+    coverage_file: Path = tmp_path / ".coverage"
+    write_cov_file({str(source.resolve()): [1, 2, 4]}, str(coverage_file))
+    data: CoverageData = read_coverage(coverage_file)
+    targets: set[LocIndex] = mock_source_and_targets.targets
 
-    ccf.coverage_file = mock_binop_coverage_file
+    kept: set[LocIndex] = filter_by_coverage(targets, source, data)
 
-    assert ccf.coverage_file == mock_binop_coverage_file
-    assert ccf.coverage_data.measured_files() != before
-
-
-@pytest.mark.coverage
-@pytest.mark.parametrize(
-    "invert, expected",
-    [(False, [1, 2, 4]), (True, [3, 5])],
-    ids=["not_inverted_filter", "inverted_filter"],
-)
-def test_filter(
-    mock_CoverageFilter: CoverageFilter,
-    mock_source_and_targets: SourceAndTargets,
-    invert: bool,
-    expected: list[int],
-) -> None:
-    """Coverage filter inverted and not inverted set filtering."""
-    # use resolve_source=False for the mocks of relative file names.
-    results: set[LocIndex] = mock_CoverageFilter.filter(
-        mock_source_and_targets.targets,
-        mock_source_and_targets.source_file,
-        invert=invert,
-        resolve_source=False,
-    )
-    result_ln: list[int] = sorted([r.lineno for r in results])
-    assert result_ln == expected
-
-    # With an invalid file it will be "all or none" results
-    results = mock_CoverageFilter.filter(
-        mock_source_and_targets.targets, "invalidfile", invert=invert
-    )
-
-    result_ln = sorted([r.lineno for r in results])
-    if invert:
-        assert result_ln == [1, 2, 3, 4, 5]
-    else:
-        assert result_ln == []
+    assert sorted(loc.lineno for loc in kept) == [1, 2, 4]
+    assert filter_by_coverage(targets, "invalidfile", data) == set()
 
 
 ####################################################################################################
@@ -96,21 +50,8 @@ def test_filter(
 ####################################################################################################
 
 
-def test_CategoryCodeFilter_properties() -> None:
-    """Properties of the category codes filter"""
-    test_codes: list[str] = ["if", "bn"]
-    ccf: CategoryCodeFilter = CategoryCodeFilter(codes=test_codes)
-
-    assert ccf.codes == set(test_codes)
-    assert ccf.codes.issubset(ccf.valid_codes)
-
-    ccf.add_code("ix")
-    assert ccf.codes == set(test_codes + ["ix"])
-
-    # "if" and "ix" combindation
-    ccf.discard_code("bn")
-    assert ccf.codes == {"if", "ix"}
-    assert ccf.valid_mutations == {
+def test_mutations_for_codes() -> None:
+    assert mutations_for_codes(["if", "ix", "asdf"]) == {
         "If_True",
         "If_False",
         "If_Statement",
@@ -119,61 +60,30 @@ def test_CategoryCodeFilter_properties() -> None:
         "Index_NumZero",
     }
 
-    assert ccf.valid_categories == CATEGORIES
 
-
-@pytest.mark.parametrize("invert", [True, False])
 @pytest.mark.parametrize("ast_class", ["BinOp", "AugAssign"])
-def test_CategoryCodeFilter_filter(
+def test_filter_by_codes(
     ast_class: str,
-    invert: bool,
     augassign_expected_locs: list[LocIndex],
     binop_expected_locs: set[LocIndex],
 ) -> None:
-
     all_locs: set[LocIndex] = set(list(augassign_expected_locs) + list(binop_expected_locs))
 
-    ccf: CategoryCodeFilter = CategoryCodeFilter(codes=(CATEGORIES[ast_class],))
-    result: set[LocIndex] = ccf.filter(all_locs, invert=invert)
+    result: set[LocIndex] = filter_by_codes(all_locs, [CATEGORIES[ast_class]])
 
-    r: LocIndex
-    for r in result:
-        if invert:
-            assert r.ast_class != ast_class
-        else:
-            assert r.ast_class == ast_class
-
-    ccf.codes = set()
-    result = ccf.filter(set(all_locs), invert=invert)
-    assert result == all_locs
+    assert result == {loc for loc in all_locs if loc.ast_class == ast_class}
+    assert filter_by_codes(all_locs, []) == all_locs
+    assert filter_by_codes(all_locs, ["asdf"]) == all_locs
 
 
-def test_invalid_code() -> None:
-    """Invalid codes will raise a TypeError."""
-    ccf: CategoryCodeFilter = CategoryCodeFilter()
-    with pytest.raises(ValueError):
-        ccf.add_code("asdf")
-
-
-@pytest.mark.parametrize("invert", [False, True])
-def test_valid_mutations_are_built_once(
-    invert: bool, mock_LocIdx: LocIndex, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_mutations_are_found_once(mock_LocIdx: LocIndex, monkeypatch: pytest.MonkeyPatch) -> None:
     """Building the set is slow, so it must not be done again for every location."""
-    calls: list[CategoryCodeFilter] = []
-    original: Callable[[CategoryCodeFilter], set[Any]] = CategoryCodeFilter.valid_mutations.fget
-
-    def counted(self: CategoryCodeFilter) -> set[Any]:
-        calls.append(self)
-        return original(self)
-
-    monkeypatch.setattr(CategoryCodeFilter, "valid_mutations", property(counted))
+    find: mock.Mock = mock.Mock(wraps=filters.mutations_for_codes)
+    monkeypatch.setattr(filters, "mutations_for_codes", find)
     locations: set[LocIndex] = {mock_LocIdx._replace(lineno=line) for line in range(5)}
 
-    kept: set[LocIndex] = CategoryCodeFilter(codes=["bn"]).filter(locations, invert=invert)
-
-    assert kept == (set() if invert else locations)
-    assert len(calls) == 1
+    assert filter_by_codes(locations, ["bn"]) == locations
+    find.assert_called_once_with({"bn"})
 
 
 # The names say whether the constant must be covered. Only the first branch of each choice runs.
