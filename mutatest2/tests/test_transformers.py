@@ -17,7 +17,9 @@ from mutatest2.transformers import (
     FEWER_COMPARISONS,
     LocIndex,
     MutateAST,
+    as_code,
     get_mutations_for_target,
+    likely_equivalent,
 )
 
 NEEDS_312: pytest.MarkDecorator = pytest.mark.skipif(
@@ -622,3 +624,47 @@ def test_fewer_comparisons_are_two_of_all(original: type) -> None:
     fewer: frozenset[type] = FEWER_COMPARISONS[original]
     assert len(fewer) == 2
     assert fewer < get_mutations_for_target(target)
+
+
+@pytest.mark.parametrize(
+    "source, left_out",
+    [
+        ("zip(a, b, strict=True)", {"False"}),
+        ("@dataclasses.dataclass(slots=False, frozen=True)\nclass A: pass", {"True"}),
+        ("zip(a, b, strict=flag)", set()),
+        ("other(strict=True)", set()),
+        ("len(a) == len(b)", {">="}),
+        ("n == len(b)", {">="}),
+        ("len(a) == 0", {"<="}),
+        ("0 == len(a)", {">="}),
+        ("len(a) != 0", {">"}),
+        ("len(a) > 0", {"!="}),
+        ("len(a) <= 0", {"=="}),
+        ("len(a) >= 0", set()),
+        ("len(a) < b", set()),
+        ("a == 0", set()),
+    ],
+)
+def test_likely_equivalent(source: str, left_out: set[str]) -> None:
+    found: dict[Any, set[Any]] = likely_equivalent(ast.parse(source))
+
+    assert {as_code(mutation) for mutations in found.values() for mutation in mutations} == left_out
+
+
+def test_genome_without_likely_equivalent_mutants(tmp_path: Path) -> None:
+    source: Path = tmp_path / "source.py"
+    source.write_text(
+        "a = zip(b, c, strict=True)\n"
+        "d = len(e) == 0\n"
+        "f = len(g) == 0  # pragma: no mutate[== -> !=, == -> <, == -> >, == -> >=]\n"
+        "h = i < j\n"
+    )
+    genome: Genome = Genome(source, coverage_file=None)
+    assert {target.lineno for target in genome.targets} == {1, 2, 3, 4}
+    assert not genome.skip_likely_equivalent
+
+    genome.skip_likely_equivalent = True
+
+    targets: dict[int, LocIndex] = {target.lineno: target for target in genome.targets}
+    assert set(targets) == {2, 4}
+    assert genome.ignored_mutations == {targets[2]: {ast.LtE}}

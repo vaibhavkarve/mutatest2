@@ -231,6 +231,19 @@ Separate several with commas, such as `[== -> <=, and -> or]`. A warning says if
 mutation. Text in brackets that isn't a list of mutants is ignored, and the comment then skips the
 whole line, as versions before this one do with any brackets.
 
+### Skip mutants that are likely equivalent
+
+With `--skip-likely-equivalent`, mutatest2 also leaves out these mutants, which tests can rarely
+detect:
+
+- a change of the `strict=` argument of `zip`, or of the `slots=` argument of `dataclass`
+- `==` to `>=` between a length and something other than 0, as in `len(a) == len(b)`
+- a comparison of a length with 0 that is replaced by one that means the same, such as
+  `len(a) > 0` by `len(a) != 0`
+
+A test can detect some of these, for example `strict=True` with inputs of unequal length, so this is
+off unless you ask for it.
+
 ## Choose how much to run
 
 Each trial runs your tests once. The time is about the number of trials times the time of your test

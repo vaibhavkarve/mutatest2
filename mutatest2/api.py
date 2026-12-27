@@ -59,6 +59,7 @@ from mutatest2.transformers import (
     MutateAST,
     as_code,
     get_mutations_for_target,
+    likely_equivalent,
     original_code,
 )
 
@@ -102,6 +103,7 @@ class Genome:
         source_file: str | Path | None = None,
         coverage_file: str | Path | None = Path(".coverage"),
         filter_codes: Iterable[str] | None = None,
+        skip_likely_equivalent: bool = False,
     ) -> None:
         """Initialize the Genome.
 
@@ -113,6 +115,8 @@ class Genome:
             coverage_file: coverage file for filtering covered lines,
                 default value is set to ".coverage".
             filter_codes: 2-letter category codes to filter returned targets
+            skip_likely_equivalent: whether to leave out mutations that tests can rarely detect,
+                see ``transformers.likely_equivalent``
         """
         # Properties with an underscore prefix are used for local caching and are not designed
         # to be modified directly.
@@ -123,6 +127,7 @@ class Genome:
         self._targets: set[LocIndex] | None = None
         self._marked_targets: set[LocIndex] = set()
         self._ignored_mutations: dict[LocIndex, set[Any]] = {}
+        self._skip_likely_equivalent: bool = skip_likely_equivalent
 
         # Related to coverage filtering
         self._coverage_file: Path | None = None
@@ -253,8 +258,49 @@ class Genome:
             self._ignored_mutations = {}
             self._leave_out_mutants(ro_mast.locs - self._marked_targets, marks.mutants)
             self._targets = ro_mast.locs - self._marked_targets
+            if self._skip_likely_equivalent:
+                self._leave_out_likely_equivalent(self._targets)
 
         return self._targets
+
+    @property
+    def skip_likely_equivalent(self) -> bool:
+        """Whether mutations that tests can rarely detect are left out."""
+        return self._skip_likely_equivalent
+
+    @skip_likely_equivalent.setter
+    def skip_likely_equivalent(self, value: bool) -> None:
+        """Setter for ``skip_likely_equivalent``, clears the cached targets."""
+        self._skip_likely_equivalent = value
+        self._targets = None
+        self._covered_targets = None
+
+    def _leave_out_likely_equivalent(self, targets: set[LocIndex]) -> None:
+        """Note the mutations that are likely equivalent, and remove locations with none left.
+
+        Args:
+            targets: the targets, which this changes
+        """
+        found: dict[tuple[str, int, int, int | None, int | None], set[Any]] = likely_equivalent(
+            self.ast
+        )
+        location: LocIndex
+        for location in list(targets):
+            position: tuple[str, int, int, int | None, int | None] = (
+                location.ast_class,
+                location.lineno,
+                location.col_offset,
+                location.end_lineno,
+                location.end_col_offset,
+            )
+            if position not in found:
+                continue
+            left_out: set[Any] = found[position] | self._ignored_mutations.get(location, set())
+            if get_mutations_for_target(location) <= left_out:
+                targets.remove(location)
+                self._ignored_mutations.pop(location, None)
+            else:
+                self._ignored_mutations[location] = left_out
 
     def _leave_out_mutants(
         self, locations: set[LocIndex], named: Mapping[int, set[tuple[str, str]]]
@@ -300,7 +346,9 @@ class Genome:
 
     @property
     def ignored_mutations(self) -> Mapping[LocIndex, set[Any]]:
-        """The mutations that comments leave out, for locations that have others left.
+        """The mutations to leave out, for locations that have others left.
+
+        They are those that comments name, and with ``skip_likely_equivalent`` also others.
 
         Returns:
             The mutations of each such location.
