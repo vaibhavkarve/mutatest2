@@ -392,7 +392,7 @@ def test_trials_with_few_tests_get_a_shorter_timeout(
     monkeypatch.setattr(run, "run_with_timeout", spy)
     options: list[str] = ["-s", "source.py", "-n", "1", "--select"]
     if parallel:
-        options.append("--parallel")
+        options.append("--jobs=auto")
     cli.main(cli.cli_args([*options, "-t", shlex.join(PYTEST)], search_config_files=False))
 
     check: float

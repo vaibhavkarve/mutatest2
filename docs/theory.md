@@ -156,7 +156,7 @@ that is left is a folder in `.mutatest2_cache`, which Python doesn't read by its
 
 ### Running trials side by side
 
-Two mutants of the same file can't share one cache, so each trial has its own, and with `--parallel`
+Two mutants of the same file can't share one cache, so each trial has its own, and with `--jobs`
 several trials run at the same time. An empty folder would make Python compile everything that the tests import again for each mutant. So
 mutatest2 first runs the tests once without a mutant to fill one cache. Each trial's folder starts with
 hard links to those files, which take almost no time to make, and a mutant in place of one of them. The

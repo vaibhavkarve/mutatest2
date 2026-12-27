@@ -362,7 +362,8 @@ def test_help_names_version_license_and_authors() -> None:
         (["--timeout_factor", "0.5"], "must be a number no smaller than 1"),
         (["--timeout_factor", "nan"], "must be a number no smaller than 1"),
         (["--timeout_factor", "some"], "must be a number no smaller than 1"),
-        (["--jobs", "some"], "must be a non-zero positive integer"),
+        (["--jobs", "some"], "must be a non-zero positive integer or auto"),
+        (["--jobs", "0"], "must be a non-zero positive integer or auto"),
         (["--only", "zz"], "invalid choice: 'zz'"),
         (["--skip", "bn", "zz"], "invalid choice: 'zz'"),
     ],
@@ -468,11 +469,11 @@ def test_timeout_factor_limits() -> None:
 
 def test_config_files_can_be_ignored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The config file is not read if it is turned off."""
-    (tmp_path / "pyproject.toml").write_text("[tool.mutatest2]\nparallel = true\n")
+    (tmp_path / "pyproject.toml").write_text("[tool.mutatest2]\nspread = true\n")
     monkeypatch.chdir(tmp_path)
 
-    assert cli.cli_args([]).parallel
-    assert not cli.cli_args([], search_config_files=False).parallel
+    assert cli.cli_args([]).spread
+    assert not cli.cli_args([], search_config_files=False).spread
 
 
 @pytest.mark.parametrize(
@@ -550,7 +551,7 @@ def test_number_of_locations(
     command: str = f'"{Path(sys.executable).as_posix()}" -c "import source; source.a // 3 or 1 / 0"'
     options: list[str] = ["-s", "source.py", "-t", command, "--nocov", "-o", "r.rst"]
 
-    cli.main(cli.cli_args([*options, "--parallel"] if parallel else options))
+    cli.main(cli.cli_args([*options, "--jobs=auto"] if parallel else options))
 
     text: str = Path("r.rst").read_text()
     assert f" - N locations input: {shown}\n" in text
@@ -750,7 +751,7 @@ def test_run_stops_if_the_tests_do_not_load_the_mutants(
     trials: mock.Mock = mock.Mock()
     monkeypatch.setattr(mutatest2.cli.run, "run_mutation_trials", trials)
     command: str = f'"{Path(sys.executable).as_posix()}" -O -c "import source"'
-    options: list[str] = ["-s", "source.py", "-t", command, "--nocov"] + ["--parallel"] * parallel
+    options: list[str] = ["-s", "source.py", "-t", command, "--nocov"] + ["--jobs=auto"] * parallel
 
     with pytest.raises(BaselineTestException, match="broken on purpose"):
         cli.main(cli.cli_args(options, search_config_files=False))
@@ -889,7 +890,7 @@ def test_quiet_run_prints_neither_the_command_nor_its_output(
     )
     command: str = f'"{Path(sys.executable).as_posix()}" -c "{code}" password'
     options: list[str] = ["-s", "source.py", "-t", command, "-n", "1", "--nocov"] + [
-        "--parallel"
+        "--jobs=auto"
     ] * parallel
 
     # Without this, pytest's own handler stays in place and nothing sets the level.
@@ -935,7 +936,7 @@ SETTINGS: Final[st.SearchStrategy[dict[str, Any]]] = st.fixed_dictionaries(
         "timeout_factor": st.floats(1, 100),
         "output": WORDS,
         "testcmds": WORDS,
-        "parallel": st.booleans(),
+        "spread": st.booleans(),
         "select": st.booleans(),
     },
 )
@@ -1015,7 +1016,7 @@ def test_every_spelling_of_an_option_replaces_the_setting(
     [
         ("nlocatoins = 7", "there is no setting called nlocatoins"),
         ("set_in_file = 7", "there is no setting called set_in_file"),
-        ("parallel = 'yes'", "parallel must be true or false"),
+        ("spread = 'yes'", "spread must be true or false"),
         ("exclude = 'a.py'", "exclude must be a list of strings"),
         ("exclude = [1]", "exclude must be a list of strings"),
         ("nlocations = true", "nlocations must be a string or a number"),
@@ -1063,11 +1064,11 @@ def test_quiet_replaces_debug_in_pyproject(tmp_path: Path, monkeypatch: pytest.M
     "options, runs",
     [
         ([], 1),
-        (["--parallel"], 3),
+        (["--jobs", "auto"], 3),
         (["-n", "2"], 1),
         (["-j", "2"], 2),
-        (["--parallel", "--jobs", "4"], 4),
-        (["--parallel", "--jobs", "1"], 1),
+        (["--jobs", "4"], 4),
+        (["--jobs", "1"], 1),
     ],
 )
 def test_unchanged_tests_run_once(
@@ -1102,9 +1103,9 @@ def test_unchanged_tests_run_once(
     "options, workers",
     [
         ([], 1),
-        (["--parallel"], None),
+        (["--jobs", "auto"], None),
+        (["-jAUTO"], None),
         (["-j", "1"], 1),
-        (["--parallel", "-j1"], 1),
         (["--jobs", "2"], 2),
     ],
 )

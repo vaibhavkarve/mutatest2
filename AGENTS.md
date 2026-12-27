@@ -64,7 +64,7 @@ a test or be able to say why the change makes no difference.
 
 - Never measure coverage in the trials with a threshold set. A mutant that only lowers the coverage
   then fails the run and looks detected. `just mutate` passes `--no-cov` for this reason.
-- `--parallel` sets `PYTHONPYCACHEPREFIX`. A test that assumes that cache files are next to the source
+- Trials set `PYTHONPYCACHEPREFIX`. A test that assumes that cache files are next to the source
   fails for every mutant. Use the `default_pycache` fixture in such a test.
 - Don't unset `PYTHONPYCACHEPREFIX` in a test that starts `mutatest2` as a command. The command would
   then run the original code, not the mutant.

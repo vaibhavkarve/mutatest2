@@ -155,6 +155,25 @@ def positive_integer(text: str) -> int:
     raise argparse.ArgumentTypeError("must be a non-zero positive integer")
 
 
+def number_of_jobs(text: str) -> int | str:
+    """Check the value of ``--jobs``.
+
+    Args:
+        text: the value from the command line or the settings
+
+    Returns:
+        A whole number above zero, or ``auto``
+
+    Raises:
+        ArgumentTypeError: if it is neither.
+    """
+    if text.strip().lower() == "auto":
+        return "auto"
+    with contextlib.suppress(argparse.ArgumentTypeError):
+        return positive_integer(text)
+    raise argparse.ArgumentTypeError("must be a non-zero positive integer or auto")
+
+
 def factor(text: str) -> float:
     """Check the value of ``--timeout_factor``.
 
@@ -347,19 +366,14 @@ def cli_parser() -> argparse.ArgumentParser:
         help="Run only the mutants that survived in this JSON report, whatever -m and -n say.",
     )
     parser.add_argument(
-        "--parallel",
-        action="store_true",
-        help="Run trials at the same time, one for each available processor.",
-    )
-    parser.add_argument(
         "-j",
         "--jobs",
-        type=positive_integer,
-        default=None,
-        metavar="INT",
+        type=number_of_jobs,
+        default=1,
+        metavar="INT|auto",
         help=(
-            "Number of trials to run at the same time. 1 runs them one by one. "
-            "(default: 1, or the number of processors with --parallel)"
+            "Number of trials to run at the same time, or auto for one for each available "
+            "processor. (default: 1)"
         ),
     )
     parser.add_argument(
@@ -462,10 +476,10 @@ def cli_epilog() -> str:
        run. If it is not certain which tests reach a line, all of them run. Use --no-select to run
        all tests for every mutant.
 
-    Parallel:
-    ---------
-     - Run trials at the same time, one for each processor that is available to mutatest2. Use
-       --jobs N to run N trials at the same time instead, with or without --parallel.
+    Jobs:
+    -----
+     - Run N trials at the same time with --jobs N, or one for each processor that is available to
+       mutatest2 with --jobs auto.
        With more than one trial at a time, a buffer of 10s is added to the calculated timeout
        (based on the clean trial run time and timeout_factor argument) to avoid false timeouts.
        Every trial, also one by one, sets the environment variable PYTHONPYCACHEPREFIX to a
@@ -1111,11 +1125,8 @@ def main(args: argparse.Namespace) -> None:
     # Before the tests run, which may write files.
     saved: resume.SavedResults = saved_results(args, src_loc)
     percentage: float | None = percentage_of_locations(args.nlocations)
-    # The number of jobs decides, if there is one.
-    # None stands for one trial for each available processor. The number of jobs decides.
-    workers: int | None = None if args.parallel else 1
-    if args.jobs is not None:
-        workers = int(args.jobs)
+    # None stands for one trial for each available processor.
+    workers: int | None = None if args.jobs == "auto" else int(args.jobs)
     warm_cache: Path = run.PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
     try:
         test_times: dict[str, float] = {}

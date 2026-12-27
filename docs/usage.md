@@ -19,7 +19,7 @@ runs them. The package, the command and the import are all called `mutatest2`.
     - Run `mutatest2` instead of `mutatest`, and import from `mutatest2`.
     - Move the settings in `mutatest.ini` or `setup.cfg` to the `[tool.mutatest2]` table of
       `pyproject.toml`. See [Save the settings](#save-the-settings).
-    - The cache folder of `--parallel` is `.mutatest2_cache`. Update your `.gitignore`.
+    - The cache folder of trials that run at the same time is `.mutatest2_cache`. Update your `.gitignore`.
 
 ## A first run
 
@@ -273,7 +273,7 @@ mutatest2 --nlocations all   # every location
 mutatest2 --spread           # take locations from every file in turn
 mutatest2 --rseed 7          # choose the same locations again
 mutatest2 --mode f           # every mutation at each location, the most thorough
-mutatest2 --parallel         # use all processors
+mutatest2 --jobs auto        # one trial for each processor
 mutatest2 --jobs 2           # run 2 trials at the same time
 ```
 
@@ -297,7 +297,7 @@ to move on to the next location:
 All modes also move on after an error, a timeout or an unknown result.
 
 `--rseed` fixes the locations and the order of the mutations at each location, so two runs with the same
-seed do the same trials. This also holds with `--parallel`.
+seed do the same trials. This also holds with `--jobs`.
 
 A trial stops as a `TIMEOUT` when it takes 5 times as long as your tests normally do. Change this
 with `--timeout_factor`. When several trials run at the same time, each gets 10 more seconds. With
@@ -305,13 +305,13 @@ with `--timeout_factor`. When several trials run at the same time, each gets 10 
 each trial gets at least 10 seconds.
 
 Each trial keeps its cache files in a folder of its own, also when the trials run one by one. The run
-of your tests without a mutant fills a cache that all trials start with. With `--parallel`, it runs as many
+of your tests without a mutant fills a cache that all trials start with. With more than one job, it runs as many
 copies at the same time as there will be trials, to check that they don't disturb each other. See
 [Benchmarks](benchmarks.md#whole-trials).
 
-It counts only the processors that mutatest2 may use, which can be fewer than the machine has, such as in
+`--jobs auto` counts only the processors that mutatest2 may use, which can be fewer than the machine has, such as in
 a container. If the trials need a lot of memory or slow each other down, choose a smaller number with
-`--jobs`. `--jobs 1` runs them one by one, even if the settings turn on `parallel`.
+`--jobs`. `--jobs 1`, the default, runs them one by one.
 
 There are color codes only in a terminal, so a log in a file stays readable. The variable
 [`NO_COLOR`](https://no-color.org) turns them off in a terminal too.
@@ -478,11 +478,11 @@ exclude = ["shop/__init__.py", "shop/legacy.py"]
 mode = "f"
 nlocations = 40
 testcmds = "pytest -q -m 'not slow'"
-parallel = true
+jobs = "auto"
 ```
 
 Options that you can repeat, such as `exclude`, and the category options `skip` and `only` take a list.
-On the command line, they replace the whole list in the file. Options without a value, such as `parallel`,
+On the command line, they replace the whole list in the file. Options without a value, such as `spread`,
 are `true` or `false`. mutatest2 stops with an error if a name or a value is wrong.
 
 !!! note "Coming from `mutatest2.ini` or `setup.cfg`?"
@@ -521,7 +521,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
       - run: uv sync
-      - run: uv run --with mutatest2 mutatest2 --parallel --nlocations 60 --output report.rst
+      - run: uv run --with mutatest2 mutatest2 --jobs auto --nlocations 60 --output report.rst
       - run: cat report.rst >> "$GITHUB_STEP_SUMMARY"
 ```
 

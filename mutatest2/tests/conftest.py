@@ -51,7 +51,7 @@ def same_environment() -> Iterator[None]:
 def default_pycache() -> Iterator[None]:
     """Put cache files next to the source, as Python does by default.
 
-    ``mutatest2 --parallel`` sets ``PYTHONPYCACHEPREFIX``, so without this the tests of the default
+    A trial of mutatest2 sets ``PYTHONPYCACHEPREFIX``, so without this the tests of the default
     location fail for every mutant when mutatest2 is run on itself. Don't use this for tests that
     start mutatest2 as a command: the command would not see the mutant.
     """
@@ -151,7 +151,7 @@ class MockArgs(argparse.Namespace):
     mode: str | None
     nlocations: int | None
     spread: bool
-    jobs: int | None
+    jobs: int | str
     output: Path
     rseed: int | None
     src: Path
@@ -161,7 +161,6 @@ class MockArgs(argparse.Namespace):
     debug: bool | None
     quiet: bool | None
     nocov: bool | None
-    parallel: bool | None
     select: bool | None
     recheck: bool | None
     skip_likely_equivalent: bool | None
@@ -192,7 +191,7 @@ def mock_args(tmp_path_factory: pytest.TempPathFactory, binop_file: Path) -> Moc
         mode="s",
         nlocations=10,
         spread=False,
-        jobs=None,
+        jobs=1,
         output=folder / "mock_mutation_report.rst",
         rseed=314,
         src=binop_file,
@@ -202,7 +201,6 @@ def mock_args(tmp_path_factory: pytest.TempPathFactory, binop_file: Path) -> Moc
         debug=False,
         quiet=False,
         nocov=True,
-        parallel=False,
         select=False,
         recheck=False,
         skip_likely_equivalent=False,

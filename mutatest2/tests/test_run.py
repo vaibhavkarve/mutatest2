@@ -749,7 +749,7 @@ def test_no_more_trials_after_a_request_to_stop(
 
 @pytest.mark.slow
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows can't send these signals.")
-@pytest.mark.parametrize("options", [[], ["--parallel"]], ids=["serial", "parallel"])
+@pytest.mark.parametrize("options", [[], ["--jobs=auto"]], ids=["serial", "parallel"])
 @pytest.mark.parametrize(
     "name, whole_group", [("SIGINT", True), ("SIGTERM", True), ("SIGTERM", False)]
 )
