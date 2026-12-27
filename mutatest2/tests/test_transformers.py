@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Final
 
 import pytest
+from coverage import CoverageData
 
 from mutatest2.api import Genome
 from mutatest2.transformers import (
@@ -643,6 +644,13 @@ def test_fewer_comparisons_are_two_of_all(original: type) -> None:
         ("len(a) >= 0", set()),
         ("len(a) < b", set()),
         ("a == 0", set()),
+        ("len(a) == 1", {">="}),
+        ("0 < len(a)", {"!="}),
+        ("max(a) == 0", set()),
+        ("abs(a) == b", set()),
+        ("zip(a, b, xyz=True)", set()),
+        ("len(a) == b == 0", {">="}),
+        ("len(a) > b == c", set()),
     ],
 )
 def test_likely_equivalent(source: str, left_out: set[str]) -> None:
@@ -662,8 +670,14 @@ def test_genome_without_likely_equivalent_mutants(tmp_path: Path) -> None:
     genome: Genome = Genome(source, coverage_file=None)
     assert {target.lineno for target in genome.targets} == {1, 2, 3, 4}
     assert not genome.skip_likely_equivalent
+    genome.coverage_file = tmp_path / ".coverage"
+    data: CoverageData = CoverageData(str(genome.coverage_file))
+    data.add_lines({str(source.resolve()): [1, 2, 3, 4]})
+    data.write()
+    assert len(genome.covered_targets) == len(genome.targets)
 
     genome.skip_likely_equivalent = True
+    assert genome.covered_targets == genome.targets
 
     targets: dict[int, LocIndex] = {target.lineno: target for target in genome.targets}
     assert set(targets) == {2, 4}

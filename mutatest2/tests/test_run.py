@@ -1461,3 +1461,7 @@ def test_tests_that_write_no_cache_files(tmp_path: Path, monkeypatch: pytest.Mon
     )
 
     assert {trial.status for trial in summary.results} == {"DETECTED"}
+
+
+def test_likely_equivalent_mutants_run_by_default() -> None:
+    assert not Config().skip_likely_equivalent
