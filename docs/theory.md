@@ -190,7 +190,7 @@ Two things follow from this:
 
 Treat the formula as a rough guide. mutatest2 samples *locations*, and the mutations at one location
 tend to be detected or to survive together. So a sample of 100 mutants at 20 locations tells you less
-than 100 mutants at 100 locations. The modes `s`, `d` and `sd` also stop early at some locations, which
+than 100 mutants at 100 locations. The default mode `s` also stops early at some locations, which
 biases the share. Use `--mode f` when you want to estimate a score.
 
 ## Further reading

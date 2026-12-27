@@ -272,7 +272,7 @@ mutatest2 --nlocations 25%   # a quarter of all locations
 mutatest2 --nlocations all   # every location
 mutatest2 --spread           # take locations from every file in turn
 mutatest2 --rseed 7          # choose the same locations again
-mutatest2 --mode sd          # one mutation per location, the fastest
+mutatest2 --mode f           # every mutation at each location, the most thorough
 mutatest2 --parallel         # use all processors
 mutatest2 --jobs 2           # run 2 trials at the same time
 ```
@@ -292,8 +292,6 @@ to move on to the next location:
 | Mode | Moves on after | Use it to |
 | --- | --- | --- |
 | `s` (default) | the first mutation that survives | find weak places |
-| `d` | the first mutation that is detected | check that each place is tested at all |
-| `sd` | the first mutation | get a quick impression |
 | `f` | all mutations | get a full result |
 
 All modes also move on after an error, a timeout or an unknown result.
@@ -477,7 +475,7 @@ Put your options in a `[tool.mutatest2]` table in `pyproject.toml`, in the folde
 src = "shop"
 skip = ["ct", "bc"]
 exclude = ["shop/__init__.py", "shop/legacy.py"]
-mode = "sd"
+mode = "f"
 nlocations = 40
 testcmds = "pytest -q -m 'not slow'"
 parallel = true

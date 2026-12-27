@@ -63,14 +63,9 @@ class RunMode(NamedTuple):
     mode: str
 
     @property
-    def break_on_detection(self) -> bool:
-        """Whether to leave a location after a detected mutation."""
-        return self.mode in ["d", "sd"]
-
-    @property
     def break_on_survival(self) -> bool:
         """Whether to leave a location after a surviving mutation."""
-        return self.mode in ["s", "sd"]
+        return self.mode == "s"
 
     @property
     def break_on_error(self) -> bool:
@@ -221,7 +216,7 @@ def cli_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-m",
         "--mode",
-        choices=["f", "s", "d", "sd"],
+        choices=["f", "s"],
         default="s",
         help="Running modes, see the choice option descriptions below. (default: s)",
     )
@@ -426,9 +421,6 @@ def cli_epilog() -> str:
      - s: break on first SURVIVOR per mutated location e.g. if there is a single surviving mutation
           at a location move to the next location without further testing.
           This is the default mode.
-     - d: break on the first DETECTION per mutated location e.g. if there is a detected mutation on
-          at a location move to the next one.
-     - sd: break on the first SURVIVOR or DETECTION (fastest, and least thorough).
 
      The API for mutatest2.run.run_mutation_trials offers finer control over the
      run method beyond the CLI.
@@ -1160,7 +1152,6 @@ def main(args: argparse.Namespace) -> None:
             filter_codes=filter_codes,
             random_seed=saved.seed,
             reuse_trials=saved.keep,
-            break_on_detected=run_mode.break_on_detection,
             break_on_survival=run_mode.break_on_survival,
             break_on_error=run_mode.break_on_error and not earlier,
             break_on_unknown=run_mode.break_on_unknown and not earlier,

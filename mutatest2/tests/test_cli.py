@@ -46,20 +46,17 @@ def mock_TrialTimes() -> TrialTimes:
 
 
 @pytest.mark.parametrize(
-    "mode, bod, bos, boe, bou",
+    "mode, bos, boe, bou",
     [
-        ("f", False, False, True, True),
-        ("s", False, True, True, True),
-        ("d", True, False, True, True),
-        ("sd", True, True, True, True),
-        ("x", False, False, True, True),  # invalid entry defaults to same as 'f'
+        ("f", False, True, True),
+        ("s", True, True, True),
+        ("x", False, True, True),  # invalid entry defaults to same as 'f'
     ],
 )
-def test_RunMode(mode: str, bod: bool, bos: bool, boe: bool, bou: bool) -> None:
+def test_RunMode(mode: str, bos: bool, boe: bool, bou: bool) -> None:
     """Various run mode configurations based onv v0.1.0 settings."""
     result: RunMode = RunMode(mode)
 
-    assert result.break_on_detection == bod
     assert result.break_on_survival == bos
     assert result.break_on_error == boe
     assert result.break_on_unknown == bou
@@ -551,7 +548,7 @@ def test_number_of_locations(
     Path("source.py").write_text("a = 1 + 2\nb = 1 + 2\nc = 1 + 2\nd = 1 + 2\n")
     Path("pyproject.toml").write_text(f"[tool.mutatest2]\nnlocations = '{value}'\n")
     command: str = f'"{Path(sys.executable).as_posix()}" -c "import source; source.a // 3 or 1 / 0"'
-    options: list[str] = ["-s", "source.py", "-t", command, "--nocov", "-m", "sd", "-o", "r.rst"]
+    options: list[str] = ["-s", "source.py", "-t", command, "--nocov", "-o", "r.rst"]
 
     cli.main(cli.cli_args([*options, "--parallel"] if parallel else options))
 
@@ -933,7 +930,7 @@ SETTINGS: Final[st.SearchStrategy[dict[str, Any]]] = st.fixed_dictionaries(
         "only": CODES,
         "exclude": st.lists(WORDS),
         "keepenv": st.lists(WORDS),
-        "mode": st.sampled_from(["f", "s", "d", "sd"]),
+        "mode": st.sampled_from(["f", "s"]),
         "nlocations": st.integers(1, 1000),
         "timeout_factor": st.floats(1, 100),
         "output": WORDS,
@@ -1309,7 +1306,7 @@ def test_a_test_that_fails_on_its_own_makes_a_detection_flaky(
     Path("source.py").write_text("def add(a, b):\n    return a + b\n")
     Path("test_source.py").write_text("from pathlib import Path\n\nimport source\n\n\n" + tests)
     command: str = f'"{Path(sys.executable).as_posix()}" -m pytest -q'
-    arguments: list[str] = ["-s", "source.py", "-t", command, "-m", "d", "--nocov", *options]
+    arguments: list[str] = ["-s", "source.py", "-t", command, "--nocov", *options]
     # Selection has its own check of this kind, which would get in the way.
     arguments += ["--no-select"]
     caplog.set_level(logging.INFO)

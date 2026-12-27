@@ -133,7 +133,7 @@ def test_rerun_after_adding_a_test(folder: Path) -> None:
 
     (folder / "check.py").write_text("from source import add\n\nassert add(3, 2) == 5\n")
     # Whatever the mode says, every listed mutant runs.
-    cli.main(cli.cli_args(["--rerun", "report.json", *options, "-m", "sd"]))
+    cli.main(cli.cli_args(["--rerun", "report.json", *options, "-m", "s"]))
 
     second: dict[str, Any] = json.loads((folder / "report.json").read_text())
     assert sorted(r["mutation"] for r in second["results"]) == sorted(survivors)
