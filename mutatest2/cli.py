@@ -141,80 +141,40 @@ def percentage_of_locations(nlocations: int | str) -> float | None:
     return 100 if nlocations == "all" else float(nlocations.removesuffix("%"))
 
 
-class PositiveIntegerAction(argparse.Action):
-    """Custom action for ensuring positive integers in number of trials."""
-
-    def __call__(
-        self,
-        parser: argparse.ArgumentParser,
-        namespace: argparse.Namespace,
-        values: Any,
-        option_string: str | None = None,
-    ) -> None:
-        """Store the value, or stop with an error if it is not positive."""
-        if values <= 0:
-            parser.error(f"{option_string} must be a non-zero positive integer.")
-
-        setattr(namespace, self.dest, values)
-
-
-def get_constrained_float_action(
-    min_val: float | None = None, max_val: float | None = None
-) -> type[argparse.Action]:
-    """Create an argparse action that only accepts floats in a range.
+def positive_integer(text: str) -> int:
+    """Check the value of an option that needs a whole number above zero.
 
     Args:
-        min_val: the smallest value to accept, defaults to no limit
-        max_val: the largest value to accept, defaults to no limit
+        text: the value from the command line or the settings
 
     Returns:
-        The action class
+        The number
+
+    Raises:
+        ArgumentTypeError: if it is not such a number.
     """
-
-    class ConstrainedFloatAction(argparse.Action):
-        """Custom action for ensuring floats arguments meet these."""
-
-        def __call__(
-            self,
-            parser: argparse.ArgumentParser,
-            namespace: argparse.Namespace,
-            values: Any,
-            option_string: str | None = None,
-        ) -> None:
-            """Store the value, or stop with an error if it is out of range."""
-            if min_val is not None and values < min_val:
-                parser.error(f"{option_string} must be no smaller than {min_val}.")
-            if max_val is not None and values > max_val:
-                parser.error(f"{option_string} must be no greater than {max_val}.")
-
-            setattr(namespace, self.dest, values)
-
-    return ConstrainedFloatAction
+    with contextlib.suppress(ValueError):
+        if int(text) > 0:
+            return int(text)
+    raise argparse.ArgumentTypeError("must be a non-zero positive integer")
 
 
-class ValidCategoryAction(argparse.Action):
-    """Custom action to ensure only valid categories are used for only/skip listing."""
+def factor(text: str) -> float:
+    """Check the value of ``--timeout_factor``.
 
-    def __call__(
-        self,
-        parser: argparse.ArgumentParser,
-        namespace: argparse.Namespace,
-        values: Any,
-        option_string: str | None = None,
-    ) -> None:
-        """Store the categories, or stop with an error if one is not valid."""
-        if len(values) > 0:
-            valid_categories: set[str] = {
-                m.category for m in transformers.get_compatible_operation_sets()
-            }
-            values_set: set[str] = set(values)
+    Args:
+        text: the value from the command line or the settings
 
-            if not values_set.issubset(valid_categories):
-                parser.error(
-                    f"{option_string} must only hold valid categories. Use --help to see options."
-                )
+    Returns:
+        The number, which is 1 or more
 
-        setattr(namespace, self.dest, values)
+    Raises:
+        ArgumentTypeError: if it is not such a number.
+    """
+    with contextlib.suppress(ValueError):
+        if float(text) >= 1:
+            return float(text)
+    raise argparse.ArgumentTypeError("must be a number no smaller than 1")
 
 
 class SurvivingMutantException(Exception):
@@ -241,8 +201,7 @@ def cli_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-k",
         "--skip",
-        type=str,
-        action=ValidCategoryAction,
+        choices=sorted(transformers.CATEGORIES.values()),
         nargs="*",
         default=[],
         metavar="STR",
@@ -263,7 +222,6 @@ def cli_parser() -> argparse.ArgumentParser:
         "--mode",
         choices=["f", "s", "d", "sd"],
         default="s",
-        type=str,  # can't lambda format this to RunMode because of choices
         help="Running modes, see the choice option descriptions below. (default: s)",
     )
     parser.add_argument(
@@ -292,8 +250,7 @@ def cli_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-r",
         "--rseed",
-        type=int,
-        action=PositiveIntegerAction,
+        type=positive_integer,
         metavar="INT",
         help="Random seed to use for sample selection.",
     )
@@ -321,8 +278,7 @@ def cli_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-y",
         "--only",
-        type=str,
-        action=ValidCategoryAction,
+        choices=sorted(transformers.CATEGORIES.values()),
         nargs="*",
         default=[],
         metavar="STR",
@@ -331,8 +287,7 @@ def cli_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-x",
         "--exception",
-        type=int,
-        action=PositiveIntegerAction,
+        type=positive_integer,
         metavar="INT",
         help="Count of survivors to raise Mutation Exception for system exit.",
     )
@@ -378,8 +333,7 @@ def cli_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-j",
         "--jobs",
-        type=int,
-        action=PositiveIntegerAction,
+        type=positive_integer,
         default=None,
         metavar="INT",
         help=(
@@ -410,9 +364,8 @@ def cli_parser() -> argparse.ArgumentParser:
         "clean trial running time then that mutation trial is aborted and "
         "logged as a timeout.",
         default=5,
-        type=float,
+        type=factor,
         metavar="FLOAT > 1",
-        action=get_constrained_float_action(min_val=1, max_val=None),
     )
 
     return parser
