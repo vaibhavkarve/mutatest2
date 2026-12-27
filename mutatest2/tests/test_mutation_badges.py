@@ -31,14 +31,14 @@ def test_badges_of_a_full_run(share: float, message: str, color: str, tmp_path: 
         "mutation_coverage": share,
         "locations_checked": 100,
     }
-    report.write_text(json.dumps({"metrics": metrics}))
+    report.write_text(json.dumps({"metrics": metrics, "version": "7.1.0"}))
 
     runpy.run_path(str(SCRIPT))["main"]([str(report), str(tmp_path / "badges")])
 
     badge: dict[str, Any] = json.loads((tmp_path / "badges/mutation-coverage.json").read_text())
     assert (badge["label"], badge["message"], badge["color"]) == (
         "mutation coverage",
-        message,
+        f"{message} at 7.1.0",
         color,
     )
     assert (tmp_path / "badges/locations-checked.json").exists()
@@ -50,4 +50,4 @@ def test_no_badge_for_an_estimate(estimate: bool, share: float | None) -> None:
     metrics: dict[str, Any] = {"estimate": estimate, "mutation_coverage": share}
 
     with pytest.raises(ValueError, match="full run"):
-        runpy.run_path(str(SCRIPT))["badges"](metrics)
+        runpy.run_path(str(SCRIPT))["badges"](metrics, "7.1.0")
