@@ -666,12 +666,39 @@ def test_mutated_line_of_a_location_that_is_gone() -> None:
     assert mutated_line(b"x = 1", LocIndex("BinOp", 1, 4, ast.Add, 1, 9), ast.Sub) is None
 
 
-def test_mutated_line_that_would_not_be_code() -> None:
-    """A complex number in a pattern can only be a sum or a difference."""
-    source: bytes = b"match x:\n    case 1 + 2j:\n        pass"
-    location: LocIndex = LocIndex("BinOp", 2, 9, ast.Add, 2, 15)
+def test_mutated_line_that_can_not_be_rewritten_in_place() -> None:
+    """An f-string such as ``f"{a + b = }"`` also holds the text of the expression."""
+    source: bytes = b'x = f"{a + b = }"'
+    mast: MutateAST = MutateAST(readonly=True)
+    mast.visit(ast.parse(source))
+    location: LocIndex
+    [location] = mast.locs
 
-    assert mutated_line(source, location, ast.Mult) == "1 * 2j"
+    assert mutated_line(source, location, ast.Sub) == "a - b"
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    ["1 + 2j", "-1 - 2j", "{1 + 2j: _}", "[1 + 2j, *_]", "Point(x=1 + 2j)", "1 + 2j | 3"],
+)
+def test_complex_numbers_in_patterns_are_not_mutated(pattern: str) -> None:
+    source: str = f"match value:\n    case {pattern}:\n        x = a + b\n"
+    mast: MutateAST = MutateAST(readonly=True)
+
+    mast.visit(ast.parse(source))
+
+    # Only the code of the case is.
+    assert [location.lineno for location in mast.locs] == [3]
+
+
+def test_patterns_within_a_mapping_are_visited() -> None:
+    """The keys are left alone, but the guard and the code below are not."""
+    source: str = "match value:\n    case {1 + 2j: [_, *_]} if a and b:\n        pass\n"
+    mast: MutateAST = MutateAST(readonly=True)
+
+    mast.visit(ast.parse(source))
+
+    assert [location.ast_class for location in mast.locs] == ["BoolOp"]
 
 
 @pytest.mark.parametrize(

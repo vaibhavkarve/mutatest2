@@ -438,6 +438,19 @@ class MutateAST(ast.NodeTransformer):
         """Skip type parameters such as ``T: int | str``, which are new in Python 3.12."""
         return node
 
+    def visit_MatchValue(self, node: ast.MatchValue) -> ast.AST:
+        """Skip the value of a pattern such as ``case 1 + 2j``.
+
+        A pattern may only hold literals and names with dots. The one operation among these is the
+        sum of a complex number, which Python doesn't compile with another operator.
+        """
+        return node
+
+    def visit_MatchMapping(self, node: ast.MatchMapping) -> ast.AST:
+        """Visit the patterns of the values of a mapping pattern, but not the keys."""
+        node.patterns = [self.visit(pattern) for pattern in node.patterns]
+        return node
+
     def visit_Call(self, node: ast.Call) -> ast.AST:
         """Skip calls that only log. Tests rarely check log messages, and few should."""
         return node if is_logging_call(node) else self.generic_visit(node)
