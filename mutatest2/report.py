@@ -33,6 +33,7 @@ class DisplayResults(NamedTuple):
     detected: str
     tests: str = ""
     flaky: str = ""
+    memory: str = ""
 
 
 def get_reported_results(trial_results: list[MutantTrialResult], status: str) -> ReportedMutants:
@@ -175,6 +176,7 @@ def analyze_mutant_trials(
             survived=colored.get("SURVIVED", ""),
             tests=display_tests,
             flaky=colored.get("FLAKY", ""),
+            memory=colored.get("MEMORY", ""),
         ),
     )
 

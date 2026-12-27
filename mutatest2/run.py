@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import uuid
 from collections.abc import Callable, Collection, Generator, Mapping
 from contextvars import ContextVar
@@ -50,6 +51,12 @@ MULTI_PROC_TIMEOUT_BUFFER: Final[int] = 10  # seconds
 # Return code of a trial that ran out of time. No command can exit with this number: exit codes are
 # not negative, and a command stopped by a signal gives minus the number of the signal.
 TIMEOUT_RETURN_CODE: Final[int] = -1000
+# Return code of a trial that was stopped because it used too much memory. Likewise not a real one.
+MEMORY_RETURN_CODE: Final[int] = -1001
+
+# Where Linux lists the processes, and how often the memory of a trial is added up.
+PROC: Final[Path] = Path("/proc")
+MEMORY_CHECK_SECONDS: Final[float] = 0.05
 
 # location of the cache folders of the trials
 PARALLEL_PYCACHE_DIR: Final[Path] = Path(".mutatest2_cache")
@@ -76,6 +83,8 @@ class Config:
     break_on_timeout: bool = False
     ignore_coverage: bool = False
     max_runtime: float = 10
+    # Stop a trial whose processes use more memory than this, in MiB. Only on Linux.
+    max_memory: int | None = None
     # The cache that every trial starts with. If None, run the unchanged tests to fill one.
     warm_cache: Path | None = None
     # How many trials run at the same time. If None, one for each available processor.
@@ -112,6 +121,7 @@ class StatusStyle(NamedTuple):
 STATUSES: Final[dict[str, StatusStyle]] = {
     "SURVIVED": StatusStyle("red", "break_on_survival"),
     "TIMEOUT": StatusStyle("yellow", "break_on_timeout"),
+    "MEMORY": StatusStyle("yellow", "break_on_timeout"),
     "DETECTED": StatusStyle("green", "break_on_detected"),
     "FLAKY": StatusStyle("yellow"),
     "ERROR": StatusStyle("yellow", "break_on_error"),
@@ -141,6 +151,7 @@ class MutantTrialResult(NamedTuple):
             4: "ERROR",
             5: "ERROR",
             TIMEOUT_RETURN_CODE: "TIMEOUT",
+            MEMORY_RETURN_CODE: "MEMORY",
         }
         return trial_status.get(self.return_code, "UNKNOWN")
 
@@ -223,8 +234,56 @@ def capture_output(log_level: int) -> bool:
 ####################################################################################################
 
 
+def memory_used(group: int, proc: Path = PROC) -> int:
+    """Add up the memory that the processes of a process group hold.
+
+    Args:
+        group: the number of the process group
+        proc: the folder where Linux lists the processes
+
+    Returns:
+        The bytes that are in memory. Memory that processes share counts for each of them.
+    """
+    pages: int = 0
+    stat: Path
+    for stat in proc.glob("[0-9]*/stat"):
+        # A process can end at any time.
+        with contextlib.suppress(OSError):
+            # The fields after the name, which is in brackets and may hold spaces.
+            fields: list[bytes] = stat.read_bytes().rpartition(b")")[2].split()
+            if int(fields[2]) == group:
+                pages += int(fields[21])
+    return pages * os.sysconf("SC_PAGE_SIZE")
+
+
+def wait_within_memory(
+    process: subprocess.Popen[bytes], timeout: float, max_memory: int
+) -> int | None:
+    """Wait for a command, as long as its processes don't use too much memory.
+
+    Args:
+        process: the command, which leads a process group of its own
+        timeout: seconds to wait
+        max_memory: the limit for all processes of the group together, in MiB
+
+    Returns:
+        The return code, None if the command took too long, or ``MEMORY_RETURN_CODE``. The command
+        still runs in the last two cases.
+    """
+    end: float = time.monotonic() + timeout
+    while time.monotonic() < end:
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            return process.wait(MEMORY_CHECK_SECONDS)
+        if memory_used(process.pid) > max_memory * 1024 * 1024:
+            return MEMORY_RETURN_CODE
+    return None
+
+
 def run_with_timeout(
-    cmds: list[str], timeout: float, env: Mapping[str, str] | None = None
+    cmds: list[str],
+    timeout: float,
+    env: Mapping[str, str] | None = None,
+    max_memory: int | None = None,
 ) -> int | None:
     """Run a command, and if it takes too long stop it and everything that it started.
 
@@ -235,9 +294,10 @@ def run_with_timeout(
         cmds: the command
         timeout: seconds to wait for the command
         env: environment variables for the command, or None for those of this process
+        max_memory: stop the command if it and what it started use more MiB than this
 
     Returns:
-        The return code, or None if the command took too long.
+        The return code, None if the command took too long, or ``MEMORY_RETURN_CODE``.
     """
     output: int | None = subprocess.DEVNULL if capture_output(LOGGER.getEffectiveLevel()) else None
     process: subprocess.Popen[bytes] = subprocess.Popen(
@@ -245,7 +305,9 @@ def run_with_timeout(
     )
     try:
         STOPPING.add_command(process)
-        return process.wait(timeout)
+        if max_memory is None:
+            return process.wait(timeout)
+        return wait_within_memory(process, timeout, max_memory)
     except subprocess.TimeoutExpired:
         return None
     finally:
@@ -695,6 +757,34 @@ def check_mutants_are_loaded(src_loc: Path, test_cmds: list[str], config: Config
         )
 
 
+def check_memory_limit(test_cmds: list[str], config: Config) -> None:
+    """Check that the unchanged tests stay within the memory limit of the trials.
+
+    Args:
+        test_cmds: the test commands to execute
+        config: the running config object
+
+    Returns:
+        None
+
+    Raises:
+        BaselineTestException: if they use more, which would make every mutant look the same.
+    """
+    if config.max_memory is None:
+        return
+    with STOPPING.after_trial(), keep_coverage_file():
+        return_code: int | None = run_with_timeout(
+            test_cmds,
+            config.max_runtime + MULTI_PROC_TIMEOUT_BUFFER,
+            max_memory=config.max_memory,
+        )
+    if return_code == MEMORY_RETURN_CODE:
+        raise BaselineTestException(
+            f"The unchanged tests use more than {config.max_memory} MiB of memory, so every trial "
+            "would go over the limit. Raise --max-memory."
+        )
+
+
 ####################################################################################################
 # MUTATION SAMPLE GENERATION
 ####################################################################################################
@@ -940,6 +1030,7 @@ def create_mutation_run_trial(
     max_runtime: float,
     warm_cache: Path | None = None,
     buffer: float = 0,
+    max_memory: int | None = None,
 ) -> MutantTrialResult:
     """Run a single mutation trial.
 
@@ -955,6 +1046,7 @@ def create_mutation_run_trial(
         warm_cache: a folder with cache files of unchanged code, so that Python doesn't have to
             compile it again for this trial. Nothing in the folder is changed.
         buffer: more seconds for the timeout, for trials that run at the same time as others
+        max_memory: the limit for the memory of the trial, in MiB
 
     Returns:
         MutantTrialResult
@@ -993,7 +1085,7 @@ def create_mutation_run_trial(
                 mode=mutant.mode,
             )
             return_code: int | None = run_with_timeout(
-                test_cmds, timeout=max_runtime + buffer, env=copy_env
+                test_cmds, timeout=max_runtime + buffer, env=copy_env, max_memory=max_memory
             )
         finally:
             LOGGER.debug("Removing parallel cache file: %s", parallel_cache.parts[-1])
@@ -1276,6 +1368,7 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
     trial_runner: TRIAL_RUNNER_TYPE = functools.partial(
         create_mutation_run_trial,
         warm_cache=clean_cache,
+        max_memory=config.max_memory,
         # Trials that share the processors can take longer than one alone.
         buffer=MULTI_PROC_TIMEOUT_BUFFER if workers > 1 else 0,
     )

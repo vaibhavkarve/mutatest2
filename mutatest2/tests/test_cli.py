@@ -23,7 +23,7 @@ from freezegun import freeze_time
 from hypothesis import given
 
 import mutatest2.cli
-from mutatest2 import cli, selection
+from mutatest2 import cli, run, selection
 from mutatest2.cli import RunMode, SurvivingMutantException, TrialTimes
 from mutatest2.run import (
     BaselineTestException,
@@ -1423,3 +1423,34 @@ def test_older_settings_files_are_not_read(
     monkeypatch.chdir(tmp_path)
     Path(file).write_text("[mutatest2]\nmode = f\n")
     assert cli.cli_args([]).mode == "s"
+
+
+def test_max_memory_needs_linux(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(run, "PROC", tmp_path / "proc")
+
+    with pytest.raises(SystemExit, match="needs Linux"):
+        cli.main(cli.cli_args(["--max-memory", "100"]))
+
+
+@pytest.mark.slow
+def test_runaway_mutant_is_stopped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A mutant that allocates without end gets a status of its own."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "source.py").write_text(
+        "def build(grow):\n"
+        "    if grow:\n"
+        "        return []\n"
+        "    data = []\n"
+        "    while True:\n"
+        "        data.append(bytearray(10_000_000))\n"
+    )
+    (tmp_path / "check.py").write_text("from source import build\n\nassert build(True) == []\n")
+
+    cli.main(
+        cli.cli_args(
+            ["-s", "source.py", "-t", "python check.py", "-n", "all", "-m", "f"]
+            + ["--max-memory", "300", "--timeout_factor", "100", "-o", "report.rst"]
+        )
+    )
+
+    assert " - MEMORY: 1\n" in (tmp_path / "report.rst").read_text()

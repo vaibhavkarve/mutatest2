@@ -359,6 +359,12 @@ def cli_parser() -> argparse.ArgumentParser:
         help="Environment variable to keep with --cleanenv, multiple entries supported.",
     )
     parser.add_argument(
+        "--max-memory",
+        type=positive_integer,
+        metavar="MIB",
+        help="Stop a trial whose processes use more memory than this together. Only on Linux.",
+    )
+    parser.add_argument(
         "--timeout_factor",
         help="If a mutation trial running time is beyond this factor multiplied by the "
         "clean trial running time then that mutation trial is aborted and "
@@ -974,6 +980,7 @@ def saved_results(args: argparse.Namespace, src_loc: Path) -> resume.SavedResult
         "select": args.select,
         "all_failures": args.all_failures,
         "recheck": args.recheck,
+        "max_memory": args.max_memory,
     }
     mark: str = resume.fingerprint([Path.cwd(), src_loc], options)
     saved: resume.SavedResults = resume.SavedResults(mark, args.rseed, args.resume)
@@ -1030,6 +1037,8 @@ def main(args: argparse.Namespace) -> None:
     """
     if args.all_failures and args.select:
         sys.exit("--all-failures runs all tests, so it can't be used with --select.")
+    if args.max_memory and not run.PROC.is_dir():
+        sys.exit("--max-memory needs Linux.")
     src_loc: Path = get_src_location(args.src)
 
     # set the logging level based on the debug and quiet flags in args
@@ -1101,6 +1110,7 @@ def main(args: argparse.Namespace) -> None:
             ignore_coverage=args.nocov,
             max_runtime=args.timeout_factor * clean_runtime.total_seconds(),
             workers=workers,
+            max_memory=args.max_memory,
             warm_cache=warm_cache,
             select_tests=args.select,
             recheck=args.recheck,
@@ -1110,6 +1120,7 @@ def main(args: argparse.Namespace) -> None:
             show_output=not args.quiet,
         )
 
+        run.check_memory_limit(args.testcmds, config)
         run.check_mutants_are_loaded(src_loc=src_loc, test_cmds=args.testcmds, config=config)
 
         with run.keep_coverage_file():
@@ -1178,6 +1189,8 @@ def report_results(
     LOGGER.info("Detected mutations:%s\n", display_results.detected)
     LOGGER.info("Timedout mutations:%s\n", display_results.timedout)
     LOGGER.info("Surviving mutations:%s\n", display_results.survived)
+    if display_results.memory:
+        LOGGER.info("Stopped for using too much memory:%s\n", display_results.memory)
     if display_results.flaky:
         LOGGER.info("Flaky detections:%s\n", display_results.flaky)
     if display_results.tests:
