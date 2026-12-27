@@ -17,7 +17,6 @@ from contextvars import Token
 from datetime import timedelta
 from io import StringIO
 from pathlib import Path
-from subprocess import CompletedProcess
 from typing import Any, Final, TextIO
 from unittest import mock
 
@@ -103,7 +102,7 @@ def skip_clean_trial(monkeypatch: pytest.MonkeyPatch) -> None:
     def make_folder(cache_folder: Path, *args: object) -> None:
         cache_folder.mkdir(parents=True)
 
-    monkeypatch.setattr(run, "parallel_clean_trial", make_folder)
+    monkeypatch.setattr(run, "clean_trial", make_folder)
 
 
 @pytest.mark.parametrize("returncode, expected_status", RETURN_CODE_MAPPINGS)
@@ -311,30 +310,22 @@ def test_create_mutation_and_run_trial(
     assert trial.status == expected_status
 
 
-@pytest.mark.parametrize("returncode", [1, -9])
-def test_clean_trial_exception(
-    binop_file: Path, monkeypatch: pytest.MonkeyPatch, returncode: int
-) -> None:
-    """Ensure clean trial raises a BaselineTestException on non-zero returncode"""
+@pytest.mark.parametrize("show_output", [False, True])
+def test_clean_trial_exception(show_output: bool, change_to_tmp: None) -> None:
+    """Tests that fail in any case are not blamed on the trials."""
+    command: list[str] = [sys.executable, "-c", "raise SystemExit(3)"]
+    detail: str = "The command was" if show_output else "without --quiet"
 
-    def mock_subprocess_run(*args: object, **kwargs: object) -> CompletedProcess[str]:
-        return CompletedProcess(args="pytest", returncode=returncode)
+    error: pytest.ExceptionInfo[BaselineTestException]
+    with pytest.raises(BaselineTestException, match=r"any mutation \(exit code 3\)") as error:
+        run.clean_trial(Path("first"), command, show_output, copies=2)
 
-    monkeypatch.setattr(subprocess, "run", mock_subprocess_run)
-
-    with pytest.raises(BaselineTestException, match=rf"exit code {returncode}\b"):
-        run.clean_trial(binop_file.parent, ["pytest"])
+    assert detail in str(error.value)
 
 
-def test_clean_trial_timedelta(binop_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_clean_trial_timedelta(change_to_tmp: None) -> None:
     """Clean trial results in a timedelta object."""
-
-    def mock_subprocess_run(*args: object, **kwargs: object) -> CompletedProcess[str]:
-        return CompletedProcess(args="pytest", returncode=0)
-
-    monkeypatch.setattr(subprocess, "run", mock_subprocess_run)
-
-    result: timedelta = run.clean_trial(binop_file.parent, ["pytest"])
+    result: timedelta = run.clean_trial(Path("first"), [sys.executable, "-c", ""])
     assert isinstance(result, timedelta)
 
 
@@ -1271,12 +1262,15 @@ def test_output_of_the_copy_that_failed_is_shown(
     caplog.set_level("INFO", logger="mutatest2.run")
     code: str = """
 import os, sys
-first = os.environ["PYTHONPYCACHEPREFIX"].endswith("first")
+prefix = os.environ.get("PYTHONPYCACHEPREFIX")
+if not prefix:
+    sys.exit(0)  # The run as usual, after a failure.
+first = prefix.endswith("first")
 print("first" if first else "second")
 sys.exit(0 if first else 3)
 """
     with pytest.raises(BaselineTestException, match="2 copies"):
-        run.parallel_clean_trial(Path("first"), [sys.executable, "-c", code], show_output, 2)
+        run.clean_trial(Path("first"), [sys.executable, "-c", code], show_output, 2)
     assert capfd.readouterr().out.split() == ["first"] * show_output
     assert ("second" in caplog.text) == show_output
 
@@ -1305,7 +1299,7 @@ def test_message_when_several_copies_need_the_default_cache(change_to_tmp: None)
     """One copy alone fails too, so the message doesn't say that the tests disturb each other."""
     code: str = "import sys; sys.exit(5 if sys.pycache_prefix else 0)"
     with pytest.raises(BaselineTestException, match=r"of a trial \(exit code 5\)"):
-        run.parallel_clean_trial(Path("first"), [sys.executable, "-c", code], False, 2)
+        run.clean_trial(Path("first"), [sys.executable, "-c", code], False, 2)
 
 
 @pytest.mark.usefixtures("default_pycache")
