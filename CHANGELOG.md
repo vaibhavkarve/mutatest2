@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 7.1.1 (2026-12-27)
+
+- ci: run the mutation badges by hand only, and name the measured version ([#177](https://github.com/vaibhavkarve/mutatest2/pull/177)).
+
 ### 7.1.0 (2026-12-27)
 
 The reports end with two figures that sum up a run, and the JSON report has them in `metrics`.
