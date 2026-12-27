@@ -315,7 +315,7 @@ It counts only the processors that mutatest2 may use, which can be fewer than th
 a container. If the trials need a lot of memory or slow each other down, choose a smaller number with
 `--jobs`. `--jobs 1` runs them one by one, even if the settings turn on `parallel`.
 
-There are color codes only in a terminal, so a log in a file stays readable. `--no-color` or the variable
+There are color codes only in a terminal, so a log in a file stays readable. The variable
 [`NO_COLOR`](https://no-color.org) turns them off in a terminal too.
 
 A progress bar shows how many locations are finished and about how long the rest will take. It goes to

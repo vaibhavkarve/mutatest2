@@ -10,7 +10,6 @@ import os
 import sys
 import tempfile
 from collections.abc import Callable
-from contextvars import ContextVar
 from datetime import timedelta
 from pathlib import Path
 from textwrap import dedent
@@ -585,21 +584,6 @@ def test_report_format_follows_the_name_of_the_file(
         assert len(report["results"]) == 5
     else:
         assert text.startswith("mutatest2 diagnostic summary")
-
-
-@pytest.mark.parametrize("options, allowed", [([], True), (["--no-color"], False)])
-def test_no_color_option(
-    options: list[str], allowed: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    Path("source.py").touch()
-    monkeypatch.setattr(cli.run, "first_test_run", mock.Mock(side_effect=BaselineTestException))
-    monkeypatch.setattr(cli.run, "COLOR", ContextVar("COLOR", default=None))
-
-    with pytest.raises(BaselineTestException):
-        cli.main(cli.cli_args(["-s", "source.py", *options], search_config_files=False))
-
-    assert cli.run.COLOR.get() is allowed
 
 
 @pytest.mark.parametrize("options, spread", [([], False), (["--spread"], True)])
@@ -1474,9 +1458,9 @@ def test_older_settings_files_are_not_read(
 def test_settings_with_dashes(tmp_path: Path) -> None:
     """The name of a setting is the long name of its option, also if that has dashes."""
     pyproject: Path = tmp_path / "pyproject.toml"
-    pyproject.write_text("[tool.mutatest2]\nall-failures = true\nno-color = true\n")
+    pyproject.write_text("[tool.mutatest2]\nskip-likely-equivalent = true\nmax-memory = 5\n")
 
-    assert cli.read_pyproject(pyproject) == {"all_failures": True, "no_color": True}
+    assert cli.read_pyproject(pyproject) == {"skip_likely_equivalent": True, "max_memory": 5}
 
 
 def test_max_memory_needs_linux(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

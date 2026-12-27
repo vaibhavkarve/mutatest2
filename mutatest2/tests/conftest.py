@@ -151,7 +151,6 @@ class MockArgs(argparse.Namespace):
     mode: str | None
     nlocations: int | None
     spread: bool
-    no_color: bool
     jobs: int | None
     output: Path
     rseed: int | None
@@ -193,7 +192,6 @@ def mock_args(tmp_path_factory: pytest.TempPathFactory, binop_file: Path) -> Moc
         mode="s",
         nlocations=10,
         spread=False,
-        no_color=False,
         jobs=None,
         output=folder / "mock_mutation_report.rst",
         rseed=314,

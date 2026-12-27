@@ -13,7 +13,6 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
-from contextvars import Token
 from datetime import timedelta
 from io import StringIO
 from pathlib import Path
@@ -828,32 +827,18 @@ def test_colorize_output_invariant_valid(color: str, o: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "terminal, variable, allowed, colored",
-    [
-        (True, None, True, True),
-        (True, "", True, True),
-        (True, "1", True, False),
-        (True, None, False, False),
-        (False, None, True, False),
-    ],
-    ids=["terminal", "empty NO_COLOR", "NO_COLOR", "--no-color", "file"],
+    "terminal, variable, colored",
+    [(True, None, True), (True, "", True), (True, "1", False), (False, None, False)],
+    ids=["terminal", "empty NO_COLOR", "NO_COLOR", "file"],
 )
 def test_colors_only_for_a_terminal(
-    terminal: bool,
-    variable: str | None,
-    allowed: bool,
-    colored: bool,
-    monkeypatch: pytest.MonkeyPatch,
+    terminal: bool, variable: str | None, colored: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("NO_COLOR", raising=False)
     if variable is not None:
         monkeypatch.setenv("NO_COLOR", variable)
     monkeypatch.setattr(sys.stdout, "isatty", lambda: terminal)
-    token: Token[bool] = run.COLOR.set(allowed)
-    try:
-        assert (run.colorize_output("a", "red") != "a") == colored
-    finally:
-        run.COLOR.reset(token)
+    assert (run.colorize_output("a", "red") != "a") == colored
 
 
 ####################################################################################################
