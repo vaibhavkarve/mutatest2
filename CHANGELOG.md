@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 6.1.1 (2026-12-27)
+
+- fix: leave complex numbers in patterns alone.
+
 ### 6.1.0 (2026-12-27)
 
 The text report changes in this version: survivors are listed by line.
