@@ -167,6 +167,7 @@ def test_json_report(mock_results_summary: ResultsSummary) -> None:
         "category": "bn",
         "original": "+",
         "mutation": "*",
+        "source": "",
         "status": "SURVIVED",
         "reason": "",
         "failed_tests": [],

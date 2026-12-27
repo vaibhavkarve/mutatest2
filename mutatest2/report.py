@@ -271,7 +271,8 @@ def json_report(
     Returns:
         The JSON text. ``results`` has one entry for each trial, with the file as the text report
         names it, lines counted from 1, columns from 0, the ``category`` that ``--only`` and
-        ``--skip`` take, the ``status``, and the ``failed_tests`` if their names are known.
+        ``--skip`` take, the ``source`` line, the ``status``, and the ``failed_tests`` if their
+        names are known.
     """
     results: list[dict[str, str | int | list[str] | None]] = []
     trial: MutantTrialResult
@@ -287,6 +288,9 @@ def json_report(
                 "category": CATEGORIES.get(location.ast_class, location.ast_class),
                 "original": original_code(location),
                 "mutation": as_code(trial.mutant.mutation),
+                "source": linecache.getline(
+                    str(trial.mutant.src_file.resolve()), location.lineno
+                ).rstrip(),
                 "status": trial.status,
                 "reason": trial.reason,
                 "failed_tests": list(trial.failed_tests),

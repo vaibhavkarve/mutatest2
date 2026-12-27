@@ -6,6 +6,7 @@ parameters for the full trial suite. Sampling functions are defined here as well
 """
 
 import contextlib
+import dataclasses
 import functools
 import itertools
 import logging
@@ -62,6 +63,12 @@ class Config:
     n_locations: int = 0
     # Whether to take the sample from every file in turn.
     spread: bool = False
+    # Finds the mutations to try, by location. Without it, a random sample is taken.
+    select_mutants: Callable[[GenomeGroup], Mapping[GenomeGroupTarget, Collection[Any]]] | None = (
+        None
+    )
+    # The mutations to try at each location. run_mutation_trials sets this from select_mutants.
+    only_mutations: Mapping[GenomeGroupTarget, Collection[Any]] | None = None
     # Whether a comparison gets all of its replacements, and not only two.
     all_replacements: bool = False
     # The percentage of all locations to mutate, which replaces n_locations.
@@ -1073,6 +1080,8 @@ def mutation_sample_dispatch(
     mutant_operations: set[Any] = get_mutations_for_target(ggrp_target.loc_idx)
     if not config.all_replacements and ggrp_target.loc_idx.ast_class == "Compare":
         mutant_operations &= FEWER_COMPARISONS[ggrp_target.loc_idx.op_type]
+    if config.only_mutations is not None:
+        mutant_operations &= set(config.only_mutations.get(ggrp_target, ()))
 
     LOGGER.debug("MUTATION OPS: %s", mutant_operations)
     LOGGER.debug("MUTATION: %s", ggrp_target.loc_idx)
@@ -1265,11 +1274,23 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
     # Sample setup
     LOGGER.info("Setting random.seed to: %s", config.random_seed)
     random.seed(a=config.random_seed)
-    sample_space: list[GenomeGroupTarget] = get_sample(ggrp, config.ignore_coverage)
-    LOGGER.info("Total sample space size: %s", len(sample_space))
-    mutation_sample: list[GenomeGroupTarget] = get_mutation_sample_locations(
-        sample_space, locations_to_draw(len(sample_space), config), config.spread
-    )
+    sample_space: list[GenomeGroupTarget]
+    mutation_sample: list[GenomeGroupTarget]
+    if config.select_mutants:
+        # These run whether the coverage file has them or not, which may be older than the tests.
+        chosen: Mapping[GenomeGroupTarget, Collection[Any]] = config.select_mutants(ggrp)
+        config = dataclasses.replace(config, only_mutations=chosen, all_replacements=True)
+        sample_space = mutation_sample = sorted(
+            chosen,
+            key=lambda t: (t.source_path, t.loc_idx.lineno, t.loc_idx.col_offset, str(t)),
+        )
+        LOGGER.info("Running the chosen mutants of %s locations.", len(mutation_sample))
+    else:
+        sample_space = get_sample(ggrp, config.ignore_coverage)
+        LOGGER.info("Total sample space size: %s", len(sample_space))
+        mutation_sample = get_mutation_sample_locations(
+            sample_space, locations_to_draw(len(sample_space), config), config.spread
+        )
 
     clean_cache: Path = config.warm_cache or PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
     workers: int = config.workers or available_processors()
