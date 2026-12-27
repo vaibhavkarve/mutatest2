@@ -502,7 +502,7 @@ def test_clean_environment_hides_variables_from_the_tests(
         "PATH": os.environ["PATH"],
     }
     command: str = f'"{Path(sys.executable).as_posix()}" command.py'
-    with mock.patch.dict(os.environ, environment):  # Restores all variables afterwards.
+    with mock.patch.dict(os.environ, environment):  # Restores all variables afterward.
         cli.main(cli.cli_args(["-s", "source.py", "-t", command, "-n", "1", *options]))
 
     runs: list[set[str]] = [

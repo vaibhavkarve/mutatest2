@@ -481,7 +481,7 @@ def clean_trial(
     detected. If the tests fail, they run once more as usual, to tell whether that is the reason.
 
     Args:
-        cache_folder: the folder to use for the cache, which is created if needed. Afterwards it
+        cache_folder: the folder to use for the cache, which is created if needed. Afterward it
             holds the cache files of all code that the tests import.
         test_cmds: test running commands for subprocess.run()
         show_output: whether to show what the tests print
@@ -944,7 +944,7 @@ def create_mutation_run_trial(
     """Run a single mutation trial.
 
     The mutant goes into a cache folder that only this trial uses, never next to the source. The
-    folder is removed afterwards.
+    folder is removed afterward.
 
     Args:
         genome: the genome to mutate
