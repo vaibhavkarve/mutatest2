@@ -1,3 +1,4 @@
+import ast
 import json
 from pathlib import Path
 from typing import Any
@@ -55,6 +56,18 @@ def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         (SOURCE.replace("a + b", "a - b"), saved(), None),
         (SOURCE, saved(file="gone.py"), None),
         (SOURCE, saved(mutation="??"), None),
+        # Every candidate comes before the saved place.
+        (SOURCE + SOURCE.replace("add", "also"), saved(line=20, end_line=20), None),
+        (SOURCE.replace("a + b", "a + a"), saved(), None),
+        ("import os\n" + SOURCE.replace("a + b", "a + a"), saved(), None),
+        (SOURCE.replace("a + b", "a * b"), saved(source=None), None),
+        (SOURCE.replace("a + b", "a - b"), saved(source=None), None),
+        # The last line of a file, without a newline at its end.
+        (
+            SOURCE.rstrip("\n"),
+            saved(line=6, end_line=6, original="*", mutation="+", source="    return a * 2"),
+            6,
+        ),
     ],
     ids=[
         "unchanged",
@@ -67,6 +80,12 @@ def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "other operation",
         "other file",
         "unknown mutation",
+        "all before",
+        "changed in place",
+        "changed and moved",
+        "old report, now a product",
+        "old report, now a difference",
+        "last line",
     ],
 )
 def test_find_mutants(folder: Path, code: str, mutant: rerun.SavedMutant, line: int | None) -> None:
@@ -105,6 +124,7 @@ def test_rerun_without_anything_to_run(folder: Path, content: str | None, messag
 def test_rerun_after_adding_a_test(folder: Path) -> None:
     """Only the survivors run again, also with --src taken from the report."""
     (folder / "check.py").write_text("from source import add\n\nassert add(1, 0) == 1\n")
+    (folder / "source.py").write_text(f"{SOURCE}\n\ndef positive(a):\n    return a > 0\n")
     options: list[str] = ["-t", "python check.py", "-n", "all", "-m", "f", "-o", "report.json"]
     cli.main(cli.cli_args(["-s", "source.py", *options]))
     first: dict[str, Any] = json.loads((folder / "report.json").read_text())
@@ -112,7 +132,8 @@ def test_rerun_after_adding_a_test(folder: Path) -> None:
     assert "-" in survivors
 
     (folder / "check.py").write_text("from source import add\n\nassert add(3, 2) == 5\n")
-    cli.main(cli.cli_args(["--rerun", "report.json", *options]))
+    # Whatever the mode says, every listed mutant runs.
+    cli.main(cli.cli_args(["--rerun", "report.json", *options, "-m", "sd"]))
 
     second: dict[str, Any] = json.loads((folder / "report.json").read_text())
     assert sorted(r["mutation"] for r in second["results"]) == sorted(survivors)
@@ -121,12 +142,40 @@ def test_rerun_after_adding_a_test(folder: Path) -> None:
         r["mutation"]: r["status"] for r in second["results"] if r["line"] == 2
     }
     assert statuses["-"] == "DETECTED"
+    # A comparison has more replacements than a run without --mode f tries.
+    assert len([r for r in second["results"] if r["original"] == ">"]) == 5
 
     # A survivor whose line has changed is listed.
-    (folder / "source.py").write_text(SOURCE.replace("a * 2", "2 * a"))
+    text: str = (folder / "source.py").read_text()
+    (folder / "source.py").write_text(text.replace("a * 2", "2 * a"))
     last: list[str] = ["--rerun", "report.json", "-s", "source.py", "-t", "python check.py"]
     cli.main(cli.cli_args([*last, "-o", "last.rst"]))
 
     assert (
         "were not found and did not run:\n - source.py: (l: 6" in (folder / "last.rst").read_text()
     )
+
+
+@pytest.mark.parametrize("column", [12, 22], ids=["first", "second"])
+def test_find_one_of_two_operations_of_a_moved_line(folder: Path, column: int) -> None:
+    line: str = "    return (a + b) * (c + d)"
+    (folder / "source.py").write_text(f"import os\n\ndef f(a, b, c, d):\n{line}\n")
+    mutant: rerun.SavedMutant = saved(column=column, end_column=column + 5, source=line)
+
+    chosen: dict[GenomeGroupTarget, set[Any]] = rerun.find_mutants(
+        [mutant], [], GenomeGroup(Path("source.py"))
+    )
+
+    assert [(t.loc_idx.lineno, t.loc_idx.col_offset) for t in chosen] == [(4, column)]
+    assert list(chosen.values()) == [{ast.Sub}]
+
+
+def test_only_survivors_are_read(tmp_path: Path) -> None:
+    result: dict[str, Any] = saved()._asdict()
+    statuses: list[str] = ["DETECTED", "SURVIVED", "TIMEOUT", "UNKNOWN", "ERROR", "FLAKY"]
+    results: list[dict[str, Any]] = [result | {"status": s, "file": s} for s in statuses]
+    (tmp_path / "report.json").write_text(json.dumps({"results": results}))
+
+    found: rerun.Report = rerun.read_report(tmp_path / "report.json")
+
+    assert [mutant.file for mutant in found.survivors] == ["SURVIVED"]
