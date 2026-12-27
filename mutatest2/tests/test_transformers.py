@@ -661,3 +661,11 @@ def test_mutated_line(source: str, mutation: Any, expected: str | None) -> None:
 
 def test_mutated_line_of_a_location_that_is_gone() -> None:
     assert mutated_line(b"x = 1", LocIndex("BinOp", 1, 4, ast.Add, 1, 9), ast.Sub) is None
+
+
+def test_mutated_line_that_would_not_be_code() -> None:
+    """A complex number in a pattern can only be a sum or a difference."""
+    source: bytes = b"match x:\n    case 1 + 2j:\n        pass"
+    location: LocIndex = LocIndex("BinOp", 2, 9, ast.Add, 2, 15)
+
+    assert mutated_line(source, location, ast.Mult) == "1 * 2j"
