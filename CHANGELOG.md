@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 6.0.1 (2026-12-27)
+
+- Use American spelling in comments and docstrings.
+
 ### 6.0.0 (2026-12-27)
 
 This version has breaking changes.
