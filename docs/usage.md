@@ -372,6 +372,24 @@ It starts again if the code, the tests or the options have changed. It sees Pyth
 pytest and Python projects, but not other files, such as test data. Without `--rseed`, mutatest2 picks a seed
 and prints it in the report, so that `--resume` draws the same sample.
 
+### Check the survivors again
+
+After you add tests, run only the mutants that survived, from a report that was written with
+`--output`:
+
+```shell
+mutatest2 --output report.json
+# Add tests, then:
+mutatest2 --rerun report.json --output report.json
+```
+
+Every listed mutant runs, whatever `--mode` and `--nlocations` say. The source location comes from
+the report unless `--src` is set. The test command does not, so give it again, or save it in
+[`pyproject.toml`](#save-the-settings).
+
+The code may have changed since the report. A mutant is found again if it is still in the same place,
+or if exactly one line of the file is still the same and has it. The others are listed as not found.
+
 ### Run only the tests that matter
 
 Most tests never reach the mutated line, so they can't detect the mutant. With `--select`, mutatest2 leaves
