@@ -1227,8 +1227,11 @@ def test_output_of_the_copy_that_failed_is_shown(
     change_to_tmp: None,
     capfd: pytest.CaptureFixture[str],
     caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The first copy prints as usual. The output of the others is only shown if they fail."""
+    # A trial of mutatest2 on itself sets this, and the test needs the usual conditions.
+    monkeypatch.delenv("PYTHONPYCACHEPREFIX", raising=False)
     caplog.set_level("INFO", logger="mutatest2.run")
     code: str = """
 import os, sys
@@ -1265,8 +1268,12 @@ def test_interrupted_copies_are_stopped(
     assert all(process.returncode for process in started)
 
 
-def test_message_when_several_copies_need_the_default_cache(change_to_tmp: None) -> None:
+def test_message_when_several_copies_need_the_default_cache(
+    change_to_tmp: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """One copy alone fails too, so the message doesn't say that the tests disturb each other."""
+    # A trial of mutatest2 on itself sets this, and the test needs the usual conditions.
+    monkeypatch.delenv("PYTHONPYCACHEPREFIX", raising=False)
     code: str = "import sys; sys.exit(5 if sys.pycache_prefix else 0)"
     with pytest.raises(BaselineTestException, match=r"of a trial \(exit code 5\)"):
         run.clean_trial(Path("first"), [sys.executable, "-c", code], False, 2)
