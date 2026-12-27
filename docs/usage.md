@@ -230,6 +230,18 @@ if timeout <= 0:  # pragma: no mutate
 For an expression on several lines, put the comment on the line that the report shows. The report counts
 the locations that were skipped this way.
 
+To accept one mutant and keep testing the rest of the line, name it in brackets, with the words of the
+report after "mutation from":
+
+```python
+if count == 0:  # pragma: no mutate[== -> <=]
+    return
+```
+
+Separate several with commas, such as `[== -> <=, and -> or]`. A warning says if the line has no such
+mutation. Text in brackets that isn't a list of mutants is ignored, and the comment then skips the
+whole line, as versions before this one do with any brackets.
+
 ## Choose how much to run
 
 Each trial runs your tests once. The time is about the number of trials times the time of your test

@@ -53,7 +53,14 @@ from mutatest2.filters import (
     mutations_for_codes,
     read_coverage,
 )
-from mutatest2.transformers import CATEGORIES, LocIndex, MutateAST
+from mutatest2.transformers import (
+    CATEGORIES,
+    LocIndex,
+    MutateAST,
+    as_code,
+    get_mutations_for_target,
+    original_code,
+)
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
 
@@ -115,6 +122,7 @@ class Genome:
         self._ast: ast.Module | None = None
         self._targets: set[LocIndex] | None = None
         self._marked_targets: set[LocIndex] = set()
+        self._ignored_mutations: dict[LocIndex, set[Any]] = {}
 
         # Related to coverage filtering
         self._coverage_file: Path | None = None
@@ -240,11 +248,65 @@ class Genome:
                 target_idx=None, mutation=None, readonly=True, src_file=self.source_file
             )
             ro_mast.visit(self.ast)
-            lines: set[int] = pragmas.marked_lines(self._source or b"")
-            self._marked_targets = {loc for loc in ro_mast.locs if loc.lineno in lines}
+            marks: pragmas.Marks = pragmas.read_marks(self._source or b"")
+            self._marked_targets = {loc for loc in ro_mast.locs if loc.lineno in marks.lines}
+            self._ignored_mutations = {}
+            self._leave_out_mutants(ro_mast.locs - self._marked_targets, marks.mutants)
             self._targets = ro_mast.locs - self._marked_targets
 
         return self._targets
+
+    def _leave_out_mutants(
+        self, locations: set[LocIndex], named: Mapping[int, set[tuple[str, str]]]
+    ) -> None:
+        """Note the mutations that comments name, and mark the locations that have none left.
+
+        Args:
+            locations: the locations that are not on marked lines
+            named: the old and new code of the mutants that each line leaves out
+        """
+        unused: set[tuple[int, str, str]] = {
+            (line, old, new) for line, mutants in named.items() for old, new in mutants
+        }
+        location: LocIndex
+        for location in locations:
+            mutants: set[tuple[str, str]] = named.get(location.lineno, set())
+            if not mutants:
+                continue
+            possible: set[Any] = get_mutations_for_target(location)
+            ignored: set[Any] = set()
+            old: str
+            mutation: Any
+            for old in {original_code(location), as_code(location.op_type)}:
+                for mutation in possible:
+                    if (old, as_code(mutation)) in mutants:
+                        ignored.add(mutation)
+                        unused.discard((location.lineno, old, as_code(mutation)))
+            if ignored == possible:
+                self._marked_targets.add(location)
+            elif ignored:
+                self._ignored_mutations[location] = ignored
+
+        line: int
+        new: str
+        for line, old, new in sorted(unused):
+            LOGGER.warning(
+                "%s: line %s has no mutation from %s to %s, which its comment names.",
+                self.source_file,
+                line,
+                old,
+                new,
+            )
+
+    @property
+    def ignored_mutations(self) -> Mapping[LocIndex, set[Any]]:
+        """The mutations that comments leave out, for locations that have others left.
+
+        Returns:
+            The mutations of each such location.
+        """
+        self._all_targets()
+        return self._ignored_mutations
 
     @property
     def marked_targets(self) -> set[LocIndex]:

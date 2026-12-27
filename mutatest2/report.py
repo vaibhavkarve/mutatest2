@@ -13,7 +13,7 @@ from typing import Any, NamedTuple, TextIO
 
 from mutatest2 import run
 from mutatest2.run import MutantReport, MutantTrialResult, ResultsSummary
-from mutatest2.transformers import CATEGORIES, LocIndex, as_code, mutated_line
+from mutatest2.transformers import CATEGORIES, LocIndex, as_code, mutated_line, original_code
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
 
@@ -178,22 +178,6 @@ def analyze_mutant_trials(
             flaky=colored.get("FLAKY", ""),
         ),
     )
-
-
-def original_code(location: LocIndex) -> str:
-    """Write the operation at a location as it looks in code, before the mutation.
-
-    Args:
-        location: the location
-
-    Returns:
-        The operation. For an index, only its sign is known.
-    """
-    signs: dict[Any, str] = {
-        "Index_NumPos": "a positive index",
-        "Index_NumNeg": "a negative index",
-    }
-    return signs.get(location.op_type) or as_code(location.op_type)
 
 
 def build_report_section(
