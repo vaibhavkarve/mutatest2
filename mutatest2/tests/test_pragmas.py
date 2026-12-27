@@ -1,14 +1,16 @@
 """Tests for the comments that keep lines from being mutated."""
 
 import argparse
+import ast
 import sys
 from pathlib import Path
 
 import pytest
 from coverage.parser import PythonParser
 
-from mutatest2 import cli, pragmas
-from mutatest2.api import Genome
+from mutatest2 import cli, pragmas, run
+from mutatest2.api import Genome, GenomeGroup, GenomeGroupTarget
+from mutatest2.transformers import LocIndex
 
 SAMPLES: list[str] = [
     "a = 1{}\nb = 2\n",
@@ -90,3 +92,61 @@ def test_report_counts_the_skipped_locations(
     text: str = Path("report.rst").read_text()
     assert " - Total locations identified: 3\n" in text
     assert " - Locations skipped because of a comment: 1\n" in text
+
+
+@pytest.mark.parametrize(
+    "comment, mutants",
+    [
+        ("# pragma: no mutate[== -> >=]", {("==", ">=")}),
+        ("# mutatest2: ignore [and -> or, True -> False]", {("and", "or"), ("True", "False")}),
+        ("# pragma: no mutate[[0] -> [1]]", {("[0]", "[1]")}),
+        ("# pragma: no mutate[a positive index -> [0]]", {("a positive index", "[0]")}),
+        ("# pragma: no mutate[== -> >=]  # [sic]", set()),
+        ("# pragma: no mutate[this is slow]", set()),
+        ("# pragma: no mutate[== -> >=, x -> y]", set()),
+        ("# pragma: no mutate", set()),
+    ],
+)
+def test_comments_that_name_mutants(comment: str, mutants: set[tuple[str, str]]) -> None:
+    marks: pragmas.Marks = pragmas.read_marks(f"a = 1  {comment}\n".encode())
+
+    assert marks.mutants == ({1: mutants} if mutants else {})
+    assert marks.lines == (set() if mutants else {1})
+
+
+def test_named_mutants_are_left_out(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    source: Path = tmp_path / "source.py"
+    source.write_text(
+        "a = b == c  # pragma: no mutate[== -> >=]\n"
+        "d = e is f  # pragma: no mutate[is -> is not]\n"
+        "g = h[2]  # pragma: no mutate[a positive index -> [0]]\n"
+        "i = j & k  # pragma: no mutate[+ -> -]\n"
+    )
+    genome: Genome = Genome(source, coverage_file=None)
+
+    targets: dict[int, LocIndex] = {target.lineno: target for target in genome.targets}
+    assert set(targets) == {1, 3, 4}
+    assert {location.lineno for location in genome.marked_targets} == {2}
+    assert genome.ignored_mutations == {
+        targets[1]: {ast.GtE},
+        targets[3]: {"Index_NumZero"},
+    }
+    assert "line 4 has no mutation from + to -" in caplog.text
+
+    results: list[run.MutantTrialResult] = run.mutation_sample_dispatch(
+        GenomeGroupTarget(source, targets[1]),
+        GenomeGroup(source),
+        ["true"],
+        run.Config(all_replacements=True),
+        lambda _genome, location, mutation, _cmds, _runtime: run.MutantTrialResult(
+            run.MutantReport(source, location, mutation), 1
+        ),
+    )
+    assert {result.mutant.mutation for result in results} == {
+        ast.Eq,
+        ast.NotEq,
+        ast.Lt,
+        ast.LtE,
+        ast.Gt,
+        ast.GtE,
+    } - {ast.Eq, ast.GtE}

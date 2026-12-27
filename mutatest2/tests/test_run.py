@@ -1378,6 +1378,7 @@ def test_comparisons_get_two_replacements_unless_all_are_asked_for(
         Path("source.py"), LocIndex(ast_class, 1, 0, operator)
     )
     ggrp: mock.MagicMock = mock.MagicMock()
+    ggrp.__getitem__.return_value.ignored_mutations = {}
     trial: mock.Mock = mock.Mock(
         return_value=MutantTrialResult(MutantReport(Path("source.py"), target.loc_idx, None), 1)
     )

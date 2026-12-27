@@ -1073,6 +1073,8 @@ def mutation_sample_dispatch(
     mutant_operations: set[Any] = get_mutations_for_target(ggrp_target.loc_idx)
     if not config.all_replacements and ggrp_target.loc_idx.ast_class == "Compare":
         mutant_operations &= FEWER_COMPARISONS[ggrp_target.loc_idx.op_type]
+    genome: Genome = ggrp[ggrp_target.source_path]
+    mutant_operations -= genome.ignored_mutations.get(ggrp_target.loc_idx, set())
 
     LOGGER.debug("MUTATION OPS: %s", mutant_operations)
     LOGGER.debug("MUTATION: %s", ggrp_target.loc_idx)
@@ -1083,7 +1085,7 @@ def mutation_sample_dispatch(
             break
 
         trial_results: MutantTrialResult = trial_runner(
-            ggrp[ggrp_target.source_path],
+            genome,
             ggrp_target.loc_idx,
             current_mutation,
             test_cmds,

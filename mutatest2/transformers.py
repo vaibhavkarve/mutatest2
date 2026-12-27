@@ -904,3 +904,27 @@ def get_mutations_for_target(target: LocIndex) -> set[Any]:
             break
 
     return mutation_ops
+
+
+# The names that original_code gives to an index, of which only the sign is kept.
+INDEX_SIGNS: Final[dict[str, str]] = {
+    "Index_NumPos": "a positive index",
+    "Index_NumNeg": "a negative index",
+}
+
+# Everything that a report can show as the code before or after a mutation.
+NAMES_IN_CODE: Final[frozenset[str]] = frozenset(
+    {*SYMBOLS.values(), *INDEX_SIGNS.values(), "True", "False", "None"}
+)
+
+
+def original_code(location: LocIndex) -> str:
+    """Write the operation at a location as it looks in code, before the mutation.
+
+    Args:
+        location: the location
+
+    Returns:
+        The operation. For an index, only its sign is known.
+    """
+    return INDEX_SIGNS.get(str(location.op_type)) or as_code(location.op_type)
