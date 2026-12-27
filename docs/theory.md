@@ -108,9 +108,9 @@ flowchart TB
     L --> B[Parse the source files into syntax trees]
     B --> C[List the locations that can change]
     C --> D[Take a random sample]
-    D --> E[Change one operation in a copy of the tree]
+    D --> E[Change one operation in a new copy of the tree]
     E --> F[Compile it and write it to the cache]
-    F --> G[Run the tests]
+    F --> G[Run the tests that reach the change]
     G --> H[Record the exit code and delete the cache file]
     H -->|next mutation| E
     H -->|done| I[Report]
@@ -126,8 +126,8 @@ Compare(left=Name(id='total'), ops=[GtE()], comparators=[Constant(value=50)])
 ```
 
 mutatest2 walks over this tree. When it meets a node that it knows how to change, it notes the kind of
-operation, the line and the column. To make a mutant it copies the tree and replaces one node, here
-`GtE()` with `Gt()`.
+operation, the line and the column. To make a mutant it parses the file again, which gives a new tree,
+and replaces one node, here `GtE()` with `Gt()`.
 
 Working on the tree has two advantages over editing text. Every mutant is valid syntax, and an operator
 inside a string or a comment is never changed by mistake.

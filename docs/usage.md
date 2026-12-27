@@ -426,13 +426,15 @@ surprises you, run it again with `--no-select`.
 ## Skip code that isn't tested
 
 If there is a `.coverage` file after the first test run, mutatest2 only mutates lines that it marks as
-covered. A mutant on any other line would survive for certain. Python reports no line of their own for
+covered. A mutant on any other line would survive for certain. With pytest and pytest-cov, the first
+test run [records that file](#run-only-the-tests-that-matter) itself, so this happens by default.
+With another test command, or with `--no-select`, record coverage in your test command. Python reports no line of their own for
 some constants, such as those of a tuple on several lines. They count as covered if the expression or
 statement around them ran.
 
 ```shell
-mutatest2 --testcmds "pytest --cov=shop"   # record coverage and use it
-mutatest2 --nocov                          # ignore the .coverage file
+mutatest2 --no-select --testcmds "pytest --cov=shop"   # record coverage and run all tests
+mutatest2 --nocov                                      # mutate untested code too
 ```
 
 !!! warning "Turn off coverage thresholds"
@@ -449,7 +451,8 @@ mutatest2 --nocov                          # ignore the .coverage file
     This is faster too. In trials that
     [leave out tests](#run-only-the-tests-that-matter), mutatest2 turns coverage off by itself.
 
-An old `.coverage` file is used as well. Delete it if your code has changed since.
+An old `.coverage` file is used as well, if the test runs don't record a new one. Delete it if your
+code has changed since.
 
 ## Save the settings
 
@@ -527,12 +530,18 @@ status, and one entry for each mutant:
   "category": "cp",
   "original": ">=",
   "mutation": ">",
+  "source": "    if total >= 50:",
   "status": "SURVIVED",
-  "reason": ""
+  "reason": "",
+  "failed_tests": []
 }
 ```
 
-Lines are counted from 1 and columns from 0. `category` is what `--only` and `--skip` take. To list
+Lines are counted from 1 and columns from 0. `category` is what `--only` and `--skip` take. `source` is
+the line before the mutation, and `failed_tests` names the [tests that detected the
+mutant](#which-tests-detect-the-mutants), if they are known. `reason` says how a mutant was detected if
+no test failed: `broken import` or `crash`. With `--confirm-cmd`, a mutant that only the second
+command detected also has `"only_by_confirm_cmd": true`. To list
 the survivors with [jq](https://jqlang.org):
 
 ```bash
@@ -546,7 +555,7 @@ read the logs can read both.
 
 - **Pass secrets as environment variables**, and never as part of `--testcmds`. mutatest2 doesn't print
   environment variables, but your tests might.
-- **Use `--quiet`** to print only errors. This hides the command, the output of the tests, the
+- **Use `--quiet`** to print only warnings and errors. This hides the command, the output of the tests, the
   progress bar and the results. To see the results, write them to a file with `--output`. That file
   contains the test command.
 

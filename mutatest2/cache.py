@@ -1,4 +1,4 @@
-"""Functions that write mutations to the ``__pycache__``, where the test runners find them.
+"""Functions that write compiled mutants to cache files, which Python runs in place of the source.
 
 The folder of each trial is set up in ``run.create_mutation_run_trial()``.
 """

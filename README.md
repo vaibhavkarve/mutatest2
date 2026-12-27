@@ -84,10 +84,14 @@ No test has an order of exactly 50. Add `assert shipping(50) == 0`, and this mut
 
 - Mutates the syntax tree of your code, so every mutant is valid Python.
 - Never changes your source files. Mutants are only written to cache folders in `.mutatest2_cache`.
-- Uses `coverage`, if you have it on, to skip code that no test runs.
+- With pytest and pytest-cov, runs only the tests that reach each mutant, and skips code that no
+  test runs.
+- Names the test that detected each mutant, and shows each survivor in its line of code.
 - Takes a random sample of the possible mutations, so you choose how long it runs.
 - Runs trials in parallel with `--jobs`.
+- Goes on after a stop with `--resume`, and checks only the survivors again with `--rerun`.
 - Works on a whole package or a single file, with any test command.
+- Writes reports as text or JSON, and reads its settings from `pyproject.toml`.
 - Has a typed Python API for your own experiments.
 
 ## Documentation

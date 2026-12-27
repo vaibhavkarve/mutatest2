@@ -94,8 +94,8 @@ class Genome:
     and the viable mutation targets. You can initialize without any arguments. If the
     ``source_file`` is changed the ast and targets properties will be recalculated for that file.
 
-    Locations in the Genome may be mutated and written to the ``__pycache__`` using the mutate
-    method.
+    The mutate method creates a mutant of one of these locations, without writing anything to
+    disk.
     """
 
     def __init__(
