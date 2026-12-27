@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, Final, NamedTuple
 
 from coverage.data import CoverageData
+from coverage.exceptions import CoverageException
 
 from mutatest2 import pytest_plugin
 from mutatest2.api import Genome, GenomeGroupTarget
@@ -201,14 +202,19 @@ def find_tests(
         if not genome.coverage_file or not genome.coverage_file.exists():
             continue
 
-        if genome.coverage_file not in readers:
-            reader: CoverageData = CoverageData(basename=str(genome.coverage_file.resolve()))
-            reader.read()
-            readers[genome.coverage_file] = reader
+        try:
+            if genome.coverage_file not in readers:
+                reader: CoverageData = CoverageData(basename=str(genome.coverage_file.resolve()))
+                reader.read()
+                readers[genome.coverage_file] = reader
 
-        contexts: dict[int, list[str]] = readers[genome.coverage_file].contexts_by_lineno(
-            str(path.resolve())
-        )
+            contexts: dict[int, list[str]] = readers[genome.coverage_file].contexts_by_lineno(
+                str(path.resolve())
+            )
+        except CoverageException as error:
+            # Selection is on by default, so a file that can't be read must not stop the run.
+            LOGGER.info("All tests run, because the coverage file can't be read: %s", error)
+            return {}
         in_functions: set[int] = lines_in_functions(genome.ast)
 
         target: GenomeGroupTarget

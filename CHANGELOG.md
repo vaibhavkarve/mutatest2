@@ -5,6 +5,15 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 6.2.0 (2026-12-27)
+
+Test selection is now on by default: for each mutant, only the tests that reach the mutated line run.
+Use `--no-select`, or set `select = false`, to run all tests as before.
+
+- With pytest and pytest-cov, the first test run records coverage in `.coverage`, replacing what was
+  there, and code that no test runs is no longer mutated. `--nocov` mutates it as before.
+- `--all-failures` still runs all tests, and no longer rejects `--select`.
+
 ### 6.1.1 (2026-12-27)
 
 - fix: leave complex numbers in patterns alone.

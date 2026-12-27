@@ -792,6 +792,8 @@ def test_pytest_stops_at_the_first_failure(tmp_path: Path, monkeypatch: pytest.M
     )
     command: str = f'"{Path(sys.executable).as_posix()}" -m pytest -q'
     options: list[str] = ["-s", "source.py", "-t", command, "-m", "f", "--nocov"]
+    # Selection would leave tests out, and add its own options.
+    options += ["--no-select"]
 
     cli.main(cli.cli_args(options, search_config_files=False))
 
@@ -816,7 +818,9 @@ def test_tests_that_fail_with_the_options_run_without_them(
     )
     command: str = f'"{Path(sys.executable).as_posix()}" command.py'
 
-    cli.main(cli.cli_args(["-s", "source.py", "-t", command, "--nocov"], search_config_files=False))
+    # Recording coverage would add an option that this is not about.
+    options: list[str] = ["-s", "source.py", "-t", command, "--nocov", "--no-select"]
+    cli.main(cli.cli_args(options, search_config_files=False))
 
     runs: list[str] = Path("log.txt").read_text().splitlines()
     # Each step may run the tests more than once, so only the order of the options counts.
@@ -968,6 +972,8 @@ def options_for(settings: dict[str, Any]) -> list[str]:
             options += [f"--{name}={item}" for item in value]
         elif value is True:
             options.append(f"--{name}")
+        elif value is False and name == "select":
+            options.append("--no-select")
         elif value is not False:
             options.append(f"--{name}={value}")
     return options
@@ -1174,10 +1180,47 @@ def test_message_tells_whether_the_cache_folder_is_the_problem(
     assert not cli.run.PARALLEL_PYCACHE_DIR.exists()
 
 
-def test_all_failures_does_not_go_with_select(tmp_path: Path, mock_args: MockArgs) -> None:
-    options: list[str] = ["--all-failures", "--select"]
-    with pytest.raises(SystemExit, match="can't be used with --select"):
-        cli.main(cli.cli_args(options, search_config_files=False))
+@pytest.mark.parametrize(
+    "options, expected",
+    [([], True), (["--select"], True), (["--no-select"], False)],
+    ids=["default", "on", "off"],
+)
+def test_select_is_on_by_default(options: list[str], expected: bool) -> None:
+    assert cli.cli_args(options, search_config_files=False).select == expected
+
+
+@pytest.mark.parametrize(
+    "setting, options, expected",
+    [
+        ("select = false", [], False),
+        ("select = true", [], True),
+        ("select = false", ["--select"], True),
+        ("select = true", ["--no-select"], False),
+    ],
+)
+def test_select_in_the_settings(
+    setting: str,
+    options: list[str],
+    expected: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("pyproject.toml").write_text(f"[tool.mutatest2]\n{setting}\n")
+
+    assert cli.cli_args(options).select == expected
+
+
+def test_no_select_is_not_a_setting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("pyproject.toml").write_text("[tool.mutatest2]\nno-select = true\n")
+
+    with pytest.raises(SystemExit):
+        cli.cli_args([])
+
+    assert "there is no setting called no-select" in capsys.readouterr().err
 
 
 @pytest.mark.slow
@@ -1283,6 +1326,8 @@ def test_a_test_that_fails_on_its_own_makes_a_detection_flaky(
     Path("test_source.py").write_text("from pathlib import Path\n\nimport source\n\n\n" + tests)
     command: str = f'"{Path(sys.executable).as_posix()}" -m pytest -q'
     arguments: list[str] = ["-s", "source.py", "-t", command, "-m", "d", "--nocov", *options]
+    # Selection has its own check of this kind, which would get in the way.
+    arguments += ["--no-select"]
     caplog.set_level(logging.INFO)
 
     cli.main(cli.cli_args([*arguments, "-o", "report.json"], search_config_files=False))

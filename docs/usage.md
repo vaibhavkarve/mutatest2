@@ -303,7 +303,7 @@ seed do the same trials. This also holds with `--parallel`.
 
 A trial stops as a `TIMEOUT` when it takes 5 times as long as your tests normally do. Change this
 with `--timeout_factor`. When several trials run at the same time, each gets 10 more seconds. With
-[`--select`](#run-only-the-tests-that-matter), the time of the tests that are left out doesn't count, but
+[selected tests](#run-only-the-tests-that-matter), the time of the tests that are left out doesn't count, but
 each trial gets at least 10 seconds.
 
 Each trial keeps its cache files in a folder of its own, also when the trials run one by one. The run
@@ -362,8 +362,8 @@ one that failed, because pytest stops there.
 With pytest, the report names below each detected mutant the test that failed, and the JSON output has it in
 `failed_tests`. pytest stops there, so other tests may detect the same mutant. With `--all-failures`, all
 tests run for every mutant, and the report ends with the number of mutants that each test detects. A test
-that detects none may be redundant, or check something that isn't mutated. This takes longer, and it can't be
-combined with `--select`.
+that detects none may be redundant, or check something that isn't mutated. This takes longer, because no
+test is [left out](#run-only-the-tests-that-matter).
 
 ```shell
 mutatest2 --all-failures -n all
@@ -410,18 +410,23 @@ or if exactly one line of the file is still the same and has it. The others are 
 
 ### Run only the tests that matter
 
-Most tests never reach the mutated line, so they can't detect the mutant. With `--select`, mutatest2 leaves
-them out:
+Most tests never reach the mutated line, so they can't detect the mutant. By default, mutatest2 leaves
+them out. To run all tests for every mutant, use `--no-select`, or set `select = false` in the
+[settings](#save-the-settings):
 
 ```shell
-mutatest2 --src shop --select
+mutatest2 --src shop --no-select
 ```
 
-It needs to know which test runs which line. In the first test run it lets
+To leave tests out, it needs to know which test runs which line. In the first test run it lets
 [pytest-cov](https://pytest-cov.readthedocs.io/) record that in `.coverage`, replacing what was there.
 This needs pytest-cov where mutatest2 is installed and where the tests run. Don't put `--no-cov` in
 `--testcmds`, or record the file yourself first with `pytest --cov=shop --cov-context=test`. A threshold
 such as `--cov-fail-under` doesn't count in trials that leave out tests, but it does when all tests run.
+Without pytest-cov, or with a test command other than pytest, all tests run for every mutant.
+
+Because the first test run records coverage, mutatest2 then
+[skips the code that isn't tested](#skip-code-that-isnt-tested).
 
 This works with pytest and [pytest-cov](https://pytest-cov.readthedocs.io/), and saves the most when you
 have many tests. All tests still run for code outside of functions and code that a fixture runs,
@@ -432,7 +437,7 @@ runs them once on your unchanged code. If they fail there too, it runs all tests
 
 Record again when your code or your tests have changed. Some tests can be missed: those that run your
 code in another process, or that use a value which an earlier test left in a cache. If a survivor
-surprises you, run it again without `--select`.
+surprises you, run it again with `--no-select`.
 
 ## Skip code that isn't tested
 
@@ -457,8 +462,8 @@ mutatest2 --nocov                          # ignore the .coverage file
     mutatest2 --testcmds "pytest -q --no-cov"
     ```
 
-    This is faster too. With [`--select`](#run-only-the-tests-that-matter), mutatest2 turns coverage off by
-    itself in the trials that leave out tests.
+    This is faster too. In trials that
+    [leave out tests](#run-only-the-tests-that-matter), mutatest2 turns coverage off by itself.
 
 An old `.coverage` file is used as well. Delete it if your code has changed since.
 

@@ -318,7 +318,15 @@ def cli_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--select",
         action="store_true",
-        help="Run only the tests that reach the mutated line, according to the coverage file.",
+        default=True,
+        help="Run only the tests that reach the mutated line, according to the coverage file. "
+        "This is the default.",
+    )
+    parser.add_argument(
+        "--no-select",
+        dest="select",
+        action="store_false",
+        help="Run all tests for every mutant.",
     )
     parser.add_argument(
         "--all-failures",
@@ -462,10 +470,10 @@ def cli_epilog() -> str:
 
     Select:
     -------
-     - Run only the tests that reach the mutated line, and stop at the first failure. This needs
-       pytest, and a coverage file that says which test ran which line. Create it first with
-       'pytest --cov=PACKAGE --cov-context=test'. If it is not certain which tests reach a line,
-       all of them run.
+     - By default, run only the tests that reach the mutated line, and stop at the first failure.
+       This needs pytest and pytest-cov, which record which test runs which line in the first test
+       run. If it is not certain which tests reach a line, all of them run. Use --no-select to run
+       all tests for every mutant.
 
     Parallel:
     ---------
@@ -563,7 +571,8 @@ def setting_as_args(name: str, value: Any, default: Any) -> list[str]:
     if isinstance(default, bool):
         if not isinstance(value, bool):
             raise TypeError(f"{name} must be true or false")
-        return [f"--{name}"] if value else []
+        # Only an option that is on by default has a second one that turns it off.
+        return [f"--{name}"] if value else [f"--no-{name}"] if default else []
 
     if isinstance(default, list):
         if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
@@ -609,7 +618,8 @@ def read_pyproject(path: Path = PYPROJECT_FILE) -> dict[str, Any] | None:
             option.removeprefix("--"): action.dest
             for action in parser._actions
             for option in action.option_strings
-            if option.startswith("--") and option != "--help"
+            # There is one name for each setting, so `select = false` and not `no-select`.
+            if option.startswith("--") and option not in {"--help", "--no-select"}
         }
         name: str
         value: Any
@@ -1063,16 +1073,17 @@ def first_test_runs(
             return run_tests()
 
     if args.select and not selection.can_record_coverage():
-        LOGGER.warning(
-            "Without pytest-cov, mutatest2 can't record which test runs which line. "
-            "--select then needs a coverage file from `pytest --cov --cov-context=test`."
+        LOGGER.info(
+            "Without pytest-cov, mutatest2 can't record which test runs which line. To run only "
+            "the tests that reach a mutant, install it, or create a coverage file with "
+            "`pytest --cov --cov-context=test`."
         )
     elif args.select:
         try:
             return stop_at_first_failure(recorded, more_options, stop)
         except run.BaselineTestException:
             # The tests may run in another environment, which doesn't have pytest-cov.
-            LOGGER.warning("The tests fail while their coverage is recorded. Trying without.")
+            LOGGER.info("The tests fail while their coverage is recorded. Trying without.")
     return stop_at_first_failure(run_tests, more_options, stop)
 
 
@@ -1085,8 +1096,9 @@ def main(args: argparse.Namespace) -> None:
     Returns:
         None, reports output
     """
-    if args.all_failures and args.select:
-        sys.exit("--all-failures runs all tests, so it can't be used with --select.")
+    if args.all_failures:
+        # It counts every test that detects a mutant, so none can be left out.
+        args.select = False
     earlier: rerun.Report | None = rerun_report(args)
     if args.max_memory and not run.PROC.is_dir():
         sys.exit("--max-memory needs Linux.")
