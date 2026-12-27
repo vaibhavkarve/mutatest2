@@ -3,12 +3,12 @@
 This page shows where the time goes when you run mutatest2, and which options save the most.
 
 **In short:** almost all of the time is spent running your tests. Finding and creating mutants takes
-milliseconds for ordinary files. `--parallel` helps even with a very fast test suite, and more with a
+milliseconds for ordinary files. `--jobs` helps even with a very fast test suite, and more with a
 slow one.
 
 ## How these were measured
 
-- mutatest2 4.0.2 (for parallel trials, the version after it) on Python 3.11 and a 4-core Intel Xeon cloud machine, on 24 December 2026.
+- mutatest2 7.0.0 on Python 3.11 and a 4-core Intel Xeon cloud machine, on 27 December 2026.
 - The source files are generated. Each function in them has 9 lines and 11 places to mutate.
 - Each time is the fastest of several rounds, in milliseconds. This machine is shared, and times
   varied by up to a factor of 2 between runs. Use them as a guide to scale.
@@ -21,43 +21,43 @@ Here the tests are a small file with 8 tests, and there are 8 trials at 8 locati
 
 | | Time in ms |
 | --- | ---: |
-| The tests alone, once | 244 |
-| The tests alone, once, with an empty cache | 832 |
-| 8 trials, one by one | 2,310 |
-| 8 trials with `--parallel` | 1,370 |
-| 8 trials of a command that does nothing, one by one | 83 |
+| The tests alone, once | 179 |
+| The tests alone, once, with an empty cache | 654 |
+| 8 trials, one by one | 2,430 |
+| 8 trials with `--jobs auto` | 1,310 |
+| 8 trials of a command that does nothing, one by one | 87 |
 
 - **A trial costs about as much as running your tests.** Without tests to run, mutatest2 needs about
   10 ms for each trial, and most of that is starting a process.
-- **Parallel runs start with one extra run of the tests**, with an [empty
-  cache](theory.md#running-trials-side-by-side). That run took about 850 ms of the time above. The more
-  trials there are, the less it matters.
-- **Before this, each trial had an empty cache.** Python compiled pytest and everything else again for
-  every mutant, and the 8 trials took 1,920 ms on the same machine, as long as one by one.
+- **Trials start with one extra run of the tests**, with an [empty
+  cache](theory.md#running-trials-side-by-side), and copy the cache that it fills. That run takes about
+  650 ms of each time above with pytest. The more trials there are, the less it matters.
 
 ## Finding what to mutate
 
 | Time in ms | 99 lines | 999 lines | 4,995 lines |
 | --- | ---: | ---: | ---: |
-| Parse a file and find its locations | 1.6 | 16.9 | 102 |
-| The same, and keep only covered lines | 2.4 | 23 | 208 |
-| Filter known locations by category | 1.0 | 10.8 | 55 |
+| Parse a file and find its locations | 1.1 | 12 | 70 |
+| The same, and keep only covered lines | 2.7 | 22 | 144 |
+| Filter known locations by category | 0.01 | 0.03 | 0.21 |
 
-A folder of 50 files with 99 lines each takes 113 ms.
+A folder of 50 files with 99 lines each takes 72 ms.
 
 ## Creating a mutant
 
 | Time in ms | 99 lines | 999 lines | 4,995 lines |
 | --- | ---: | ---: | ---: |
-| Mutate one location and compile the file | 4.0 | 47 | 296 |
+| Mutate one location and compile the file | 1.3 | 13 | 77 |
 
-This grows with the length of the file, because mutatest2 copies and compiles the whole file for each
+This grows with the length of the file, because mutatest2 parses and compiles the whole file for each
 mutant. It only matters for files of several thousand lines with very fast tests.
 
 ## Speedups
 
 Each row is a change that made mutatest2 faster. The two times in a row come from the same machine, one
 right after the other. Other rows may come from other machines, so only compare within a row.
+The rows use the option names of their time. Today `--jobs` does what `--parallel` did, and `--select`
+is on by default.
 
 | Change | What was timed | Before, ms | After, ms | Times as fast |
 | --- | --- | ---: | ---: | ---: |

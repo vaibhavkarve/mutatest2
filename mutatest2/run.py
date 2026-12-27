@@ -110,7 +110,7 @@ class Config:
 
 
 class MutantReport(NamedTuple):
-    """Pickleable reporting mutant object for multiprocessing collection."""
+    """The mutant of a trial, as the reports need it."""
 
     src_file: Path
     src_idx: LocIndex
@@ -1143,15 +1143,15 @@ def mutation_sample_dispatch(
 ) -> list[MutantTrialResult]:
     """Dispatch for the mutant trial.
 
-    This is fed either from a loop across GenomeGroupTargets, or through a multi-processing pool
-    using the starmap_async.
+    This runs the trials of one location. ``run_trials`` calls it for each location, in threads if
+    there is more than one worker.
 
     Args:
         ggrp_target: The target index and source object
         ggrp: the GenomeGroup
         test_cmds: test commands to execute
         config: running config object
-        trial_runner: function callable either for single or multi-processing execution
+        trial_runner: function that runs one trial
 
     Returns:
         MutantTrialResult

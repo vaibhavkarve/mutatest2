@@ -90,7 +90,7 @@ class TrialTimes(NamedTuple):
     """Container for trial run times used in summary report."""
 
     clean_trial_1: timedelta
-    # None, because the tests don't run again after the trials. This goes away in 6.0.0.
+    # Always None, because the tests don't run again after the trials.
     clean_trial_2: timedelta | None
     mutation_trials: timedelta
 
@@ -209,7 +209,7 @@ def cli_parser() -> argparse.ArgumentParser:
     """
     parser: argparse.ArgumentParser = argparse.ArgumentParser(
         prog="mutatest2",
-        description=("Python mutation testing. mutatest2 will manipulate local __pycache__ files."),
+        description="Python mutation testing. mutatest2 never changes your source files.",
         formatter_class=argparse.RawTextHelpFormatter,
         epilog=cli_epilog(),
     )
@@ -319,7 +319,7 @@ def cli_parser() -> argparse.ArgumentParser:
     verbosity.add_argument(
         "--quiet",
         action="store_true",
-        help="Print only errors, and neither the test command nor the output of the tests.",
+        help="Print only warnings and errors, not the test command or the output of the tests.",
     )
     parser.add_argument(
         "--nocov", action="store_true", help="Ignore coverage files for optimization."
@@ -414,7 +414,7 @@ def cli_epilog() -> str:
     --------
      - Useful for excluding files and folders that are not included in test coverage. You can set
        the arg multiple times for additional files e.g. mutatest2 -e src/__init__.py
-       -e src/_devtools.py would exclude both src/__init__.py and src/_devtools.py from mutation
+       -e src/legacy.py would exclude both src/__init__.py and src/legacy.py from mutation
        processing.
 
     Mode:
@@ -430,15 +430,15 @@ def cli_epilog() -> str:
     Output:
     -------
      - You can specify a file name or a full path. The folders in the path will be created if they
-       do not already exist. The output is a text file formatted in RST headings.
+       do not already exist. A name that ends in .json gets JSON, for other programs to read. Any
+       other name gets text formatted in RST headings.
 
     Src:
     ----
      - This can be a file or a directory. If it is a directory it is recursively searched for .py
-       files. Note that the __pycache__ file associated with the file (or sub-files in a directory)
-       will be manipulated during mutation testing. If this argument is unspecified, mutatest2 will
-       look for Python packages in the current folder, and use the first one in alphabetical
-       order.
+       files, except for test code. The source files are not changed: mutants go to cache folders in
+       '.mutatest2_cache/'. If this argument is unspecified, mutatest2 will look for Python packages
+       in the current folder, and use the first one in alphabetical order.
 
     Testcmds:
     ---------

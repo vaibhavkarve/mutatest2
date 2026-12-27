@@ -1,4 +1,4 @@
-"""Functions used to aggregate and produce the final RST reports seen on the CLI."""
+"""Functions that collect the results of the trials and write them as RST text or JSON."""
 
 import contextlib
 import itertools
