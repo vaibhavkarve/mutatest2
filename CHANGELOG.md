@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 7.0.1 (2026-12-27)
+
+- docs: make the docs and help texts match what mutatest2 does.
+
 ### 7.0.0 (2026-12-27)
 
 Five options that were redundant or rarely used are gone. Settings in `pyproject.toml` with these
