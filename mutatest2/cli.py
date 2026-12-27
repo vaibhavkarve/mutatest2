@@ -663,7 +663,6 @@ def cli_summary_report(
     ---------------------
      - Total locations mutated: {locs_mutated}
      - Total locations identified: {locs_identified}
-     - Location sample coverage: {coverage} %
      - Locations skipped because of a comment: {locs_marked}
 
 
@@ -674,11 +673,6 @@ def cli_summary_report(
     """
     )
 
-    coverage: float = 0.0
-
-    if locs_identified > 0:
-        coverage = (locs_mutated / locs_identified) * 100
-
     fmt_map: dict[str, Any] = {
         "src_loc": str(src_loc.resolve()),
         "testcmds": args.testcmds,
@@ -688,7 +682,6 @@ def cli_summary_report(
         "seed": args.rseed,
         "locs_mutated": locs_mutated,
         "locs_identified": locs_identified,
-        "coverage": f"{coverage:.2f}",
         "locs_marked": locs_marked,
         "ct1": runtimes.clean_trial_1,
         "mt": runtimes.mutation_trials,
@@ -1188,6 +1181,7 @@ def main(args: argparse.Namespace) -> None:
                 mutation_trials=results_summary.total_runtime,
             ),
             not_found,
+            filter_codes,
         )
 
         if args.exception:
@@ -1205,6 +1199,7 @@ def report_results(
     results_summary: ResultsSummary,
     runtimes: TrialTimes,
     not_found: Sequence[str] = (),
+    categories: Sequence[str] = (),
 ) -> None:
     """Show the results, and write them to a file if the user asked for one.
 
@@ -1214,6 +1209,7 @@ def report_results(
         results_summary: the results of the trials
         runtimes: the times of the clean trials and the mutation trials
         not_found: the survivors of an earlier report that are not in the code any more
+        categories: the categories that the run was limited to, if it was
 
     Returns:
         None, reports output
@@ -1248,9 +1244,16 @@ def report_results(
         )
         LOGGER.info("%s\n", missing)
 
+    metrics: report.MutationMetrics | None = report.mutation_metrics(results_summary, args.spread)
+    section: str = report.metrics_section(metrics, categories) if metrics else ""
+    if section:
+        LOGGER.info("%s\n", section)
+
     if args.output:
         output: Path = Path(args.output)
         text: str = f"{cli_report}\n{trial_report}"
+        if section:
+            text = f"{cli_report}\n{section}\n\n\n{trial_report}"
         if missing:
             text = f"{text}\n\n\n{missing}"
         if output.suffix.lower() == ".json":
@@ -1266,5 +1269,7 @@ def report_results(
             }
             if args.rerun:
                 details["not_found"] = list(not_found)
+            if metrics:
+                details["metrics"] = {**metrics._asdict(), "categories": sorted(categories) or None}
             text = report.json_report(results_summary, details)
         report.write_report(text, output)

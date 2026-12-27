@@ -5,8 +5,9 @@ import itertools
 import json
 import linecache
 import logging
+import math
 from collections import Counter
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, NamedTuple, TextIO
@@ -33,6 +34,130 @@ class DisplayResults(NamedTuple):
     timedout: str
     detected: str
     memory: str = ""
+
+
+class MutationMetrics(NamedTuple):
+    """How much of the code the tests protect against mutants, counted in locations."""
+
+    detected: int  # Locations where every mutant that ran was detected.
+    survived: int  # Locations with a surviving mutant.
+    errors: int  # Locations without a survivor, where a trial said nothing about the tests.
+    uncovered: int  # Locations on lines that the tests don't run, which did not run.
+    total: int  # All locations.
+    mutation_coverage: float | None  # In percent. None if it can't be told.
+    locations_checked: float  # In percent.
+    estimate: bool  # Whether only a sample of the covered locations ran.
+
+
+def mutation_metrics(
+    results_summary: ResultsSummary, spread: bool = False
+) -> MutationMetrics | None:
+    """Work out the share of locations that the tests protect, and how much of it is known.
+
+    A location is detected if every mutant that ran there was detected, timed out or was stopped
+    for its memory. It survived if any mutant survived. Locations are counted and not mutants,
+    because the number of mutants at a location depends on the mode. A location on a line that
+    didn't run counts as not detected, because a mutant there would survive for certain.
+
+    Args:
+        results_summary: the results of the trials
+        spread: whether the sample was taken from every file in turn, which makes it no basis for
+            an estimate
+
+    Returns:
+        The figures, or None if the mutants were chosen or there is no location
+    """
+    total: int | None = results_summary.n_locs_total
+    if not total:
+        return None
+
+    statuses: dict[tuple[Path, LocIndex], set[str]] = {}
+    trial: MutantTrialResult
+    for trial in results_summary.results:
+        key: tuple[Path, LocIndex] = (trial.mutant.src_file, trial.mutant.src_idx)
+        statuses.setdefault(key, set()).add(trial.status)
+
+    survived: int = sum("SURVIVED" in found for found in statuses.values())
+    detected: int = sum(found <= {"DETECTED", "TIMEOUT", "MEMORY"} for found in statuses.values())
+    tried: int = len(statuses)
+    judged: int = detected + survived
+    covered: int = results_summary.n_locs_identified
+    uncovered: int = total - covered
+    estimate: bool = tried < covered
+
+    # The covered locations that a full run could judge. In a sample, this is an estimate too.
+    judgeable: float = covered * judged / tried if tried else 0
+    share: float | None = None
+    if not (estimate and spread) and (judged or not covered):
+        rate: float = detected / judged if judged else 0
+        share = 100 * rate * judgeable / (uncovered + judgeable)
+
+    return MutationMetrics(
+        detected=detected,
+        survived=survived,
+        errors=tried - judged,
+        uncovered=uncovered,
+        total=total,
+        mutation_coverage=share,
+        locations_checked=100 * (tried + uncovered) / total,
+        estimate=estimate,
+    )
+
+
+def whole_percent(share: float) -> str:
+    """Write a percentage as a whole number that only says 100 if nothing is missing.
+
+    Args:
+        share: the percentage
+
+    Returns:
+        The number, rounded down, with a percent sign
+    """
+    # Without the inner rounding, a whole number could be a little less than itself.
+    return f"{math.floor(round(share, 6))}%"
+
+
+def metrics_section(metrics: MutationMetrics, categories: Collection[str] = ()) -> str:
+    """Write the figures as a section of the text report.
+
+    Args:
+        metrics: the figures
+        categories: the categories that the run was limited to, if it was
+
+    Returns:
+        The section
+    """
+    share: float | None = metrics.mutation_coverage
+    value: str
+    if share is None:
+        value = (
+            "no estimate from a sample with --spread"
+            if metrics.estimate
+            else "unknown, because no trial said anything about the tests"
+        )
+    elif metrics.estimate:
+        sample: int = metrics.detected + metrics.survived
+        value = f"about {whole_percent(share)} (estimate from a sample of {sample} locations)"
+    else:
+        value = (
+            f"{whole_percent(share)} ({metrics.detected} of "
+            f"{metrics.total - metrics.errors} locations)"
+        )
+
+    checked: int = metrics.detected + metrics.survived + metrics.errors + metrics.uncovered
+    title: str = "Mutation metrics"
+    lines: list[str] = [
+        title,
+        "=" * len(title),
+        f" - Mutation coverage: {value}",
+        f" - Locations checked: {whole_percent(metrics.locations_checked)} "
+        f"({checked} of {metrics.total})",
+    ]
+    if metrics.uncovered:
+        lines.append(f" - Locations on lines that the tests don't run: {metrics.uncovered}")
+    if categories:
+        lines.append(f" - Only counts the categories: {', '.join(sorted(categories))}")
+    return "\n".join(lines)
 
 
 def get_reported_results(trial_results: list[MutantTrialResult], status: str) -> ReportedMutants:

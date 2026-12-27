@@ -177,6 +177,8 @@ class ResultsSummary(NamedTuple):
     n_locs_identified: int
     total_runtime: timedelta
     n_locs_marked: int = 0  # Locations that are skipped because of a comment.
+    # All locations, also on lines that didn't run. None if the mutants were chosen.
+    n_locs_total: int | None = None
 
 
 class BaselineTestException(Exception):
@@ -1513,4 +1515,5 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
         n_locs_identified=len(sample_space),
         total_runtime=end - start,
         n_locs_marked=sum(len(genome.marked_targets) for genome in ggrp.values()),
+        n_locs_total=None if config.select_mutants else len(ggrp.targets),
     )

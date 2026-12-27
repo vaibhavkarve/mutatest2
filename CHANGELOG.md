@@ -5,6 +5,16 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 7.1.0 (2026-12-27)
+
+The reports end with two figures that sum up a run, and the JSON report has them in `metrics`.
+
+- **Mutation coverage**: the share of locations where every mutant was detected. Code that the tests
+  don't run counts as not detected. From a sample, it is an estimate.
+- **Locations checked**: the share of locations whose result is known.
+
+They replace the line "Location sample coverage", which left untested code out of its total.
+
 ### 7.0.1 (2026-12-27)
 
 - docs: make the docs and help texts match what mutatest2 does.

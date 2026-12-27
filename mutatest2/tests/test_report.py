@@ -3,24 +3,30 @@
 import ast
 import json
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from textwrap import dedent
 from typing import Any, TextIO
 
 import pytest
 from freezegun import freeze_time
+from hypothesis import given
+from hypothesis import strategies as st
 
 from mutatest2 import run
 from mutatest2.report import (
     DisplayResults,
+    MutationMetrics,
     ReportedMutants,
     analyze_mutant_trials,
     build_report_section,
     get_reported_results,
     get_status_summary,
     json_report,
+    metrics_section,
+    mutation_metrics,
     original_code,
+    whole_percent,
     write_report,
 )
 from mutatest2.run import (
@@ -305,3 +311,97 @@ def test_end_column_is_left_out_for_an_operation_on_several_lines(tmp_path: Path
     report: str = build_report_section("SURVIVED", [mutant], show_source=True)
 
     assert report.endswith("   - (c: 5) mutation from + to -: a - b")
+
+
+def summary_of(statuses: list[list[int]], identified: int, total: int | None) -> ResultsSummary:
+    """Make the results of one trial per return code, at one location per list."""
+    location: LocIndex = LocIndex("BinOp", 1, 0, ast.Add, 1, 5)
+    results: list[MutantTrialResult] = [
+        MutantTrialResult(
+            MutantReport(Path("a.py"), location._replace(lineno=line), ast.Sub), return_code=code
+        )
+        for line, codes in enumerate(statuses, start=1)
+        for code in codes
+    ]
+    return ResultsSummary(results, len(statuses), identified, timedelta(), n_locs_total=total)
+
+
+def test_metrics_of_a_full_run() -> None:
+    """Uncovered locations are not detected, timeouts are, and errors are left out."""
+    metrics: MutationMetrics | None = mutation_metrics(
+        summary_of([[1, 1], [1, 0], [TIMEOUT_RETURN_CODE], [4]], identified=4, total=6)
+    )
+
+    assert metrics is not None
+    assert (metrics.detected, metrics.survived, metrics.errors, metrics.uncovered) == (2, 1, 1, 2)
+    assert metrics.mutation_coverage == pytest.approx(40)
+    assert metrics.locations_checked == 100
+    assert not metrics.estimate
+    assert metrics_section(metrics, ["cp", "bn"]).splitlines()[2:] == [
+        " - Mutation coverage: 40% (2 of 5 locations)",
+        " - Locations checked: 100% (6 of 6)",
+        " - Locations on lines that the tests don't run: 2",
+        " - Only counts the categories: bn, cp",
+    ]
+
+
+@pytest.mark.parametrize(
+    "spread, line",
+    [
+        (False, "about 25% (estimate from a sample of 2 locations)"),
+        (True, "no estimate from a sample with --spread"),
+    ],
+)
+def test_metrics_of_a_sample(spread: bool, line: str) -> None:
+    """The rate of the sample stands for the covered locations."""
+    metrics: MutationMetrics | None = mutation_metrics(
+        summary_of([[1], [0]], identified=5, total=10), spread
+    )
+
+    assert metrics is not None
+    assert metrics.locations_checked == 70
+    assert f" - Mutation coverage: {line}\n" in metrics_section(metrics)
+
+
+@pytest.mark.parametrize(
+    "statuses, identified, coverage",
+    [([], 0, 0), ([[4]], 1, None), ([], 2, None)],
+    ids=["nothing is covered", "only errors", "nothing ran"],
+)
+def test_metrics_without_a_judged_location(
+    statuses: list[list[int]], identified: int, coverage: float | None
+) -> None:
+    """Nothing is guessed."""
+    metrics: MutationMetrics | None = mutation_metrics(summary_of(statuses, identified, total=2))
+
+    assert metrics is not None
+    assert metrics.mutation_coverage == coverage
+
+
+@pytest.mark.parametrize("total", [None, 0])
+def test_no_metrics_without_a_total(total: int | None) -> None:
+    """There are none for chosen mutants, or without locations."""
+    assert mutation_metrics(summary_of([], 0, total)) is None
+
+
+@given(
+    statuses=st.lists(st.lists(st.sampled_from([0, 1, 4]), min_size=1, max_size=3), max_size=8),
+    uncovered=st.integers(0, 8),
+)
+def test_metrics_of_a_full_run_count_locations(statuses: list[list[int]], uncovered: int) -> None:
+    """After a full run, the figure is the share of detected locations, and never more than 100."""
+    total: int = len(statuses) + uncovered
+    metrics: MutationMetrics | None = mutation_metrics(summary_of(statuses, len(statuses), total))
+    detected: int = sum(set(codes) == {1} for codes in statuses)
+    errors: int = sum(0 not in codes and 4 in codes for codes in statuses)
+
+    if metrics is None:
+        assert total == 0
+    elif len(statuses) > errors:
+        assert metrics.mutation_coverage == pytest.approx(100 * detected / (total - errors))
+
+
+def test_whole_percent_only_says_100_if_nothing_is_missing() -> None:
+    """A percentage is rounded down."""
+    assert whole_percent(99.99) == "99%"
+    assert whole_percent(100 * 7 / 100) == "7%"
