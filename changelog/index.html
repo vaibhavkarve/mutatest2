@@ -887,6 +887,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#600-2026-12-27" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.0.0 (2026-12-27)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#562-2026-12-26" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1935,6 +1946,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#600-2026-12-27" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.0.0 (2026-12-27)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#562-2026-12-26" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2960,6 +2982,27 @@
 <p>Releases from 4.0.0 on are of <code>mutatest2</code>, the fork that Vaibhav Karve maintains. Earlier
 releases are of the original <a href="https://github.com/EvanKepner/mutatest"><code>mutatest</code></a> by Evan Kepner.</p>
 <h2 id="fork-releases">Fork releases<a class="headerlink" href="#fork-releases" title="Permanent link">&para;</a></h2>
+<h3 id="600-2026-12-27">6.0.0 (2026-12-27)<a class="headerlink" href="#600-2026-12-27" title="Permanent link">&para;</a></h3>
+<p>This version has breaking changes.</p>
+<p>For the command line:</p>
+<ul>
+<li>Read settings from <code>pyproject.toml</code> only. <code>mutatest2.ini</code> and <code>setup.cfg</code> are no longer read, so
+  move your settings to <code>[tool.mutatest2]</code>.</li>
+<li>Reject bad arguments with the standard messages of <code>argparse</code>, and reject <code>--timeout_factor nan</code>.</li>
+<li>Run every trial with a cache folder of its own, so a mutant is never written to the <code>__pycache__</code>
+  of your project, and tests run with <code>PYTHONPYCACHEPREFIX</code> set.</li>
+<li>Fix a crash of parallel runs when <code>PYTHONDONTWRITEBYTECODE</code> is set.</li>
+</ul>
+<p>For the Python API:</p>
+<ul>
+<li>Remove <code>Config.multi_processing</code>, <code>Mutant.write_cache</code>, the <code>write_cache</code> argument of
+  <code>Genome.mutate</code> and <code>run.run_parallel_trials</code>.</li>
+<li>Remove <code>run.parallel_clean_trial</code>. <code>run.clean_trial</code> takes the cache folder.</li>
+<li>Replace the <code>Filter</code> classes with the functions <code>filter_by_coverage</code>, <code>filter_by_codes</code>,
+  <code>mutations_for_codes</code> and <code>read_coverage</code>.</li>
+<li>Remove <code>MutateBase</code>, <code>ConstantMixin</code>, <code>MutateAST.Constant</code>, <code>NodeSpan</code> and <code>LocIndexNode</code>.</li>
+<li>Remove the custom <code>argparse</code> actions of the command line.</li>
+</ul>
 <h3 id="562-2026-12-26">5.6.2 (2026-12-26)<a class="headerlink" href="#562-2026-12-26" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Use one table for the statuses of trials, and log flaky results during the run.</li>

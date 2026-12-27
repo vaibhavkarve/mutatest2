@@ -1386,8 +1386,8 @@ runs them. The package, the command and the import are all called <code>mutatest
 <code>mutatest</code>. Since 5.0.0:</p>
 <ul>
 <li>Run <code>mutatest2</code> instead of <code>mutatest</code>, and import from <code>mutatest2</code>.</li>
-<li>Rename <code>mutatest.ini</code> to <code>mutatest2.ini</code>, and its <code>[mutatest]</code> section to <code>[mutatest2]</code>. In
-  <code>setup.cfg</code>, use <code>[mutatest2]</code> or <code>[tool:mutatest2]</code>. The old names are ignored.</li>
+<li>Move the settings in <code>mutatest.ini</code> or <code>setup.cfg</code> to the <code>[tool.mutatest2]</code> table of
+  <code>pyproject.toml</code>. See <a href="#save-the-settings">Save the settings</a>.</li>
 <li>The cache folder of <code>--parallel</code> is <code>.mutatest2_cache</code>. Update your <code>.gitignore</code>.</li>
 </ul>
 </div>
@@ -1722,12 +1722,13 @@ to move on to the next location:</p>
 <p><code>--rseed</code> fixes the locations and the order of the mutations at each location, so two runs with the same
 seed do the same trials. This also holds with <code>--parallel</code>.</p>
 <p>A trial stops as a <code>TIMEOUT</code> when it takes 5 times as long as your tests normally do. Change this
-with <code>--timeout_factor</code>. With <code>--parallel</code>, each trial gets 10 more seconds. With
+with <code>--timeout_factor</code>. When several trials run at the same time, each gets 10 more seconds. With
 <a href="#run-only-the-tests-that-matter"><code>--select</code></a>, the time of the tests that are left out doesn't count, but
 each trial gets at least 10 seconds.</p>
-<p><code>--parallel</code> first runs your tests once more, to fill a cache that all trials start with. It runs as many
-copies at the same time as there will be trials, to check that they don't disturb each other. This pays
-off after a few trials for each processor. See <a href="../benchmarks/#whole-trials">Benchmarks</a>.</p>
+<p>Each trial keeps its cache files in a folder of its own, also when the trials run one by one. The run
+of your tests without a mutant fills a cache that all trials start with. With <code>--parallel</code>, it runs as many
+copies at the same time as there will be trials, to check that they don't disturb each other. See
+<a href="../benchmarks/#whole-trials">Benchmarks</a>.</p>
 <p>It counts only the processors that mutatest2 may use, which can be fewer than the machine has, such as in
 a container. If the trials need a lot of memory or slow each other down, choose a smaller number with
 <code>--jobs</code>. <code>--jobs 1</code> runs them one by one, even if the settings turn on <code>parallel</code>.</p>
@@ -1829,8 +1830,8 @@ On the command line, they replace the whole list in the file. Options without a 
 are <code>true</code> or <code>false</code>. mutatest2 stops with an error if a name or a value is wrong.</p>
 <div class="admonition note">
 <p class="admonition-title">Coming from <code>mutatest2.ini</code> or <code>setup.cfg</code>?</p>
-<p>Move your settings to <code>pyproject.toml</code>, and write lists, texts and <code>true</code> as above. The older files
-still work if <code>pyproject.toml</code> has no <code>[tool.mutatest2]</code> table, but version 6 will no longer read them.</p>
+<p>mutatest2 6 no longer reads them. Move your settings to the <code>[tool.mutatest2]</code> table of
+<code>pyproject.toml</code>, and write lists, texts and <code>true</code> as above.</p>
 </div>
 <p><code>testcmds</code> is a command that mutatest2 runs, and <code>output</code> is a file that it overwrites. Read these files
 before you run <code>mutatest2</code> in a project that you don't trust, as you would with its tests. mutatest2
@@ -1895,14 +1896,12 @@ read the logs can read both.</p>
 <li><strong>The first test run fails.</strong> Your tests must pass before there is anything to measure. Run the same
   command by hand.</li>
 <li><strong>A run was killed.</strong> mutatest2 cleans up when you stop it with Ctrl+C or <code>kill</code>. It can't do that
-  after <code>kill -9</code> or a power cut. Without <code>--parallel</code>, one mutant may then still be in a <code>__pycache__</code>
-  folder. Your source is unchanged, but Python would run the mutant. Delete the <code>__pycache__</code> folders,
-  or run <code>mutatest2</code> again, which cleans up when it starts. With <code>--parallel</code>, delete <code>.mutatest2_cache</code>,
-  which git ignores by itself.</li>
+  after <code>kill -9</code> or a power cut. Mutants are only in <code>.mutatest2_cache</code>, which Python doesn't look at
+  by itself and git ignores. Delete that folder.</li>
 <li><strong><code>SOURCE_DATE_EPOCH set</code>.</strong> Unset this environment variable. With it, Python checks cached files in
   a way that mutatest2 doesn't support.</li>
 <li>
-<p><strong>The tests pass, but not under the conditions of <code>--parallel</code>.</strong> Each parallel trial keeps its cache
+<p><strong>The tests pass, but not under the conditions of a trial.</strong> Each trial keeps its cache
   files in a folder of its own. A test that expects them next to the source fails there, with or
   without a mutant. mutatest2 checks this first and stops. To find the test, run:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="nv">PYTHONPYCACHEPREFIX</span><span class="o">=</span><span class="k">$(</span>mktemp<span class="w"> </span>-d<span class="k">)</span><span class="w"> </span>pytest
@@ -1910,9 +1909,9 @@ read the logs can read both.</p>
 </li>
 <li>
 <p><strong>The tests pass alone, but not when several copies run at the same time.</strong> The tests share something,
-  such as a port, a fixed file name or a database, so parallel trials would fail with or without a
+  such as a port, a fixed file name or a database, so trials side by side would fail with or without a
   mutant. Let each run use its own, for example with pytest's <code>tmp_path</code> or port 0. You can also leave
-  these tests out in <code>--testcmds</code>, or run without <code>--parallel</code>.</p>
+  these tests out in <code>--testcmds</code>, or run with <code>--jobs 1</code>.</p>
 </li>
 <li><strong>The tests still pass when all code is broken on purpose.</strong> Before the trials, mutatest2 replaces all
   your code in the cache with code that only raises an error. If the tests still pass, they can't
@@ -1978,7 +1977,7 @@ anything:</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 26, 2026 15:04:44 UTC">December 26, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 26, 2026 17:46:23 UTC">December 26, 2026</span>
   </span>
 
     

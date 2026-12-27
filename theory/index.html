@@ -1340,15 +1340,16 @@ about the source in the cached file: its size, and the time it was last changed.
     I[import shop.prices] --&gt; Q{Do the size and time in the cached file match the source?}
     Q --&gt;|yes| M[Run the cached code]
     Q --&gt;|no| S[Compile the source]</code></pre>
-<p>mutatest2 compiles the mutant and writes it to that file, with the size and time of your <em>unchanged</em>
-source. Python sees a match and runs the mutant. After the trial, the file is deleted.</p>
-<p>Your source is never written to, so a mutant can't end up in a commit. If a run is killed, the worst
-that is left is a cache file, which you can delete.</p>
-<h3 id="running-trials-side-by-side">Running trials side by side<a class="headerlink" href="#running-trials-side-by-side" title="Permanent link">&para;</a></h3>
-<p>Two mutants of the same file can't share one <code>__pycache__</code>. So with <code>--parallel</code>, each trial has a
-cache folder of its own, and mutatest2 points Python at it with
+<p>mutatest2 compiles the mutant and writes such a file, with the size and time of your <em>unchanged</em>
+source. Python sees a match and runs the mutant. The file goes into a cache folder of its own, never
+into your <code>__pycache__</code>, and mutatest2 points Python at that folder with
 <a href="https://docs.python.org/3/using/cmdline.html#envvar-PYTHONPYCACHEPREFIX"><code>PYTHONPYCACHEPREFIX</code></a>.
-An empty folder would make Python compile everything that the tests import again for each mutant. So
+After the trial, the folder is deleted.</p>
+<p>Your source is never written to, so a mutant can't end up in a commit. If a run is killed, the worst
+that is left is a folder in <code>.mutatest2_cache</code>, which Python doesn't read by itself.</p>
+<h3 id="running-trials-side-by-side">Running trials side by side<a class="headerlink" href="#running-trials-side-by-side" title="Permanent link">&para;</a></h3>
+<p>Two mutants of the same file can't share one cache, so each trial has its own, and with <code>--parallel</code>
+several trials run at the same time. An empty folder would make Python compile everything that the tests import again for each mutant. So
 mutatest2 first runs the tests once without a mutant to fill one cache. Each trial's folder starts with
 hard links to those files, which take almost no time to make, and a mutant in place of one of them. The
 <a href="../benchmarks/#whole-trials">benchmarks</a> show what this saves.</p>
@@ -1432,7 +1433,7 @@ biases the share. Use <code>--mode f</code> when you want to estimate a score.</
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 26, 2026 03:30:09 UTC">December 26, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 26, 2026 17:46:23 UTC">December 26, 2026</span>
   </span>
 
     
