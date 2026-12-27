@@ -84,11 +84,12 @@ Overall mutation trial summary
 
 SURVIVED
 --------
- - shop/prices.py: (l: 6, c: 7) - mutation from >= to >
+ - shop/prices.py: line 6
        if total >= 50:
+   - (c: 7-18) mutation from >= to >: if total > 50:
 ```
 
-The survivor is on line 6, column 7 of `prices.py`. When `total >= 50` becomes `total > 50`, all
+The survivor is on line 6 of `prices.py`. When `total >= 50` becomes `total > 50`, all
 tests still pass, although an order of exactly 50 now pays for shipping. The fix is a test for that
 order:
 
@@ -109,6 +110,16 @@ Each trial gets a status from the exit code of the test command. The codes are t
 | `UNKNOWN` | any other | For example, 3 when pytest itself has an internal error. |
 
 The report also says how many mutants were detected by a broken import or a crash of Python.
+
+The report lists each line with survivors once, and below it what the line looks like with each
+mutation:
+
+```text
+ - mypackage/math.py: line 7
+       return a + b * c
+   - (c: 11-20) mutation from + to -: return a - b * c
+   - (c: 15-20) mutation from * to /: return a + b / c
+```
 
 Only survivors need your attention. For each one, ask what input would give a different result with
 the change:

@@ -218,7 +218,8 @@ def test_main(
 
         SURVIVED
         --------
-         - src.py: (l: 1, c: 2) - mutation from + to *
+         - src.py: line 1
+           - (c: 2) mutation from + to *
 
 
         TIMEOUT
