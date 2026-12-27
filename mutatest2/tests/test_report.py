@@ -355,3 +355,13 @@ def test_survivors_without_source(tmp_path: Path) -> None:
     report: str = build_report_section("SURVIVED", [mutant], show_source=True)
 
     assert report.endswith(f" - {source}: line 1\n   - (c: 4-9) mutation from + to -")
+
+
+def test_end_column_is_left_out_for_an_operation_on_several_lines(tmp_path: Path) -> None:
+    source: Path = tmp_path / "source.py"
+    source.write_text("x = (a +\n     b)\n", encoding="utf-8")
+    mutant: MutantReport = MutantReport(source, LocIndex("BinOp", 1, 5, ast.Add, 2, 6), ast.Sub)
+
+    report: str = build_report_section("SURVIVED", [mutant], show_source=True)
+
+    assert report.endswith("   - (c: 5) mutation from + to -: a - b")
