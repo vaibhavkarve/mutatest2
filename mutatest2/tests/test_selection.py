@@ -3,6 +3,7 @@
 import ast
 import importlib.util
 import json
+import logging
 import os
 import shlex
 import subprocess
@@ -18,7 +19,7 @@ import pytest
 from coverage import CoverageData
 
 from mutatest2 import cli, pytest_plugin, run, selection
-from mutatest2.api import Genome, GenomeGroup
+from mutatest2.api import Genome, GenomeGroup, GenomeGroupTarget
 from mutatest2.run import Config, ResultsSummary, run_mutation_trials
 from mutatest2.transformers import LocIndex
 
@@ -515,3 +516,24 @@ def test_can_record_coverage(installed: bool, monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(importlib.util, "find_spec", find)
     assert selection.can_record_coverage() == installed
     find.assert_called_once_with("pytest_cov")
+
+
+def test_unreadable_coverage_file_runs_all_tests(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    source: Path = tmp_path / "source.py"
+    source.write_text("def add(a, b):\n    return a + b\n")
+    coverage_file: Path = tmp_path / ".coverage"
+    coverage_file.write_text("not a database")
+    genome: Genome = Genome(source, coverage_file=None)
+    genome.coverage_file = coverage_file
+    location: LocIndex
+    [location] = genome.targets
+    caplog.set_level(logging.INFO)
+
+    found: dict[tuple[Path, LocIndex], frozenset[str]] = selection.find_tests(
+        [GenomeGroupTarget(source, location)], {source: genome}
+    )
+
+    assert found == {}
+    assert "All tests run" in caplog.text
