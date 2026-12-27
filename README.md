@@ -11,7 +11,8 @@
   <a href="https://pypi.org/project/mutatest2/"><img src="https://img.shields.io/pypi/pyversions/mutatest2" alt="Supported Python versions"></a>
   <a href="https://github.com/vaibhavkarve/mutatest2/actions/workflows/ci.yml"><img src="https://github.com/vaibhavkarve/mutatest2/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
   <a href="https://github.com/vaibhavkarve/mutatest2/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/coverage-100%25-2a9d8f" alt="Test coverage: 100%"></a>
-  <a href="https://vaibhavkarve.github.io/mutatest2/self-test/"><img src="https://img.shields.io/badge/mutation--tested-with%20itself-b8480a" alt="Mutation tested with itself"></a>
+  <a href="https://vaibhavkarve.github.io/mutatest2/self-test/"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/vaibhavkarve/mutatest2/badges/mutation-coverage.json" alt="Mutation coverage"></a>
+  <a href="https://vaibhavkarve.github.io/mutatest2/self-test/"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/vaibhavkarve/mutatest2/badges/locations-checked.json" alt="Locations checked by mutatest2"></a>
   <a href="https://vaibhavkarve.github.io/mutatest2/"><img src="https://img.shields.io/badge/docs-mkdocs-3a7bd5" alt="Documentation"></a>
   <a href="https://github.com/vaibhavkarve/mutatest2/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-6c5ce7" alt="License: MIT"></a>
   <br>

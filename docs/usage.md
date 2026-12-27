@@ -89,6 +89,15 @@ SURVIVED
    - (c: 7-18) mutation from >= to >: if total > 50:
 ```
 
+After that come two figures for the whole run:
+
+```text
+Mutation metrics
+================
+ - Mutation coverage: 87% (7 of 8 locations)
+ - Locations checked: 100% (8 of 8)
+```
+
 The survivor is on line 6 of `prices.py`. When `total >= 50` becomes `total > 50`, all
 tests still pass, although an order of exactly 50 now pays for shipping. The fix is a test for that
 order:
@@ -128,6 +137,28 @@ the change:
 - If there is such an input, add a test for it.
 - If there isn't, the mutant is [equivalent](theory.md#equivalent-mutants) to your code, and no test
   can detect it. Leave it, or see whether the code can be simpler.
+
+## Mutation coverage
+
+Two figures sum up a run. Both count [locations](#choose-how-much-to-run), the places in the code that
+can change.
+
+- **Mutation coverage** is the share of locations where every mutant was detected. It is to mutation
+  testing what the total of coverage is to tests: 100% means that each change that mutatest2 tried
+  made a test fail. A location on a line that your tests don't run counts as not detected.
+- **Locations checked** is the share of locations whose result is known, because a mutant ran there or
+  no test runs the line. Below 100%, the mutation coverage is an estimate from a sample, and the report
+  says so. See [What a sample tells you](theory.md#what-a-sample-tells-you).
+
+For the figures of the whole project, run every location with `-n all`.
+
+A mutant that times out or uses too much memory counts as detected. A location where a trial only ends
+in an `ERROR` or `UNKNOWN` is left out, because it says nothing about your tests. Locations are counted
+and not mutants, because `--mode s` and `--mode f` run different numbers of mutants. `--only`,
+`--skip`, `--exclude` and comments that skip lines all change which locations count.
+
+With `--spread`, a sample gives no estimate, because it takes too much from small files. `--rerun` shows
+neither figure. The JSON output has both in `metrics`.
 
 ## Run it safely
 

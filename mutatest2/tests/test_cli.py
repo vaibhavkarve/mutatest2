@@ -170,9 +170,13 @@ def test_exception_not_raised(mock_trial_results: list[MutantTrialResult]) -> No
 
 @freeze_time("2019-01-01")
 def test_main(
-    monkeypatch: pytest.MonkeyPatch, mock_args: MockArgs, mock_results_summary: ResultsSummary
+    monkeypatch: pytest.MonkeyPatch,
+    mock_args: MockArgs,
+    mock_results_summary: ResultsSummary,
+    tmp_path: Path,
 ) -> None:
     """As of v0.1.0, if the report structure changes this will need to be updated."""
+    monkeypatch.chdir(tmp_path)  # Or it rewrites the .coverage file of this repository.
     expected_final_report: str = dedent(
         """\
         mutatest2 diagnostic summary
@@ -188,7 +192,6 @@ def test_main(
         ---------------------
          - Total locations mutated: 4
          - Total locations identified: 4
-         - Location sample coverage: 100.00 %
          - Locations skipped because of a comment: 0
 
 
@@ -378,9 +381,13 @@ def test_invalid_arguments_stop_with_a_message(
 
 
 def test_main_passes_categories_and_checks_survivors(
-    monkeypatch: pytest.MonkeyPatch, mock_args: MockArgs, mock_results_summary: ResultsSummary
+    monkeypatch: pytest.MonkeyPatch,
+    mock_args: MockArgs,
+    mock_results_summary: ResultsSummary,
+    tmp_path: Path,
 ) -> None:
     """The categories reach the trials, no report is written, and survivors raise."""
+    monkeypatch.chdir(tmp_path)  # Or it rewrites the .coverage file of this repository.
     configs: list[Config] = []
 
     def mock_run_mutation_trials(
@@ -426,8 +433,10 @@ def test_main_filters_categories_only_if_asked(
     only: list[str],
     skip: list[str],
     expected: list[str],
+    tmp_path: Path,
 ) -> None:
     """Without a choice of categories there is no filter."""
+    monkeypatch.chdir(tmp_path)  # Or it rewrites the .coverage file of this repository.
     configs: list[Config] = []
 
     def mock_run_mutation_trials(
@@ -454,12 +463,6 @@ def test_survivor_tolerance(
 
     with pytest.raises(SurvivingMutantException) if stops else contextlib.nullcontext():
         cli.exception_processing(tolerance, results)
-
-
-def test_summary_shows_a_partial_sample(mock_args: MockArgs, mock_TrialTimes: TrialTimes) -> None:
-    """The share of locations is a percentage with two decimals."""
-    text: str = cli.cli_summary_report(Path("src"), mock_args, 1, 3, mock_TrialTimes)
-    assert "Location sample coverage: 33.33 %" in text
 
 
 def test_timeout_factor_limits() -> None:
@@ -865,6 +868,29 @@ def test_only_covered_locations_are_mutated(
 
     report: str = Path("report.rst").read_text()
     assert " - DETECTED: 6\n - TOTAL RUNS: 6\n" in report
+    assert " - Mutation coverage: 50% (1 of 2 locations)\n" in report
+    assert " - Locations checked: 100% (2 of 2)\n" in report
+
+
+@pytest.mark.parametrize("name", ["report.rst", "report.json"])
+def test_reports_have_the_mutation_metrics(
+    name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both kinds of report say how much of the code the tests protect."""
+    monkeypatch.chdir(tmp_path)
+    Path("source.py").write_text("a = 1 + 2\n")
+    command: str = f'"{Path(sys.executable).as_posix()}" -c "import source; assert source.a == 3"'
+    options: list[str] = ["-s", "source.py", "-t", command, "--nocov", "--only", "bn", "-o", name]
+
+    cli.main(cli.cli_args(options, search_config_files=False))
+
+    text: str = Path(name).read_text()
+    if name.endswith(".json"):
+        metrics: dict[str, Any] = json.loads(text)["metrics"]
+        assert (metrics["total"], metrics["locations_checked"]) == (1, 100)
+        assert metrics["categories"] == ["bn"]
+    else:
+        assert " - Locations checked: 100% (1 of 1)\n - Only counts the categories: bn\n" in text
 
 
 def test_nothing_comes_from_a_file_without_a_file() -> None:
@@ -1149,6 +1175,8 @@ def test_message_tells_whether_the_cache_folder_is_the_problem(
     condition: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
+    # A trial of mutatest2 on itself sets this, and the test needs the usual conditions.
+    monkeypatch.delenv("PYTHONPYCACHEPREFIX", raising=False)
     Path("source.py").write_text("a = 1 + 2\n")
     code: str = f"import os, sys; sys.exit({condition})"
     command: str = f'"{Path(sys.executable).as_posix()}" -c "{code}"'
