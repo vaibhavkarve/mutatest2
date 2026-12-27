@@ -71,7 +71,7 @@ just mutate 1000 --mode f --skip bc ct   # the run on this page
 
 The two mutation badges in the README show the [mutation coverage](usage.md#mutation-coverage) of the
 code and the share of locations that were checked. A GitHub Actions workflow runs every location
-every Monday, so they can be up to a week old. It lists the survivors in its summary.
+when someone starts it by hand, so they show the code of that run. It lists the survivors in its summary.
 
 The figures are for the run of `just mutate all`: the whole package without `__init__.py`, the default
 mode, and only the tests that are not marked as slow. So a mutant that only a slow test would detect

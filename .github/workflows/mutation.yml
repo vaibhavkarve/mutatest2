@@ -4,10 +4,8 @@ name: Mutation testing
 # badges. The badges are files on the `badges` branch, which only this workflow writes. Mutants that
 # survive are listed in the job summary. They don't fail the job: each one needs a person to say
 # whether a test is missing or the change makes no difference. The run takes over half an hour, so it
-# doesn't start on a push.
+# only starts by hand.
 on:
-  schedule:
-    - cron: "17 5 * * 1"  # Mondays.
   workflow_dispatch:
 
 permissions:
