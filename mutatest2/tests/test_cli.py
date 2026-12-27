@@ -1423,3 +1423,11 @@ def test_older_settings_files_are_not_read(
     monkeypatch.chdir(tmp_path)
     Path(file).write_text("[mutatest2]\nmode = f\n")
     assert cli.cli_args([]).mode == "s"
+
+
+def test_settings_with_dashes(tmp_path: Path) -> None:
+    """The name of a setting is the long name of its option, also if that has dashes."""
+    pyproject: Path = tmp_path / "pyproject.toml"
+    pyproject.write_text("[tool.mutatest2]\nall-failures = true\nno-color = true\n")
+
+    assert cli.read_pyproject(pyproject) == {"all_failures": True, "no_color": True}

@@ -580,13 +580,19 @@ def read_pyproject(path: Path = PYPROJECT_FILE) -> dict[str, Any] | None:
         if settings is None:
             return None
 
-        names: set[str] = set(vars(parser.parse_args([])))
+        # The long names of the options, which may have dashes, with the names of their values.
+        names: dict[str, str] = {
+            option.removeprefix("--"): action.dest
+            for action in parser._actions
+            for option in action.option_strings
+            if option.startswith("--") and option != "--help"
+        }
         name: str
         value: Any
         for name, value in settings.items():
             if name not in names:
                 raise ValueError(f"there is no setting called {name}")
-            args.extend(setting_as_args(name, value, parser.get_default(name)))
+            args.extend(setting_as_args(name, value, parser.get_default(names[name])))
     except (TypeError, ValueError) as error:  # Invalid TOML is a ValueError too.
         parser.error(str(error))
 
