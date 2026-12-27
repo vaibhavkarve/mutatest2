@@ -12,6 +12,8 @@ and optionally create the mutation at that node. These are implemented in the ``
 """
 
 import ast
+import contextlib
+import importlib.util
 import logging
 from collections.abc import Callable
 from pathlib import Path
@@ -300,6 +302,8 @@ class MutateAST(ast.NodeTransformer):
             src_file: Source file name, used for logging purposes
         """
         self.locs: set[LocIndex] = set()
+        # The node that the mutation replaces, and the new one. Set by the visit.
+        self.replaced: tuple[ast.expr | ast.stmt, ast.expr | ast.stmt] | None = None
 
         # managed via @property
         self._target_idx: LocIndex | None = target_idx
@@ -371,7 +375,9 @@ class MutateAST(ast.NodeTransformer):
                 self.mutation,
             )
             # A new node, and some of its new parts, need a line and a column.
-            return ast.fix_missing_locations(ast.copy_location(mutant(), node))
+            new: ast.expr | ast.stmt = ast.fix_missing_locations(ast.copy_location(mutant(), node))
+            self.replaced = (node, new)
+            return new
 
         LOGGER.debug(
             "visit_%s: %s: (%s, %s): no mutations applied.",
@@ -904,3 +910,55 @@ def get_mutations_for_target(target: LocIndex) -> set[Any]:
             break
 
     return mutation_ops
+
+
+def mutated_line(source: bytes, location: LocIndex, mutation: Any) -> str | None:
+    """Show what a line of code looks like with a mutation.
+
+    Only the mutated part is rewritten, so the rest of the line stays as it is. If the operation
+    spans several lines, the result is the new operation alone.
+
+    Args:
+        source: the content of the source file
+        location: the location of the mutation
+        mutation: the mutation
+
+    Returns:
+        The line without the spaces around it, or None if the location is not in the source.
+    """
+    transformer: MutateAST = MutateAST(target_idx=location, mutation=mutation)
+    mutated: Any = transformer.visit(ast.parse(source))
+    if transformer.replaced is None:
+        return None
+    old: ast.expr | ast.stmt
+    new: ast.expr | ast.stmt
+    old, new = transformer.replaced
+
+    # An "if" and a subscript keep all but one part.
+    where: ast.AST = old
+    part: ast.AST = new
+    if isinstance(old, ast.If) and isinstance(new, ast.If):
+        where, part = old.test, new.test
+    elif isinstance(old, ast.Subscript) and isinstance(new, ast.Subscript):
+        where, part = old.slice, new.slice
+    text: str = ast.unparse(part)
+
+    first: int = where.lineno
+    if first != where.end_lineno:
+        return f"if {text}:" if isinstance(new, ast.If) else ast.unparse(new)
+
+    # The columns count bytes of UTF-8, whatever the encoding of the file is.
+    lines: list[bytes] = importlib.util.decode_source(source).encode().split(b"\n")
+    line: bytes = lines[first - 1]
+    start: int = where.col_offset
+    end: int | None = where.end_col_offset
+    expected: str = ast.dump(mutated)
+    code: str
+    # Parentheses may be needed to keep the meaning.
+    for code in (text, f"({text})"):
+        lines[first - 1] = line[:start] + code.encode() + line[end:]
+        with contextlib.suppress(SyntaxError):
+            if ast.dump(ast.parse(b"\n".join(lines))) == expected:
+                return lines[first - 1].decode().strip()
+    # Before Python 3.12, the columns inside an f-string can be wrong.
+    return ast.unparse(new)

@@ -108,7 +108,8 @@ def test_analyze_mutant_trials(mock_trial_results: list[MutantTrialResult]) -> N
 
     SURVIVED
     --------
-     - src.py: (l: 1, c: 2) - mutation from + to *
+     - src.py: line 1
+       - (c: 2) mutation from + to *
 
 
     DETECTED
@@ -221,14 +222,18 @@ def test_no_counts_without_names(mock_Mutant: MutantReport) -> None:
 def test_source_line_is_shown_for_survivors(tmp_path: Path) -> None:
     source: Path = tmp_path / "source.py"
     source.write_text("a = 1\nif a:\n    b = a >= 2  # é\n", encoding="utf-8")
-    location: LocIndex = LocIndex("Compare", 3, 8, ast.GtE)
+    location: LocIndex = LocIndex("Compare", 3, 8, ast.GtE, 3, 14)
     mutants: list[MutantReport] = [MutantReport(source, location, ast.Gt)]
     line: str = f" - {source}: (l: 3, c: 8) - mutation from >= to >"
 
     report: str
     _: DisplayResults
     report, _ = analyze_mutant_trials([MutantTrialResult(mutants[0], code) for code in [0, 1]])
-    assert f"SURVIVED\n--------\n{line}\n       b = a >= 2  # é\n" in report
+    grouped: str = (
+        f" - {source}: line 3\n       b = a >= 2  # é\n"
+        "   - (c: 8-14) mutation from >= to >: b = a > 2  # é\n"
+    )
+    assert f"SURVIVED\n--------\n{grouped}" in report
     assert report.endswith(f"DETECTED\n--------\n{line}")
 
     # No other status shows the line.
@@ -302,7 +307,7 @@ def test_display_colors_match_the_status(
         _: str
         display: DisplayResults
         _, display = analyze_mutant_trials([MutantTrialResult(mock_Mutant, return_code=code)])
-        section: str = build_report_section(status, [mock_Mutant])
+        section: str = build_report_section(status, [mock_Mutant], show_source=status == "SURVIVED")
 
         other: str
         field: str
@@ -324,3 +329,29 @@ def test_flaky_detections_have_their_own_section(mock_Mutant: MutantReport) -> N
     assert "SURVIVED" not in display.flaky
     assert "FLAKY\n-----" in display.flaky
     assert "detected by t::a" in display.flaky
+
+
+def test_survivors_of_a_line_are_grouped(tmp_path: Path) -> None:
+    source: Path = tmp_path / "source.py"
+    source.write_text("x = a + b\ny = 1\n", encoding="utf-8")
+    location: LocIndex = LocIndex("BinOp", 1, 4, ast.Add, 1, 9)
+    mutants: list[MutantReport] = [
+        MutantReport(source, location, operation) for operation in [ast.Sub, ast.Mult]
+    ]
+
+    report: str = build_report_section("SURVIVED", mutants, show_source=True)
+
+    assert report.endswith(
+        f" - {source}: line 1\n       x = a + b\n"
+        "   - (c: 4-9) mutation from + to -: x = a - b\n"
+        "   - (c: 4-9) mutation from + to *: x = a * b"
+    )
+
+
+def test_survivors_without_source(tmp_path: Path) -> None:
+    source: Path = tmp_path / "gone.py"
+    mutant: MutantReport = MutantReport(source, LocIndex("BinOp", 1, 4, ast.Add, 1, 9), ast.Sub)
+
+    report: str = build_report_section("SURVIVED", [mutant], show_source=True)
+
+    assert report.endswith(f" - {source}: line 1\n   - (c: 4-9) mutation from + to -")

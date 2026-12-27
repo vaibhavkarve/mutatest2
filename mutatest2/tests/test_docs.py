@@ -60,10 +60,9 @@ def test_examples_of_the_api(shop: Path) -> None:
 @pytest.mark.slow
 def test_example_of_a_first_run(shop: Path) -> None:
     """The mutant that the guide discusses is the only one that survives."""
-    survivor: str
-    [survivor] = [
-        line for line in USAGE.read_text("utf-8").splitlines() if "shop/prices.py: (l:" in line
-    ]
+    survivor: list[str] = (
+        USAGE.read_text("utf-8").split("SURVIVED\n--------\n")[1].split("\n```")[0].splitlines()
+    )
     report: Path = Path("report.rst")
     cli.main(
         cli.cli_args(["-s", "shop", "-m", "f", "-t", "python -m pytest -q", "-o", str(report)])
@@ -72,4 +71,5 @@ def test_example_of_a_first_run(shop: Path) -> None:
     assert (
         " - DETECTED: 12\n - SURVIVED: 1\n" in text or " - SURVIVED: 1\n - DETECTED: 12\n" in text
     )
-    assert text.split("SURVIVED\n--------\n")[1].splitlines()[0] == survivor
+    shown: list[str] = text.split("SURVIVED\n--------\n")[1].splitlines()[: len(survivor)]
+    assert shown == survivor

@@ -18,6 +18,7 @@ from mutatest2.transformers import (
     LocIndex,
     MutateAST,
     get_mutations_for_target,
+    mutated_line,
 )
 
 NEEDS_312: pytest.MarkDecorator = pytest.mark.skipif(
@@ -622,3 +623,41 @@ def test_fewer_comparisons_are_two_of_all(original: type) -> None:
     fewer: frozenset[type] = FEWER_COMPARISONS[original]
     assert len(fewer) == 2
     assert fewer < get_mutations_for_target(target)
+
+
+@pytest.mark.parametrize(
+    "source, mutation, expected",
+    [
+        ("x = a + b  # sum", ast.Sub, "x = a - b  # sum"),
+        ("y = c - a * b", ast.Add, "y = c - (a + b)"),
+        ("é = (a * b) * c", ast.Add, None),
+        ("if a:  # why\n    pass", "If_True", "if True:  # why"),
+        ("if (a\n        + 0):\n    pass", "If_False", "if False:"),
+        ("x = items[2]", "Index_NumZero", "x = items[0]"),
+        ("x = items[2:]", "Slice_UnboundLower", "x = items[:2]"),
+        ("x += 1", "AugAssign_Sub", "x -= 1"),
+        ("x = True", False, "x = False"),
+        ("x = (a +\n     b)", ast.Sub, "a - b"),
+        ('x = f"{a + b}"', ast.Sub, None),
+    ],
+)
+def test_mutated_line(source: str, mutation: Any, expected: str | None) -> None:
+    mast: MutateAST = MutateAST(readonly=True)
+    mast.visit(ast.parse(source))
+    location: LocIndex = max(
+        (loc for loc in mast.locs if mutation in get_mutations_for_target(loc)),
+        key=lambda loc: loc.col_offset,
+    )
+
+    line: str | None = mutated_line(source.encode(), location, mutation)
+
+    if expected is not None:
+        assert line == expected
+    else:
+        # Whatever it looks like, it must be a mutation of the sum or the product.
+        assert line is not None
+        assert "+" in line or "-" in line
+
+
+def test_mutated_line_of_a_location_that_is_gone() -> None:
+    assert mutated_line(b"x = 1", LocIndex("BinOp", 1, 4, ast.Add, 1, 9), ast.Sub) is None
