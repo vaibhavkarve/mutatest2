@@ -3,19 +3,9 @@ name: Mutation testing
 # Run mutatest2 on itself, on every location, and put the two mutation metrics in the README
 # badges. The badges are files on the `badges` branch, which only this workflow writes. Mutants that
 # survive are listed in the job summary. They don't fail the job: each one needs a person to say
-# whether a test is missing or the change makes no difference.
+# whether a test is missing or the change makes no difference. The run takes over half an hour, so it
+# only starts by hand.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "mutatest2/**"
-      - "scripts/mutation_badges.py"
-      - "pyproject.toml"
-      - "uv.lock"
-      - "justfile"
-      - ".github/workflows/mutation.yml"
-  schedule:
-    - cron: "17 5 * * 1"  # Mondays.
   workflow_dispatch:
 
 permissions:
