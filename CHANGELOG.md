@@ -5,6 +5,29 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 6.0.0 (2026-12-27)
+
+This version has breaking changes.
+
+For the command line:
+
+- Read settings from `pyproject.toml` only. `mutatest2.ini` and `setup.cfg` are no longer read, so
+  move your settings to `[tool.mutatest2]`.
+- Reject bad arguments with the standard messages of `argparse`, and reject `--timeout_factor nan`.
+- Run every trial with a cache folder of its own, so a mutant is never written to the `__pycache__`
+  of your project, and tests run with `PYTHONPYCACHEPREFIX` set.
+- Fix a crash of parallel runs when `PYTHONDONTWRITEBYTECODE` is set.
+
+For the Python API:
+
+- Remove `Config.multi_processing`, `Mutant.write_cache`, the `write_cache` argument of
+  `Genome.mutate` and `run.run_parallel_trials`.
+- Remove `run.parallel_clean_trial`. `run.clean_trial` takes the cache folder.
+- Replace the `Filter` classes with the functions `filter_by_coverage`, `filter_by_codes`,
+  `mutations_for_codes` and `read_coverage`.
+- Remove `MutateBase`, `ConstantMixin`, `MutateAST.Constant`, `NodeSpan` and `LocIndexNode`.
+- Remove the custom `argparse` actions of the command line.
+
 ### 5.6.2 (2026-12-26)
 
 - Use one table for the statuses of trials, and log flaky results during the run.
