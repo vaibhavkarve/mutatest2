@@ -129,7 +129,9 @@ def test_parallel_trial_uses_its_own_cache(
     """The mutant is only in a cache folder that belongs to the trial, and is removed after it."""
     calls: list[tuple[list[str], float, Path, list[Path]]] = []
 
-    def mock_run_with_timeout(cmds: list[str], timeout: float, env: dict[str, str]) -> int | None:
+    def mock_run_with_timeout(
+        cmds: list[str], timeout: float, env: dict[str, str], max_memory: int | None = None
+    ) -> int | None:
         cache_folder: Path = Path(env["PYTHONPYCACHEPREFIX"])
         calls.append((cmds, timeout, cache_folder, list(cache_folder.rglob("*.pyc"))))
         return None if returncode == run.TIMEOUT_RETURN_CODE else returncode
@@ -1435,7 +1437,9 @@ def test_only_trials_that_run_together_get_more_time(
     source.write_text("a = 1 + 2\n")
     timeouts: list[float] = []
 
-    def mock_run_with_timeout(cmds: list[str], timeout: float, env: dict[str, str]) -> int:
+    def mock_run_with_timeout(
+        cmds: list[str], timeout: float, env: dict[str, str], max_memory: int | None = None
+    ) -> int:
         timeouts.append(timeout)
         return 0
 
@@ -1465,3 +1469,64 @@ def test_tests_that_write_no_cache_files(tmp_path: Path, monkeypatch: pytest.Mon
 
 def test_likely_equivalent_mutants_run_by_default() -> None:
     assert not Config().skip_likely_equivalent
+
+
+def test_memory_used(tmp_path: Path) -> None:
+    number: int
+    group: int
+    pages: int
+    for number, group, pages in [(1, 7, 3), (2, 7, 4), (3, 8, 100)]:
+        (tmp_path / str(number)).mkdir()
+        fields: list[str] = ["S", "1", str(group), *["0"] * 18, str(pages), "0"]
+        (tmp_path / str(number) / "stat").write_text(f"{number} (a ) b) {' '.join(fields)}\n")
+    (tmp_path / "4" / "stat").mkdir(parents=True)  # A process that can't be read.
+
+    assert run.memory_used(7, proc=tmp_path) == 7 * os.sysconf("SC_PAGE_SIZE")
+
+
+@pytest.mark.skipif(not run.PROC.is_dir(), reason="Needs /proc.")
+@pytest.mark.parametrize(
+    "code, timeout, expected",
+    [
+        ("pass", 30, 0),
+        ("import time; time.sleep(30)", 0.3, None),
+        # The memory is held by a process that the command started.
+        (
+            "import subprocess, sys; subprocess.run([sys.executable, '-c', "
+            "'import time; a = b\"x\" * 300_000_000; time.sleep(30)'])",
+            30,
+            run.MEMORY_RETURN_CODE,
+        ),
+    ],
+    ids=["ends", "too slow", "too much memory"],
+)
+def test_run_with_memory_limit(code: str, timeout: float, expected: int | None) -> None:
+    command: list[str] = [sys.executable, "-c", code]
+
+    assert run.run_with_timeout(command, timeout, max_memory=200) == expected
+
+
+@pytest.mark.parametrize("return_code", [0, run.MEMORY_RETURN_CODE])
+def test_check_memory_limit(
+    return_code: int, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    fake: mock.Mock = mock.Mock(return_value=return_code)
+    monkeypatch.setattr(run, "run_with_timeout", fake)
+
+    run.check_memory_limit(["test"], Config())
+    fake.assert_not_called()
+
+    config: Config = Config(max_memory=5)
+    if return_code:
+        with pytest.raises(BaselineTestException, match="more than 5 MiB"):
+            run.check_memory_limit(["test"], config)
+    else:
+        run.check_memory_limit(["test"], config)
+
+
+def test_memory_is_a_status_of_its_own(mock_Mutant: MutantReport) -> None:
+    result: MutantTrialResult = MutantTrialResult(mock_Mutant, run.MEMORY_RETURN_CODE)
+
+    assert result.status == "MEMORY"
+    assert not result.reason

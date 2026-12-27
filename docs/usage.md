@@ -107,6 +107,7 @@ Each trial gets a status from the exit code of the test command. The codes are t
 | `DETECTED` | 1, 2 or a crash | A test failed, as it should. With 2, the mutant broke an import of the tests. |
 | `ERROR` | 4 or 5 | pytest couldn't start or found no tests, for example because the mutant breaks an import in `conftest.py`. |
 | `TIMEOUT` | none | The tests took too long, for example because the mutant loops forever. |
+| `MEMORY` | none | The tests used more memory than `--max-memory` allows. |
 | `UNKNOWN` | any other | For example, 3 when pytest itself has an internal error. |
 
 The report also says how many mutants were detected by a broken import or a crash of Python.
@@ -160,6 +161,11 @@ mutatest2 --cleanenv --keepenv DATABASE_URL --keepenv DJANGO_SETTINGS_MODULE
 ```
 
 `--cleanenv` doesn't protect files, so tokens that are stored in your home folder can still be read.
+
+A mutant can also loop while it allocates memory, which the timeout may not stop before the machine
+runs out. With `--max-memory 2000`, a trial is stopped when its processes hold more than 2000 MiB
+together, and gets the status `MEMORY`. This needs Linux. The memory is added up every 0.05 seconds,
+so a trial can briefly go over the limit, and memory that processes share counts for each of them.
 
 ## Choose what to mutate
 
