@@ -12,6 +12,8 @@ and optionally create the mutation at that node. These are implemented in the ``
 """
 
 import ast
+import contextlib
+import importlib.util
 import logging
 from collections.abc import Callable
 from pathlib import Path
@@ -19,7 +21,7 @@ from pathlib import Path
 ####################################################################################################
 # AST TRANSFORMERS
 ####################################################################################################
-from typing import Any, Final, NamedTuple
+from typing import Any, Final, NamedTuple, TypeAlias
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
 
@@ -300,6 +302,8 @@ class MutateAST(ast.NodeTransformer):
             src_file: Source file name, used for logging purposes
         """
         self.locs: set[LocIndex] = set()
+        # The node that the mutation replaces, and the new one. Set by the visit.
+        self.replaced: tuple[ast.expr | ast.stmt, ast.expr | ast.stmt] | None = None
 
         # managed via @property
         self._target_idx: LocIndex | None = target_idx
@@ -371,7 +375,9 @@ class MutateAST(ast.NodeTransformer):
                 self.mutation,
             )
             # A new node, and some of its new parts, need a line and a column.
-            return ast.fix_missing_locations(ast.copy_location(mutant(), node))
+            new: ast.expr | ast.stmt = ast.fix_missing_locations(ast.copy_location(mutant(), node))
+            self.replaced = (node, new)
+            return new
 
         LOGGER.debug(
             "visit_%s: %s: (%s, %s): no mutations applied.",
@@ -904,3 +910,171 @@ def get_mutations_for_target(target: LocIndex) -> set[Any]:
             break
 
     return mutation_ops
+
+
+def mutated_line(source: bytes, location: LocIndex, mutation: Any) -> str | None:
+    """Show what a line of code looks like with a mutation.
+
+    Only the mutated part is rewritten, so the rest of the line stays as it is. If the operation
+    spans several lines, the result is the new operation alone.
+
+    Args:
+        source: the content of the source file
+        location: the location of the mutation
+        mutation: the mutation
+
+    Returns:
+        The line without the spaces around it, or None if the location is not in the source.
+    """
+    transformer: MutateAST = MutateAST(target_idx=location, mutation=mutation)
+    mutated: Any = transformer.visit(ast.parse(source))
+    if transformer.replaced is None:
+        return None
+    old: ast.expr | ast.stmt
+    new: ast.expr | ast.stmt
+    old, new = transformer.replaced
+
+    # An "if" and a subscript keep all but one part.
+    where: ast.AST = old
+    part: ast.AST = new
+    if isinstance(old, ast.If) and isinstance(new, ast.If):
+        where, part = old.test, new.test
+    elif isinstance(old, ast.Subscript) and isinstance(new, ast.Subscript):
+        where, part = old.slice, new.slice
+    text: str = ast.unparse(part)
+
+    first: int = where.lineno
+    if first != where.end_lineno:
+        return f"if {text}:" if isinstance(new, ast.If) else ast.unparse(new)
+
+    # The columns count bytes of UTF-8, whatever the encoding of the file is.
+    lines: list[bytes] = importlib.util.decode_source(source).encode().split(b"\n")
+    line: bytes = lines[first - 1]
+    start: int = where.col_offset
+    end: int | None = where.end_col_offset
+    expected: str = ast.dump(mutated)
+    code: str
+    # Parentheses may be needed to keep the meaning.
+    for code in (text, f"({text})"):
+        lines[first - 1] = line[:start] + code.encode() + line[end:]
+        with contextlib.suppress(SyntaxError):
+            if ast.dump(ast.parse(b"\n".join(lines))) == expected:
+                return lines[first - 1].decode().strip()
+    # Before Python 3.12, the columns inside an f-string can be wrong.
+    return ast.unparse(new)
+
+
+# The names that original_code gives to an index, of which only the sign is kept.
+INDEX_SIGNS: Final[dict[str, str]] = {
+    "Index_NumPos": "a positive index",
+    "Index_NumNeg": "a negative index",
+}
+
+# Everything that a report can show as the code before or after a mutation.
+NAMES_IN_CODE: Final[frozenset[str]] = frozenset(
+    {*SYMBOLS.values(), *INDEX_SIGNS.values(), "True", "False", "None"}
+)
+
+
+def original_code(location: LocIndex) -> str:
+    """Write the operation at a location as it looks in code, before the mutation.
+
+    Args:
+        location: the location
+
+    Returns:
+        The operation. For an index, only its sign is known.
+    """
+    return INDEX_SIGNS.get(str(location.op_type)) or as_code(location.op_type)
+
+
+####################################################################################################
+# LIKELY EQUIVALENT MUTATIONS
+####################################################################################################
+
+# The keywords that few tests can tell apart from their opposite, by the name of the function.
+HARMLESS_KEYWORDS: Final[dict[str, str]] = {"zip": "strict", "dataclass": "slots"}
+
+# A length is never below 0, so these replacements of a comparison with 0 change nothing. The keys
+# are the operator and whether the 0 comes first.
+SAME_FOR_A_LENGTH: Final[dict[tuple[type, bool], type]] = {
+    (ast.Eq, False): ast.LtE,  # len(x) <= 0
+    (ast.Eq, True): ast.GtE,  # 0 >= len(x)
+    (ast.NotEq, False): ast.Gt,  # len(x) > 0
+    (ast.NotEq, True): ast.Lt,  # 0 < len(x)
+    (ast.Gt, False): ast.NotEq,
+    (ast.Lt, True): ast.NotEq,
+    (ast.LtE, False): ast.Eq,
+    (ast.GtE, True): ast.Eq,
+}
+
+# Where an operation is, which tells two of one category apart.
+Position: TypeAlias = tuple[str, int, int, int | None, int | None]
+
+
+def position(ast_class: str, node: ast.expr) -> Position:
+    """Get the category of an operation and where it is.
+
+    Args:
+        ast_class: the category
+        node: the node of the operation
+
+    Returns:
+        The same values as a ``LocIndex`` of the operation has, without ``op_type``
+    """
+    return (ast_class, node.lineno, node.col_offset, node.end_lineno, node.end_col_offset)
+
+
+def is_length(node: ast.expr) -> bool:
+    """Whether an expression is a call of ``len``."""
+    return isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "len"
+
+
+def is_zero(node: ast.expr) -> bool:
+    """Whether an expression is the number 0."""
+    return isinstance(node, ast.Constant) and type(node.value) is int and node.value == 0
+
+
+def likely_equivalent(tree: ast.Module) -> dict[Position, set[Any]]:
+    """Find mutations that tests can rarely or never detect.
+
+    These are changes of the ``strict`` argument of ``zip`` and the ``slots`` argument of
+    ``dataclass``, ``==`` to ``>=`` between a length and something else, and replacements that mean
+    the same when a length is compared with 0. A program can be written so that a test does detect
+    one of the first two kinds, so this is only used on request.
+
+    Args:
+        tree: the syntax tree of a file
+
+    Returns:
+        The mutations to leave out, by the position of their operation
+    """
+    found: dict[Position, set[Any]] = {}
+    node: ast.AST
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            harmless: str | None = HARMLESS_KEYWORDS.get(last_name(node.func))
+            keyword: ast.keyword
+            for keyword in node.keywords:
+                value: ast.expr = keyword.value
+                if (
+                    harmless
+                    and keyword.arg == harmless
+                    and isinstance(value, ast.Constant)
+                    and isinstance(value.value, bool)
+                ):
+                    found[position("Constant", value)] = {not value.value}
+        elif isinstance(node, ast.Compare):
+            left: ast.expr = node.left
+            right: ast.expr = node.comparators[0]
+            if not is_length(left) and not is_length(right):
+                continue
+            operator: type = type(node.ops[0])
+            replacement: type | None = None
+            if is_zero(left) or is_zero(right):
+                replacement = SAME_FOR_A_LENGTH.get((operator, is_zero(left)))
+            elif operator is ast.Eq:
+                replacement = ast.GtE
+            if replacement:
+                found[position("Compare", node)] = {replacement}
+    return found

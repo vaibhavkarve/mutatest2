@@ -1,18 +1,19 @@
 """Functions used to aggregate and produce the final RST reports seen on the CLI."""
 
+import contextlib
+import itertools
 import json
 import linecache
 import logging
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from datetime import UTC, datetime
-from operator import attrgetter
 from pathlib import Path
 from typing import Any, NamedTuple, TextIO
 
 from mutatest2 import run
 from mutatest2.run import MutantReport, MutantTrialResult, ResultsSummary
-from mutatest2.transformers import CATEGORIES, LocIndex, as_code
+from mutatest2.transformers import CATEGORIES, LocIndex, as_code, mutated_line, original_code
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
 
@@ -33,6 +34,7 @@ class DisplayResults(NamedTuple):
     detected: str
     tests: str = ""
     flaky: str = ""
+    memory: str = ""
 
 
 def get_reported_results(trial_results: list[MutantTrialResult], status: str) -> ReportedMutants:
@@ -130,6 +132,9 @@ def analyze_mutant_trials(
         if s == "DETECTED":
             reasons: Counter[str] = Counter(t.reason for t in trial_results if t.reason)
             report_sections.extend(f"   - {reason}: {k}" for reason, k in sorted(reasons.items()))
+            confirmed: int = sum(t.by_confirm and t.status == "DETECTED" for t in trial_results)
+            if confirmed:
+                report_sections.append(f"   - only by --confirm-cmd: {confirmed}")
 
     # prepare display of summary results, no color applied
     display_summary: str = "\n".join(report_sections)
@@ -175,24 +180,9 @@ def analyze_mutant_trials(
             survived=colored.get("SURVIVED", ""),
             tests=display_tests,
             flaky=colored.get("FLAKY", ""),
+            memory=colored.get("MEMORY", ""),
         ),
     )
-
-
-def original_code(location: LocIndex) -> str:
-    """Write the operation at a location as it looks in code, before the mutation.
-
-    Args:
-        location: the location
-
-    Returns:
-        The operation. For an index, only its sign is known.
-    """
-    signs: dict[Any, str] = {
-        "Index_NumPos": "a positive index",
-        "Index_NumNeg": "a negative index",
-    }
-    return signs.get(location.op_type) or as_code(location.op_type)
 
 
 def build_report_section(
@@ -212,49 +202,90 @@ def build_report_section(
         source_file.py: (l: 1, c: 10) - mutation from + to -
         source_file.py: (l: 3, c: 10) - mutation from >= to >
 
+    With ``show_source``, each line of the source is listed once, with its mutants below it:
+
+    .. code-block::
+
+        Title
+        -----
+        source_file.py: line 3
+              if a >= b:
+          - (c: 7-13) mutation from >= to >: if a > b:
 
     Args:
         title: title for the section.
         mutants: list of mutants for the formatted lines.
-        show_source: whether to show the line of the source below each mutant, if it can be read
+        show_source: whether to group the mutants by line and show the code
         detected_by: the first test that failed for each mutant, to show below it
 
     Returns:
         The report section as a formatted string.
     """
-    fmt_list: list[str] = []
-
-    fmt_template: str = (
-        " - {src_file}: (l: {lineno}, c: {col_offset}) - mutation from {op_type} to {mutation}"
-    )
 
     # in place sort by source file, then location line then column
-    mutant_sort_keys: attrgetter[Any] = attrgetter(
-        "src_file.stem", "src_idx.lineno", "src_idx.col_offset"
-    )
+    def mutant_sort_keys(m: MutantReport) -> tuple[str, str, int, int]:
+        return (
+            m.src_file.stem,
+            str(m.src_file),
+            m.src_idx.lineno,
+            m.src_idx.col_offset,
+        )
+
     mutants.sort(key=mutant_sort_keys)
 
+    fmt_list: list[str] = []
     mutant: MutantReport
-    for mutant in mutants:
-        summary: dict[str, str] = {
-            "src_file": str(mutant.src_file),
-            "lineno": str(mutant.src_idx.lineno),
-            "col_offset": str(mutant.src_idx.col_offset),
-            "op_type": original_code(mutant.src_idx),
-            "mutation": as_code(mutant.mutation),
-        }
+    if show_source:
+        fmt_list = lines_by_source_line(mutants)
+    else:
+        for mutant in mutants:
+            fmt_list.append(
+                f" - {mutant.src_file}: (l: {mutant.src_idx.lineno}, "
+                f"c: {mutant.src_idx.col_offset}) - mutation from "
+                f"{original_code(mutant.src_idx)} to {as_code(mutant.mutation)}"
+            )
+            if detected_by and mutant in detected_by:
+                fmt_list.append(f"       detected by {detected_by[mutant]}")
 
-        fmt_list.append(fmt_template.format_map(summary))
-        if show_source:
-            line: str = linecache.getline(str(mutant.src_file.resolve()), mutant.src_idx.lineno)
-            if line.strip():
-                fmt_list.append(f"       {line.strip()}")
-        if detected_by and mutant in detected_by:
-            fmt_list.append(f"       detected by {detected_by[mutant]}")
+    return "\n".join(["\n", title, "-" * len(title), *fmt_list])
 
-    report: str = "\n".join(["\n", title, "-" * len(title)] + [s for s in fmt_list])
 
-    return report
+def lines_by_source_line(mutants: list[MutantReport]) -> list[str]:
+    """List each source line once, with the mutants of the line below it.
+
+    Args:
+        mutants: the mutants, sorted by file and line
+
+    Returns:
+        The lines of the report. Code is left out if the file can't be read.
+    """
+    result: list[str] = []
+    key: tuple[Path, int]
+    group: Iterator[MutantReport]
+    for key, group in itertools.groupby(mutants, key=lambda m: (m.src_file, m.src_idx.lineno)):
+        path: Path
+        lineno: int
+        path, lineno = key
+        result.append(f" - {path}: line {lineno}")
+        line: str = linecache.getline(str(path.resolve()), lineno).strip()
+        if line:
+            result.append(f"       {line}")
+
+        mutant: MutantReport
+        for mutant in group:
+            location: LocIndex = mutant.src_idx
+            end: str = ""
+            if location.end_lineno == lineno and location.end_col_offset is not None:
+                end = f"-{location.end_col_offset}"
+            entry: str = (
+                f"   - (c: {location.col_offset}{end}) mutation from "
+                f"{original_code(location)} to {as_code(mutant.mutation)}"
+            )
+            code: str | None = None
+            with contextlib.suppress(OSError, SyntaxError, ValueError):
+                code = mutated_line(path.read_bytes(), location, mutant.mutation)
+            result.append(f"{entry}: {code}" if code else entry)
+    return result
 
 
 def json_report(
@@ -271,7 +302,8 @@ def json_report(
     Returns:
         The JSON text. ``results`` has one entry for each trial, with the file as the text report
         names it, lines counted from 1, columns from 0, the ``category`` that ``--only`` and
-        ``--skip`` take, the ``status``, and the ``failed_tests`` if their names are known.
+        ``--skip`` take, the ``source`` line, the ``status``, and the ``failed_tests`` if their
+        names are known.
     """
     results: list[dict[str, str | int | list[str] | None]] = []
     trial: MutantTrialResult
@@ -287,11 +319,16 @@ def json_report(
                 "category": CATEGORIES.get(location.ast_class, location.ast_class),
                 "original": original_code(location),
                 "mutation": as_code(trial.mutant.mutation),
+                "source": linecache.getline(
+                    str(trial.mutant.src_file.resolve()), location.lineno
+                ).rstrip(),
                 "status": trial.status,
                 "reason": trial.reason,
                 "failed_tests": list(trial.failed_tests),
             }
         )
+        if trial.by_confirm:
+            results[-1]["only_by_confirm_cmd"] = True
     report: dict[str, Any] = {
         **details,
         "locations": {

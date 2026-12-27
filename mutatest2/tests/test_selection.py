@@ -378,7 +378,12 @@ def test_trials_with_few_tests_get_a_shorter_timeout(
     timeouts: list[float] = []
     run_with_timeout: Callable[..., int | None] = run.run_with_timeout
 
-    def spy(cmds: list[str], timeout: float, env: Mapping[str, str] | None = None) -> int | None:
+    def spy(
+        cmds: list[str],
+        timeout: float,
+        env: Mapping[str, str] | None = None,
+        max_memory: int | None = None,
+    ) -> int | None:
         timeouts.append(timeout)
         assert pytest_plugin.TIMES_FILE not in os.environ
         return run_with_timeout(cmds, timeout, env)

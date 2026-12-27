@@ -6,6 +6,7 @@ main trial routine - clean trials, mutations trials, reporting results.
 
 import argparse
 import contextlib
+import functools
 import importlib.metadata
 import logging
 import os
@@ -22,7 +23,7 @@ from textwrap import dedent
 from typing import Any, Final, NamedTuple
 
 import mutatest2
-from mutatest2 import cache, pytest_plugin, report, resume, run, selection, transformers
+from mutatest2 import cache, pytest_plugin, report, rerun, resume, run, selection, transformers
 from mutatest2.report import DisplayResults, ReportedMutants
 from mutatest2.run import Config, MutantTrialResult, ResultsSummary
 from mutatest2.transformers import MutationOpSet
@@ -276,6 +277,12 @@ def cli_parser() -> argparse.ArgumentParser:
         help="Test command string to execute. (default: 'pytest')",
     )
     parser.add_argument(
+        "--confirm-cmd",
+        type=lambda x: shlex.split(x),
+        metavar="STR_CMDS",
+        help="Try each survivor again with this command, and report it only if that passes too.",
+    )
+    parser.add_argument(
         "-y",
         "--only",
         choices=sorted(transformers.CATEGORIES.values()),
@@ -304,6 +311,11 @@ def cli_parser() -> argparse.ArgumentParser:
         "--nocov", action="store_true", help="Ignore coverage files for optimization."
     )
     parser.add_argument(
+        "--skip-likely-equivalent",
+        action="store_true",
+        help="Leave out mutants that tests can rarely detect, such as strict= of zip.",
+    )
+    parser.add_argument(
         "--select",
         action="store_true",
         help="Run only the tests that reach the mutated line, according to the coverage file.",
@@ -324,6 +336,12 @@ def cli_parser() -> argparse.ArgumentParser:
         "--resume",
         action="store_true",
         help=f"Go on with a run that was stopped, with the results in {resume.RESULTS_FILE}.",
+    )
+    parser.add_argument(
+        "--rerun",
+        type=str,
+        metavar="PATH",
+        help="Run only the mutants that survived in this JSON report, whatever -m and -n say.",
     )
     parser.add_argument(
         "--parallel",
@@ -357,6 +375,12 @@ def cli_parser() -> argparse.ArgumentParser:
         default=[],
         metavar="NAME",
         help="Environment variable to keep with --cleanenv, multiple entries supported.",
+    )
+    parser.add_argument(
+        "--max-memory",
+        type=positive_integer,
+        metavar="MIB",
+        help="Stop a trial whose processes use more memory than this together. Only on Linux.",
     )
     parser.add_argument(
         "--timeout_factor",
@@ -580,13 +604,19 @@ def read_pyproject(path: Path = PYPROJECT_FILE) -> dict[str, Any] | None:
         if settings is None:
             return None
 
-        names: set[str] = set(vars(parser.parse_args([])))
+        # The long names of the options, which may have dashes, with the names of their values.
+        names: dict[str, str] = {
+            option.removeprefix("--"): action.dest
+            for action in parser._actions
+            for option in action.option_strings
+            if option.startswith("--") and option != "--help"
+        }
         name: str
         value: Any
         for name, value in settings.items():
             if name not in names:
                 raise ValueError(f"there is no setting called {name}")
-            args.extend(setting_as_args(name, value, parser.get_default(name)))
+            args.extend(setting_as_args(name, value, parser.get_default(names[name])))
     except (TypeError, ValueError) as error:  # Invalid TOML is a ValueError too.
         parser.error(str(error))
 
@@ -829,6 +859,8 @@ def log_commands_and_output(args: argparse.Namespace) -> None:
         None, logs the settings
     """
     shown: dict[str, tuple[str, str]] = {"testcmds": ("Test command", shlex.join(args.testcmds))}
+    if args.confirm_cmd:
+        shown["confirm_cmd"] = ("Confirm command", shlex.join(args.confirm_cmd))
     if args.output:
         shown["output"] = ("Report file", str(Path(args.output).resolve()))
 
@@ -974,11 +1006,36 @@ def saved_results(args: argparse.Namespace, src_loc: Path) -> resume.SavedResult
         "select": args.select,
         "all_failures": args.all_failures,
         "recheck": args.recheck,
+        "skip_likely_equivalent": args.skip_likely_equivalent,
+        "max_memory": args.max_memory,
     }
     mark: str = resume.fingerprint([Path.cwd(), src_loc], options)
     saved: resume.SavedResults = resume.SavedResults(mark, args.rseed, args.resume)
     args.rseed = saved.seed
     return saved
+
+
+def rerun_report(args: argparse.Namespace) -> rerun.Report | None:
+    """Read the report of ``--rerun``, and take its source location if ``--src`` is not set.
+
+    Args:
+        args: argparse arguments, which may get a ``src``
+
+    Returns:
+        The report, or None without ``--rerun``. This ends the program if there is nothing to run.
+    """
+    if not args.rerun:
+        return None
+    try:
+        found: rerun.Report = rerun.read_report(Path(args.rerun))
+    except (OSError, ValueError) as error:
+        sys.exit(f"--rerun: {error}")
+    if not found.survivors:
+        sys.exit(f"--rerun: {args.rerun} has no survivors.")
+    if not args.src and found.source and Path(found.source).exists():
+        source: Path = Path(found.source)
+        args.src = source.relative_to(Path.cwd()) if source.is_relative_to(Path.cwd()) else source
+    return found
 
 
 def first_test_runs(
@@ -1030,7 +1087,11 @@ def main(args: argparse.Namespace) -> None:
     """
     if args.all_failures and args.select:
         sys.exit("--all-failures runs all tests, so it can't be used with --select.")
+    earlier: rerun.Report | None = rerun_report(args)
+    if args.max_memory and not run.PROC.is_dir():
+        sys.exit("--max-memory needs Linux.")
     src_loc: Path = get_src_location(args.src)
+    not_found: list[str] = []
 
     # set the logging level based on the debug and quiet flags in args
     # when in debug mode the test stdout is not captured by subprocess.run
@@ -1082,7 +1143,8 @@ def main(args: argparse.Namespace) -> None:
             filter_codes = selected_categories(only=args.only, skip=args.skip)
 
         # Build the running configuration for the mutation trials
-        run_mode: RunMode = RunMode(args.mode)
+        # With --rerun, every listed mutant runs, so no result leaves a location.
+        run_mode: RunMode = RunMode("f" if earlier else args.mode)
 
         config: Config = Config(
             n_locations=args.nlocations if percentage is None else 0,
@@ -1094,13 +1156,22 @@ def main(args: argparse.Namespace) -> None:
             reuse_trials=saved.keep,
             break_on_detected=run_mode.break_on_detection,
             break_on_survival=run_mode.break_on_survival,
-            break_on_error=run_mode.break_on_error,
-            break_on_unknown=run_mode.break_on_unknown,
-            break_on_timeout=run_mode.break_on_timeout,
+            break_on_error=run_mode.break_on_error and not earlier,
+            break_on_unknown=run_mode.break_on_unknown and not earlier,
+            break_on_timeout=run_mode.break_on_timeout and not earlier,
+            select_mutants=(
+                functools.partial(rerun.find_mutants, earlier.survivors, not_found)
+                if earlier
+                else None
+            ),
             all_replacements=args.mode == "f",
+            skip_likely_equivalent=args.skip_likely_equivalent,
             ignore_coverage=args.nocov,
             max_runtime=args.timeout_factor * clean_runtime.total_seconds(),
+            confirm_cmds=args.confirm_cmd,
+            confirm_timeout_factor=args.timeout_factor,
             workers=workers,
+            max_memory=args.max_memory,
             warm_cache=warm_cache,
             select_tests=args.select,
             recheck=args.recheck,
@@ -1110,6 +1181,7 @@ def main(args: argparse.Namespace) -> None:
             show_output=not args.quiet,
         )
 
+        run.check_memory_limit(args.testcmds, config)
         run.check_mutants_are_loaded(src_loc=src_loc, test_cmds=args.testcmds, config=config)
 
         with run.keep_coverage_file():
@@ -1130,6 +1202,7 @@ def main(args: argparse.Namespace) -> None:
                 clean_trial_2=None,
                 mutation_trials=results_summary.total_runtime,
             ),
+            not_found,
         )
 
         if args.exception:
@@ -1142,7 +1215,11 @@ def main(args: argparse.Namespace) -> None:
 
 
 def report_results(
-    src_loc: Path, args: argparse.Namespace, results_summary: ResultsSummary, runtimes: TrialTimes
+    src_loc: Path,
+    args: argparse.Namespace,
+    results_summary: ResultsSummary,
+    runtimes: TrialTimes,
+    not_found: Sequence[str] = (),
 ) -> None:
     """Show the results, and write them to a file if the user asked for one.
 
@@ -1151,6 +1228,7 @@ def report_results(
         args: argparse arguments
         results_summary: the results of the trials
         runtimes: the times of the clean trials and the mutation trials
+        not_found: the survivors of an earlier report that are not in the code any more
 
     Returns:
         None, reports output
@@ -1178,14 +1256,26 @@ def report_results(
     LOGGER.info("Detected mutations:%s\n", display_results.detected)
     LOGGER.info("Timedout mutations:%s\n", display_results.timedout)
     LOGGER.info("Surviving mutations:%s\n", display_results.survived)
+    if display_results.memory:
+        LOGGER.info("Stopped for using too much memory:%s\n", display_results.memory)
     if display_results.flaky:
         LOGGER.info("Flaky detections:%s\n", display_results.flaky)
     if display_results.tests:
         LOGGER.info("%s\n", display_results.tests)
 
+    missing: str = ""
+    if not_found:
+        missing = "\n".join(
+            ["Survivors of the earlier report that were not found and did not run:"]
+            + [f" - {mutant}" for mutant in not_found]
+        )
+        LOGGER.info("%s\n", missing)
+
     if args.output:
         output: Path = Path(args.output)
         text: str = f"{cli_report}\n{trial_report}"
+        if missing:
+            text = f"{text}\n\n\n{missing}"
         if output.suffix.lower() == ".json":
             details: dict[str, Any] = {
                 "version": importlib.metadata.version("mutatest2"),
@@ -1197,5 +1287,7 @@ def report_results(
                 "nlocations": args.nlocations,
                 "seed": args.rseed,
             }
+            if args.rerun:
+                details["not_found"] = list(not_found)
             text = report.json_report(results_summary, details, count_tests=args.all_failures)
         report.write_report(text, output)

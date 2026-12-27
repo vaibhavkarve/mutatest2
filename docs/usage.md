@@ -84,11 +84,12 @@ Overall mutation trial summary
 
 SURVIVED
 --------
- - shop/prices.py: (l: 6, c: 7) - mutation from >= to >
+ - shop/prices.py: line 6
        if total >= 50:
+   - (c: 7-18) mutation from >= to >: if total > 50:
 ```
 
-The survivor is on line 6, column 7 of `prices.py`. When `total >= 50` becomes `total > 50`, all
+The survivor is on line 6 of `prices.py`. When `total >= 50` becomes `total > 50`, all
 tests still pass, although an order of exactly 50 now pays for shipping. The fix is a test for that
 order:
 
@@ -106,9 +107,20 @@ Each trial gets a status from the exit code of the test command. The codes are t
 | `DETECTED` | 1, 2 or a crash | A test failed, as it should. With 2, the mutant broke an import of the tests. |
 | `ERROR` | 4 or 5 | pytest couldn't start or found no tests, for example because the mutant breaks an import in `conftest.py`. |
 | `TIMEOUT` | none | The tests took too long, for example because the mutant loops forever. |
+| `MEMORY` | none | The tests used more memory than `--max-memory` allows. |
 | `UNKNOWN` | any other | For example, 3 when pytest itself has an internal error. |
 
 The report also says how many mutants were detected by a broken import or a crash of Python.
+
+The report lists each line with survivors once, and below it what the line looks like with each
+mutation:
+
+```text
+ - mypackage/math.py: line 7
+       return a + b * c
+   - (c: 11-20) mutation from + to -: return a - b * c
+   - (c: 15-20) mutation from * to /: return a + b / c
+```
 
 Only survivors need your attention. For each one, ask what input would give a different result with
 the change:
@@ -149,6 +161,11 @@ mutatest2 --cleanenv --keepenv DATABASE_URL --keepenv DJANGO_SETTINGS_MODULE
 ```
 
 `--cleanenv` doesn't protect files, so tokens that are stored in your home folder can still be read.
+
+A mutant can also loop while it allocates memory, which the timeout may not stop before the machine
+runs out. With `--max-memory 2000`, a trial is stopped when its processes hold more than 2000 MiB
+together, and gets the status `MEMORY`. This needs Linux. The memory is added up every 0.05 seconds,
+so a trial can briefly go over the limit, and memory that processes share counts for each of them.
 
 ## Choose what to mutate
 
@@ -218,6 +235,31 @@ if timeout <= 0:  # pragma: no mutate
 
 For an expression on several lines, put the comment on the line that the report shows. The report counts
 the locations that were skipped this way.
+
+To accept one mutant and keep testing the rest of the line, name it in brackets, with the words of the
+report after "mutation from":
+
+```python
+if count == 0:  # pragma: no mutate[== -> <=]
+    return
+```
+
+Separate several with commas, such as `[== -> <=, and -> or]`. A warning says if the line has no such
+mutation. Text in brackets that isn't a list of mutants is ignored, and the comment then skips the
+whole line, as versions before this one do with any brackets.
+
+### Skip mutants that are likely equivalent
+
+With `--skip-likely-equivalent`, mutatest2 also leaves out these mutants, which tests can rarely
+detect:
+
+- a change of the `strict=` argument of `zip`, or of the `slots=` argument of `dataclass`
+- `==` to `>=` between a length and something other than 0, as in `len(a) == len(b)`
+- a comparison of a length with 0 that is replaced by one that means the same, such as
+  `len(a) > 0` by `len(a) != 0`
+
+A test can detect some of these, for example `strict=True` with inputs of unequal length, so this is
+off unless you ask for it.
 
 ## Choose how much to run
 
@@ -295,6 +337,18 @@ it didn't get to stop, and Python would wait for it until the trial times out. S
 [small plugin](api/exit_plugin.md) that ends pytest in this case. If your tests don't pass with these options,
 mutatest2 runs them without. To let pytest go on after a failure, use `--maxfail=1000` in `--testcmds`.
 
+A faster command finds fewer mutants. With `--confirm-cmd`, each survivor is tried again with a
+second command, and is reported as survived only if that passes too. So slow tests can be left out of
+`--testcmds`:
+
+```shell
+mutatest2 --testcmds "pytest -m 'not slow'" --confirm-cmd "pytest"
+```
+
+The second command must pass without a mutant, which is checked before the trials start. The report
+counts the mutants that only it detected. Its results are not saved for `--resume`, so it tries the
+survivors again.
+
 ### Flaky tests
 
 If the tests fail without a mutant, mutatest2 runs them once more. If they then pass, it names the tests
@@ -335,6 +389,24 @@ mutatest2 -n all --resume
 It starts again if the code, the tests or the options have changed. It sees Python files and the settings of
 pytest and Python projects, but not other files, such as test data. Without `--rseed`, mutatest2 picks a seed
 and prints it in the report, so that `--resume` draws the same sample.
+
+### Check the survivors again
+
+After you add tests, run only the mutants that survived, from a report that was written with
+`--output`:
+
+```shell
+mutatest2 --output report.json
+# Add tests, then:
+mutatest2 --rerun report.json --output report.json
+```
+
+Every listed mutant runs, whatever `--mode` and `--nlocations` say. The source location comes from
+the report unless `--src` is set. The test command does not, so give it again, or save it in
+[`pyproject.toml`](#save-the-settings).
+
+The code may have changed since the report. A mutant is found again if it is still in the same place,
+or if exactly one line of the file is still the same and has it. The others are listed as not found.
 
 ### Run only the tests that matter
 

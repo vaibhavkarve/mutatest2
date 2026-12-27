@@ -5,6 +5,19 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 6.1.0 (2026-12-27)
+
+The text report changes in this version: survivors are listed by line.
+
+- List each line with survivors once, and show what it looks like with each mutation.
+- Let a comment such as `# pragma: no mutate[== -> >=]` leave out one mutant instead of its whole
+  line. A comment with such a list skipped the whole line before.
+- Add `--skip-likely-equivalent` to leave out mutants that tests can rarely detect.
+- Add `--rerun` to run only the survivors of an earlier JSON report.
+- Add `--max-memory` to stop trials that use too much memory, on Linux.
+- Add `--confirm-cmd` to check survivors with a second test command.
+- Let settings in `pyproject.toml` use option names with dashes, such as `all-failures`.
+
 ### 6.0.1 (2026-12-27)
 
 - Use American spelling in comments and docstrings.
