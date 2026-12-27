@@ -349,12 +349,6 @@ def cli_parser() -> argparse.ArgumentParser:
         "Only with pytest.",
     )
     parser.add_argument(
-        "--recheck",
-        action="store_true",
-        help="Run the test that detected a mutant again without it, and report FLAKY if it fails "
-        "there too. Only with pytest.",
-    )
-    parser.add_argument(
         "--resume",
         action="store_true",
         help=f"Go on with a run that was stopped, with the results in {resume.RESULTS_FILE}.",
@@ -1016,7 +1010,6 @@ def saved_results(args: argparse.Namespace, src_loc: Path) -> resume.SavedResult
         "pytest": os.environ.get(PYTEST_OPTIONS, ""),
         "select": args.select,
         "all_failures": args.all_failures,
-        "recheck": args.recheck,
         "skip_likely_equivalent": args.skip_likely_equivalent,
         "max_memory": args.max_memory,
     }
@@ -1182,7 +1175,6 @@ def main(args: argparse.Namespace) -> None:
             max_memory=args.max_memory,
             warm_cache=warm_cache,
             select_tests=args.select,
-            recheck=args.recheck,
             clean_runtime=clean_runtime.total_seconds(),
             test_times=test_times,
             show_progress=not args.quiet,
@@ -1266,8 +1258,6 @@ def report_results(
     LOGGER.info("Surviving mutations:%s\n", display_results.survived)
     if display_results.memory:
         LOGGER.info("Stopped for using too much memory:%s\n", display_results.memory)
-    if display_results.flaky:
-        LOGGER.info("Flaky detections:%s\n", display_results.flaky)
     if display_results.tests:
         LOGGER.info("%s\n", display_results.tests)
 

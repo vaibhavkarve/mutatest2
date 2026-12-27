@@ -475,14 +475,11 @@ def test_half_a_line_of_a_stopped_trial_is_ignored(tmp_path: Path) -> None:
     assert tests == (["a", "b"], ["a"])
 
 
-@pytest.mark.parametrize("stop", [True, False])
-def test_only_run_stops_at_a_failure_unless_told_not_to(
-    stop: bool, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_only_run_stops_at_a_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PYTEST_ADDOPTS", "-q")
-    with selection.only_run(frozenset({"t::a"}), stop=stop):
+    with selection.only_run(frozenset({"t::a"})):
         options: list[str] = selection.trial_environment()["PYTEST_ADDOPTS"].split()
-    assert options == ["-q", *(["-x"] if stop else []), "-p", "mutatest2.pytest_plugin"]
+    assert options == ["-q", "-x", "-p", "mutatest2.pytest_plugin"]
 
 
 @pytest.mark.parametrize("before", [None, "-q"])

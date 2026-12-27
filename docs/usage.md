@@ -367,13 +367,6 @@ test is [left out](#run-only-the-tests-that-matter).
 mutatest2 --all-failures -n all
 ```
 
-### Recheck detections
-
-A flaky test can make a mutant look detected. With `--recheck`, mutatest2 runs the test that failed once
-more without the mutant. If it fails there too, the mutant is reported as `FLAKY`, not as `DETECTED`. A test
-that only passes after another test ran fails on its own too. This needs pytest, and takes one more test run
-for each detected mutant.
-
 ### Go on after a stop
 
 mutatest2 writes each result to `.mutatest2_results.jsonl` as soon as it is known, and removes the file at the

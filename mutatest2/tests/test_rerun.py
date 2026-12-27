@@ -172,7 +172,7 @@ def test_find_one_of_two_operations_of_a_moved_line(folder: Path, column: int) -
 
 def test_only_survivors_are_read(tmp_path: Path) -> None:
     result: dict[str, Any] = saved()._asdict()
-    statuses: list[str] = ["DETECTED", "SURVIVED", "TIMEOUT", "UNKNOWN", "ERROR", "FLAKY"]
+    statuses: list[str] = ["DETECTED", "SURVIVED", "TIMEOUT", "UNKNOWN", "ERROR"]
     results: list[dict[str, Any]] = [result | {"status": s, "file": s} for s in statuses]
     (tmp_path / "report.json").write_text(json.dumps({"results": results}))
 

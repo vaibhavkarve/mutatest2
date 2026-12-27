@@ -1267,60 +1267,6 @@ def test_missing_names_are_reported(
     assert "names of the tests are not known" in caplog.text
 
 
-def flaky_test(name: str) -> str:
-    """A test that passes only the first time that it runs."""
-    return (
-        f"def test_{name}():\n"
-        f"    source.add(1, 2)\n"
-        f"    with Path('{name}').open('a') as runs:\n"
-        f"        runs.write('x')\n"
-        f"    assert len(Path('{name}').read_text()) < 2\n\n\n"
-    )
-
-
-SOUND_TEST: str = "def test_sound():\n    assert source.add(2, 3) == 5\n"
-
-
-@pytest.mark.slow
-@pytest.mark.parametrize(
-    "tests, options, flaky",
-    [
-        (flaky_test("a"), ["--recheck"], True),
-        # With all failures, the mutant is only flaky if every test that detects it is.
-        (flaky_test("a") + flaky_test("b"), ["--recheck", "--all-failures"], True),
-        (flaky_test("a") + SOUND_TEST, ["--recheck", "--all-failures"], False),
-        (SOUND_TEST, ["--recheck"], False),
-        (flaky_test("a"), [], False),
-    ],
-    ids=["flaky", "two flaky", "flaky and sound", "sound", "not asked"],
-)
-def test_a_test_that_fails_on_its_own_makes_a_detection_flaky(
-    tests: str,
-    options: list[str],
-    flaky: bool,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("PYTEST_ADDOPTS", "")
-    Path("source.py").write_text("def add(a, b):\n    return a + b\n")
-    Path("test_source.py").write_text("from pathlib import Path\n\nimport source\n\n\n" + tests)
-    command: str = f'"{Path(sys.executable).as_posix()}" -m pytest -q'
-    arguments: list[str] = ["-s", "source.py", "-t", command, "--nocov", *options]
-    # Selection has its own check of this kind, which would get in the way.
-    arguments += ["--no-select"]
-    caplog.set_level(logging.INFO)
-
-    cli.main(cli.cli_args([*arguments, "-o", "report.json"], search_config_files=False))
-
-    summary: dict[str, int] = json.loads(Path("report.json").read_text(encoding="utf-8"))["summary"]
-    assert ("FLAKY" in summary) == flaky
-    assert ("DETECTED" in summary) != flaky
-    assert ("fail without a mutant too" in caplog.text) == flaky
-    assert ("Flaky detections:" in caplog.text) == flaky
-
-
 @pytest.mark.slow
 def test_a_stopped_run_goes_on_where_it_was(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
@@ -1493,9 +1439,8 @@ def test_runaway_mutant_is_stopped(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("recheck", [False, True], ids=["plain", "recheck"])
 def test_survivors_are_tried_with_a_second_command(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recheck: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Only what both commands miss is reported as survived."""
     monkeypatch.chdir(tmp_path)
@@ -1507,7 +1452,6 @@ def test_survivors_are_tried_with_a_second_command(
         "from source import add\n\ndef test_full():\n    assert add(3, 2) == 5\n"
     )
     options: list[str] = ["-s", "source.py", "-n", "all", "-m", "f", "-o", "report.json"]
-    options += ["--recheck"] if recheck else []
 
     cli.main(
         cli.cli_args(

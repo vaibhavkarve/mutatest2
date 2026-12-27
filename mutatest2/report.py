@@ -33,7 +33,6 @@ class DisplayResults(NamedTuple):
     timedout: str
     detected: str
     tests: str = ""
-    flaky: str = ""
     memory: str = ""
 
 
@@ -142,7 +141,7 @@ def analyze_mutant_trials(
     detected_by: dict[MutantReport, str] = {
         t.mutant: t.failed_tests[0]
         for t in trial_results
-        if t.status in {"DETECTED", "FLAKY"} and t.failed_tests
+        if t.status == "DETECTED" and t.failed_tests
     }
 
     # build the breakout sections for each type
@@ -158,7 +157,7 @@ def analyze_mutant_trials(
                 name,
                 results.mutants,
                 show_source=name == "SURVIVED",
-                detected_by=detected_by if name in {"DETECTED", "FLAKY"} else None,
+                detected_by=detected_by if name == "DETECTED" else None,
             )
             report_sections.append(section)
             colored[name] = run.colorize_output(section, style.color)
@@ -179,7 +178,6 @@ def analyze_mutant_trials(
             timedout=colored.get("TIMEOUT", ""),
             survived=colored.get("SURVIVED", ""),
             tests=display_tests,
-            flaky=colored.get("FLAKY", ""),
             memory=colored.get("MEMORY", ""),
         ),
     )

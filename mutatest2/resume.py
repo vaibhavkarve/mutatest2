@@ -174,7 +174,6 @@ class SavedResults:
                 saved["return_code"],
                 tuple(saved["failed_tests"]),
                 tuple(saved["ran_tests"]),
-                saved["flaky"],
             )
 
         result: MutantTrialResult = trial_runner(genome, target_idx, mutation_op, *args)
@@ -199,7 +198,6 @@ class SavedResults:
                 "return_code": result.return_code,
                 "failed_tests": result.failed_tests,
                 "ran_tests": result.ran_tests,
-                "flaky": result.flaky,
             }
         )
         lines: TextIO

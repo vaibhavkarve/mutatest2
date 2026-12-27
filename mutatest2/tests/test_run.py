@@ -597,23 +597,6 @@ def test_reason_of_a_detection_is_logged(
     assert f"Result: {text} a.py" in caplog.text
 
 
-def test_a_flaky_result_is_logged_and_does_not_stop_the_location(
-    mock_Mutant: MutantReport, mock_LocIdx: LocIndex, caplog: pytest.LogCaptureFixture
-) -> None:
-    caplog.set_level("INFO", logger="mutatest2.run")
-    trial: MutantTrialResult = MutantTrialResult(mock_Mutant, 1, flaky=True)
-    config: Config = Config(
-        break_on_survival=True,
-        break_on_detected=True,
-        break_on_error=True,
-        break_on_timeout=True,
-        break_on_unknown=True,
-    )
-
-    assert not run.trial_output_check_break(trial, config, Path("a.py"), mock_LocIdx)
-    assert "Result: Flaky at a.py" in caplog.text
-
-
 @pytest.mark.usefixtures("default_pycache")
 @pytest.mark.parametrize("trial_runner", [run.create_mutation_run_trial])
 def test_interrupted_trial_leaves_no_mutant(
@@ -1379,38 +1362,6 @@ def test_comparisons_get_two_replacements_unless_all_are_asked_for(
     )
 
     assert {call.args[2] for call in trial.call_args_list} == expected
-
-
-@pytest.mark.parametrize(
-    "return_code, failed, fails_again, status",
-    [
-        (1, ("t::a",), True, "FLAKY"),
-        (1, ("t::a",), False, "DETECTED"),
-        (1, (), True, "DETECTED"),
-        (2, ("t::a",), True, "DETECTED"),
-        (0, ("t::a",), True, "SURVIVED"),
-    ],
-    ids=["flaky", "sound", "no names", "broken import", "survived"],
-)
-def test_recheck_detection(
-    return_code: int, failed: tuple[str, ...], fails_again: bool, status: str
-) -> None:
-    result: MutantTrialResult = MutantTrialResult(
-        MutantReport(Path("source.py"), LocIndex("BinOp", 1, 0, ast.Add), ast.Sub),
-        return_code,
-        failed,
-    )
-    trial: mock.Mock = mock.Mock(return_value=result)
-    fails_unchanged: mock.Mock = mock.Mock(return_value=fails_again)
-
-    checked: MutantTrialResult = run.recheck_detection(
-        trial, fails_unchanged, mock.Mock(), result.mutant.src_idx, ast.Sub, ["test"], 3.0
-    )
-
-    assert checked.status == status
-    assert checked.failed_tests == failed
-    if status == "FLAKY":
-        fails_unchanged.assert_called_once_with(frozenset(failed), 3.0)
 
 
 @pytest.mark.parametrize("workers, buffer", [(1, 0), (2, run.MULTI_PROC_TIMEOUT_BUFFER)])
