@@ -15,7 +15,7 @@ referenced as specific points of mutation.
 
 ``Mutants`` are created from ``Genome.mutate()`` for a specific ``LocIndex`` in the ``Genome``
 targets. A ``mutant`` is an immutable named-tuple with all of the attributes necessary to mutate
-the appropriate ``__pycache__`` file with the ``write_cache()`` method.
+a cache file. ``run.create_mutation_run_trial`` writes that file into a folder of its own.
 
 Collections of ``Genomes`` can be managed through a ``GenomeGroup``. The ``GenomeGroup`` provides
 methods for setting global filters, coverage files, and producing targets of ``LocIndex`` objects
@@ -24,10 +24,12 @@ of multiple source files.
 """
 
 import ast
+import functools
 import importlib.machinery
 import itertools
 import logging
 from collections.abc import (
+    Callable,
     ItemsView,
     Iterable,
     Iterator,
@@ -42,8 +44,15 @@ from typing import (
     NamedTuple,
 )
 
+from coverage.data import CoverageData
+
 from mutatest2 import cache, pragmas
-from mutatest2.filters import CategoryCodeFilter, CoverageFilter
+from mutatest2.filters import (
+    filter_by_codes,
+    filter_by_coverage,
+    mutations_for_codes,
+    read_coverage,
+)
 from mutatest2.transformers import CATEGORIES, LocIndex, MutateAST
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
@@ -57,10 +66,7 @@ class Mutant(NamedTuple):
     """Mutant definition.
 
     Mutants are created through the Genome at specific targets using the mutate method.
-    Mutants are immutable and can be written to disk in the ``__pycache__``.
-
-    You can create ``Mutants`` using ``Genome.mutate``, and then ``write_cache`` to apply to
-    the ``__pycache__``.
+    Mutants are immutable. Create them with ``Genome.mutate``.
     """
 
     mutant_code: Any
@@ -71,31 +77,6 @@ class Mutant(NamedTuple):
     mode: int
     src_idx: LocIndex
     mutation: Any
-
-    def write_cache(self) -> None:
-        """Create the cache file for the mutant on disk in ``__pycache__``.
-
-        Existing target cache files are removed to ensure clean overwrites.
-
-        Reference: https://github.com/python/cpython/blob/master/Lib/py_compile.py#L157
-
-        Returns:
-            None, creates the cache file on disk.
-        """
-        cache.check_cache_invalidation_mode()
-
-        cache.remove_existing_cache_files(self.src_file)
-
-        cache.create_cache_dirs(self.cfile)
-
-        LOGGER.debug("Writing mutant cache file: %s", self.cfile)
-        cache.write_cache_file(
-            self.cfile,
-            self.mutant_code,
-            mtime=self.source_stats["mtime"],
-            size=self.source_stats["size"],
-            mode=self.mode,
-        )
 
 
 class Genome:
@@ -246,7 +227,7 @@ class Genome:
              The set of the location index objects from the transformer that could be
              potential mutation targets.
         """
-        return CategoryCodeFilter(codes=self.filter_codes).filter(self._all_targets())
+        return filter_by_codes(self._all_targets(), self.filter_codes)
 
     def _all_targets(self) -> set[LocIndex]:
         """Find the mutation targets of all categories, whatever the ``filter_codes`` are.
@@ -275,7 +256,7 @@ class Genome:
             The locations that would be targets without the comments.
         """
         self._all_targets()
-        return CategoryCodeFilter(codes=self.filter_codes).filter(self._marked_targets)
+        return filter_by_codes(self._marked_targets, self.filter_codes)
 
     ################################################################################################
     # COVERAGE FILTER PROPERTIES
@@ -308,15 +289,14 @@ class Genome:
         if not self.coverage_file:
             raise TypeError("Coverage_file property is set to NoneType.")
 
-        return self._covered_targets_from(CoverageFilter(coverage_file=self.coverage_file))
+        return self._covered_targets_from(read_coverage)
 
-    def _covered_targets_from(self, coverage_filter: CoverageFilter) -> set[LocIndex]:
-        """Find the covered targets with a filter that other Genomes may use as well.
-
-        A filter reads its coverage file only once, so sharing it saves reading the file again.
+    def _covered_targets_from(self, read: Callable[[Path], CoverageData]) -> set[LocIndex]:
+        """Find the covered targets with data that other Genomes may use as well.
 
         Args:
-            coverage_filter: a filter for the ``coverage_file`` of this Genome
+            read: reads the ``coverage_file`` of this Genome. A function that remembers what it
+                has read saves reading the file for each Genome.
 
         Returns:
             The targets that are covered.
@@ -328,25 +308,27 @@ class Genome:
             raise TypeError("Source_file property is set to NoneType.")
 
         if self._covered_targets is None:
-            self._covered_targets = coverage_filter.filter(self._all_targets(), self.source_file)
+            # ``covered_targets`` has checked that there is a file.
+            assert self.coverage_file
+            self._covered_targets = filter_by_coverage(
+                self._all_targets(), self.source_file, read(self.coverage_file)
+            )
 
-        return CategoryCodeFilter(codes=self.filter_codes).filter(self._covered_targets)
+        return filter_by_codes(self._covered_targets, self.filter_codes)
 
     ################################################################################################
     # MUTATION METHODS
     ################################################################################################
 
-    def mutate(self, target_idx: LocIndex, mutation_op: Any, write_cache: bool = False) -> Mutant:
+    def mutate(self, target_idx: LocIndex, mutation_op: Any) -> Mutant:
         """Create a mutant from a single LocIndex that is in the Genome.
 
         Mutation_op must be a valid mutation for the target_idx operation code type.
-        Optionally, use write_cache to write the mutant to ``__pycache__`` based on the detected
-        location at the time of creation. The Genome AST is unmodified by mutate.
+        The Genome AST is unmodified by mutate, and nothing is written to disk.
 
         Args:
             target_idx: the target location index (member of .targets)
             mutation_op: the mutation operation to use
-            write_cache: optional flag to write to ``__pycache__``
 
         Returns:
             The mutant definition
@@ -357,7 +339,7 @@ class Genome:
             ValueError: if the target_idx is not a member of Genome targets.
         """
         op_code: str = CATEGORIES[target_idx.ast_class]
-        valid_mutations: set[Any] = CategoryCodeFilter(codes=(op_code,)).valid_mutations
+        valid_mutations: set[Any] = mutations_for_codes([op_code])
 
         if mutation_op not in valid_mutations:
             raise MutationException(
@@ -377,7 +359,7 @@ class Genome:
             self._parse()  # a new tree, because the visit changes it; parsing beats copying
         )
 
-        # generate cache file pyc machinery for writing the __pycache__ file
+        # the machinery for writing a pyc file
         loader: Any = importlib.machinery.SourceFileLoader("<py_compile>", str(self.source_file))
 
         # create the cache files with the mutated AST
@@ -392,9 +374,6 @@ class Genome:
             src_idx=target_idx,
             mutation=mutation_op,
         )
-
-        if write_cache:
-            mutant.write_cache()
 
         return mutant
 
@@ -627,8 +606,8 @@ class GenomeGroup(MutableMapping[Path, Genome]):
         Raises:
             TypeError: if the ``coverage_file`` is not set for one of the Genomes.
         """
-        # The Genomes usually have the same coverage file. Each filter reads its file only once.
-        filters: dict[Path, CoverageFilter] = {}
+        # The Genomes usually have the same coverage file, which is then read only once.
+        read: Callable[[Path], CoverageData] = functools.cache(read_coverage)
         covered_targets: set[GenomeGroupTarget] = set()
 
         path: Path
@@ -637,10 +616,7 @@ class GenomeGroup(MutableMapping[Path, Genome]):
             if not genome.coverage_file:
                 raise TypeError("Coverage_file property is set to NoneType.")
 
-            if genome.coverage_file not in filters:
-                filters[genome.coverage_file] = CoverageFilter(genome.coverage_file)
-
-            covered: set[LocIndex] = genome._covered_targets_from(filters[genome.coverage_file])
+            covered: set[LocIndex] = genome._covered_targets_from(read)
             covered_targets.update(GenomeGroupTarget(path, loc_idx) for loc_idx in covered)
 
         return covered_targets

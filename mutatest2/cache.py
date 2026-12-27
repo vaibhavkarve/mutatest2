@@ -1,8 +1,6 @@
 """Functions that write mutations to the ``__pycache__``, where the test runners find them.
 
-Many functions are encapsulated in the ``Mutant.write_cache()`` method.
-Note that the parallel pycache controls are in the ``run.create_mutation_run_parallelcache_trial()``
-function for multiprocessing.
+The folder of each trial is set up in ``run.create_mutation_run_trial()``.
 """
 
 import importlib.util

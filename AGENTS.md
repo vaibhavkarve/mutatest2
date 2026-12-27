@@ -46,7 +46,7 @@ How to work on `mutatest2`. These rules apply to every change, whoever or whatev
 - Keep runtime dependencies to `coverage` and `tqdm`. A runtime import of anything else must be
   declared in `pyproject.toml`. CI starts the built wheel in a clean environment to check this.
 - Don't read files from outside the `mutatest2` folder at run time. They aren't in the wheel.
-- Never write to a user's source files. Mutants go to the `__pycache__` or to `.mutatest2_cache`.
+- Never write to a user's source files. Mutants go to `.mutatest2_cache`.
 
 ## Tests
 

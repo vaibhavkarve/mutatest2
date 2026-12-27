@@ -5,13 +5,10 @@ main trial routine - clean trials, mutations trials, reporting results.
 """
 
 import argparse
-import configparser
 import contextlib
 import importlib.metadata
-import itertools
 import logging
 import os
-import re
 import shlex
 import shutil
 import signal
@@ -42,22 +39,8 @@ DEBUG_FORMAT: Final[str] = "%(asctime)s - %(name)s - %(levelname)s - %(message)s
 HOMEPAGE: Final[str] = "https://vaibhavkarve.github.io/mutatest2/"
 
 
-class SettingsFile(NamedTuple):
-    """Container for settings file in ini or cfg parsing format."""
-
-    path: Path
-    sections: list[str]  # hierarchy of keys to search
-
-
 # The file for settings, which go in its [tool.mutatest2] table.
 PYPROJECT_FILE: Final[Path] = Path("pyproject.toml")
-
-# SETTINGS_FILES is the search hierarchy for the older configuration files. They are only used if
-# there are no settings in PYPROJECT_FILE, and version 6 will no longer read them.
-SETTINGS_FILES: Final[list[SettingsFile]] = [
-    SettingsFile(Path("mutatest2.ini"), ["mutatest2"]),
-    SettingsFile(Path("setup.cfg"), ["mutatest2", "tool:mutatest2"]),
-]
 
 
 # Environment variables that --cleanenv leaves in place. The tests need them to start, and they
@@ -158,91 +141,44 @@ def percentage_of_locations(nlocations: int | str) -> float | None:
     return 100 if nlocations == "all" else float(nlocations.removesuffix("%"))
 
 
-class PositiveIntegerAction(argparse.Action):
-    """Custom action for ensuring positive integers in number of trials."""
-
-    def __call__(
-        self,
-        parser: argparse.ArgumentParser,
-        namespace: argparse.Namespace,
-        values: Any,
-        option_string: str | None = None,
-    ) -> None:
-        """Store the value, or stop with an error if it is not positive."""
-        if values <= 0:
-            parser.error(f"{option_string} must be a non-zero positive integer.")
-
-        setattr(namespace, self.dest, values)
-
-
-def get_constrained_float_action(
-    min_val: float | None = None, max_val: float | None = None
-) -> type[argparse.Action]:
-    """Create an argparse action that only accepts floats in a range.
+def positive_integer(text: str) -> int:
+    """Check the value of an option that needs a whole number above zero.
 
     Args:
-        min_val: the smallest value to accept, defaults to no limit
-        max_val: the largest value to accept, defaults to no limit
+        text: the value from the command line or the settings
 
     Returns:
-        The action class
+        The number
+
+    Raises:
+        ArgumentTypeError: if it is not such a number.
     """
-
-    class ConstrainedFloatAction(argparse.Action):
-        """Custom action for ensuring floats arguments meet these."""
-
-        def __call__(
-            self,
-            parser: argparse.ArgumentParser,
-            namespace: argparse.Namespace,
-            values: Any,
-            option_string: str | None = None,
-        ) -> None:
-            """Store the value, or stop with an error if it is out of range."""
-            if min_val is not None and values < min_val:
-                parser.error(f"{option_string} must be no smaller than {min_val}.")
-            if max_val is not None and values > max_val:
-                parser.error(f"{option_string} must be no greater than {max_val}.")
-
-            setattr(namespace, self.dest, values)
-
-    return ConstrainedFloatAction
+    with contextlib.suppress(ValueError):
+        if int(text) > 0:
+            return int(text)
+    raise argparse.ArgumentTypeError("must be a non-zero positive integer")
 
 
-class ValidCategoryAction(argparse.Action):
-    """Custom action to ensure only valid categories are used for only/skip listing."""
+def factor(text: str) -> float:
+    """Check the value of ``--timeout_factor``.
 
-    def __call__(
-        self,
-        parser: argparse.ArgumentParser,
-        namespace: argparse.Namespace,
-        values: Any,
-        option_string: str | None = None,
-    ) -> None:
-        """Store the categories, or stop with an error if one is not valid."""
-        if len(values) > 0:
-            valid_categories: set[str] = {
-                m.category for m in transformers.get_compatible_operation_sets()
-            }
-            values_set: set[str] = set(values)
+    Args:
+        text: the value from the command line or the settings
 
-            if not values_set.issubset(valid_categories):
-                parser.error(
-                    f"{option_string} must only hold valid categories. Use --help to see options."
-                )
+    Returns:
+        The number, which is 1 or more
 
-        setattr(namespace, self.dest, values)
+    Raises:
+        ArgumentTypeError: if it is not such a number.
+    """
+    with contextlib.suppress(ValueError):
+        if float(text) >= 1:
+            return float(text)
+    raise argparse.ArgumentTypeError("must be a number no smaller than 1")
 
 
 class SurvivingMutantException(Exception):
     """Exception for surviving mutations."""
-
-
-class ParserActionMap(NamedTuple):
-    """Container for parser mappings used in ConfigParsing with CLI args."""
-
-    actions: dict[str, str]
-    action_types: dict[Any, list[str]]
 
 
 ####################################################################################################
@@ -265,8 +201,7 @@ def cli_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-k",
         "--skip",
-        type=str,
-        action=ValidCategoryAction,
+        choices=sorted(transformers.CATEGORIES.values()),
         nargs="*",
         default=[],
         metavar="STR",
@@ -287,7 +222,6 @@ def cli_parser() -> argparse.ArgumentParser:
         "--mode",
         choices=["f", "s", "d", "sd"],
         default="s",
-        type=str,  # can't lambda format this to RunMode because of choices
         help="Running modes, see the choice option descriptions below. (default: s)",
     )
     parser.add_argument(
@@ -316,8 +250,7 @@ def cli_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-r",
         "--rseed",
-        type=int,
-        action=PositiveIntegerAction,
+        type=positive_integer,
         metavar="INT",
         help="Random seed to use for sample selection.",
     )
@@ -345,8 +278,7 @@ def cli_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-y",
         "--only",
-        type=str,
-        action=ValidCategoryAction,
+        choices=sorted(transformers.CATEGORIES.values()),
         nargs="*",
         default=[],
         metavar="STR",
@@ -355,8 +287,7 @@ def cli_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-x",
         "--exception",
-        type=int,
-        action=PositiveIntegerAction,
+        type=positive_integer,
         metavar="INT",
         help="Count of survivors to raise Mutation Exception for system exit.",
     )
@@ -402,8 +333,7 @@ def cli_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-j",
         "--jobs",
-        type=int,
-        action=PositiveIntegerAction,
+        type=positive_integer,
         default=None,
         metavar="INT",
         help=(
@@ -434,9 +364,8 @@ def cli_parser() -> argparse.ArgumentParser:
         "clean trial running time then that mutation trial is aborted and "
         "logged as a timeout.",
         default=5,
-        type=float,
+        type=factor,
         metavar="FLOAT > 1",
-        action=get_constrained_float_action(min_val=1, max_val=None),
     )
 
     return parser
@@ -518,11 +447,11 @@ def cli_epilog() -> str:
     ---------
      - Run trials at the same time, one for each processor that is available to mutatest2. Use
        --jobs N to run N trials at the same time instead, with or without --parallel.
-       A buffer of 10s is added to the calculated timeout (based on the clean trial run time and
-       timeout_factor argument) to avoid false timeouts with dispatch scheduling on fast test
-       trials in subprocess execution. Parallel pycache is managed by setting the environment
-       variable PYTHONPYCACHEPREFIX to a subdirectory in '.mutatest2_cache/' for each trial.
-       These cache files, and the '.mutatest2_cache/' directory, are removed after running.
+       With more than one trial at a time, a buffer of 10s is added to the calculated timeout
+       (based on the clean trial run time and timeout_factor argument) to avoid false timeouts.
+       Every trial, also one by one, sets the environment variable PYTHONPYCACHEPREFIX to a
+       subdirectory of '.mutatest2_cache/' of its own. These cache files, and the
+       '.mutatest2_cache/' directory, are removed after running.
 
     Cleanenv:
     ---------
@@ -570,150 +499,6 @@ def cli_epilog() -> str:
     )
 
     return "\n".join([main_epilog] + mutation_epilog + [meta_info])
-
-
-####################################################################################################
-# INI FILE CONFIGURATION AND OVERRIDES FROM CLI
-####################################################################################################
-
-
-def get_parser_actions(parser: argparse.ArgumentParser) -> ParserActionMap:
-    """Create a parser action map.
-
-    It is used to mix the command list from the CLI and the ini config file.
-
-    ParserActionMap has both actions and types e.g.,
-
-    .. code-block:: python
-
-        # action-types:
-
-        {argparse._HelpAction: ['help'],
-         mutatest2.cli.ValidCategoryAction: ['skip', 'only'],
-         argparse._AppendAction: ['exclude'],
-         argparse._StoreAction: ['mode', 'output', 'src', 'testcmds'],
-         mutatest2.cli.PositiveIntegerAction: ['nlocations', 'rseed', 'exception'],
-         argparse._StoreTrueAction: ['debug', 'nocov']}
-
-        # actions:
-
-        {'-h': '--help',
-         '-k': '--skip',
-         '-e': '--exclude',
-         '-m': '--mode',
-         '-n': '--nlocations',
-         '-o': '--output',
-         '-r': '--rseed',
-         '-s': '--src',
-         '-t': '--testcmds',
-         '-x': '--exception',
-         '-y': '--only',
-         '--debug': '--debug',
-         '--parallel': '--parallel',
-         '--nocov': '--nocov'}
-
-    Args:
-        parser: the argparser
-
-    Returns:
-        ParserActionMap: includes actions and action_types
-    """
-    actions: dict[str, str] = {}
-    action_types: dict[Any, list[str]] = {}
-
-    action: argparse.Action
-    for action in parser._actions:
-        # build the actions
-        # option_strings is either [-r, --rseed] or [--debug] for short-hand options
-        actions[action.option_strings[0]] = action.option_strings[-1]
-
-        # build the action_types
-        # values align to the keywords that can be used in the INI config
-        try:
-            action_types[type(action)].append(action.option_strings[-1].removeprefix("--"))
-
-        except KeyError:
-            action_types[type(action)] = [action.option_strings[-1].removeprefix("--")]
-
-    return ParserActionMap(actions=actions, action_types=action_types)
-
-
-def read_ini_config(
-    config_path: Path, sections: list[str] | None = None
-) -> configparser.SectionProxy:
-    """Read a config_path using ConfigParser.
-
-    Args:
-        config_path: path to the INI config file
-        sections: sections of config file to return, default to ['mutatest2'] if None
-
-    Returns:
-        config section proxy
-
-    Raises:
-        KeyError: if none of the ``sections`` is in ``config_path``.
-    """
-    sections = sections or ["mutatest2"]
-    config: configparser.ConfigParser = configparser.ConfigParser()
-    # ensures [  mutatest2  ] is valid like [mutatest2] in a section key
-    config.SECTCRE = re.compile(r"\[ *(?P<header>[^]]+?) *\]")
-
-    config.read(config_path)
-
-    # Attempt sections in the list, if none are matched raise a KeyError
-    section: str
-    for section in sections:
-        try:
-            return config[section]
-        except KeyError:
-            continue
-
-    raise KeyError
-
-
-def parse_ini_config_with_cli(
-    parser: argparse.ArgumentParser, ini_config: configparser.SectionProxy, cli_args: Sequence[str]
-) -> list[str]:
-    """Combine the INI file settings with the CLI args, using the CLI args as the override.
-
-    Args:
-        parser: the argparser
-        ini_config: the section of the parsed INI file
-        cli_args: the original cli args
-
-    Returns:
-        Updated args mixing INI and CLI, with CLI used as the override
-    """
-    action_maps: ParserActionMap = get_parser_actions(parser)
-    final_args_list: list[str] = [action_maps.actions.get(i, i) for i in cli_args]
-
-    def ws_proc(value: str) -> list[str]:
-        """Split a configparser section value on spaces and newlines."""
-        return value.replace("\n", " ").split()
-
-    k: str
-    for k in ini_config:
-        arg_key: str = f"--{k}"
-
-        if arg_key in action_maps.actions.values() and arg_key not in final_args_list:
-            if k in action_maps.action_types[ValidCategoryAction]:
-                values: list[str] = ws_proc(ini_config[k])
-                final_args_list.extend([arg_key] + values)
-
-            elif k in action_maps.action_types[argparse._StoreTrueAction]:
-                if ini_config.getboolean(k):
-                    final_args_list.append(arg_key)
-
-            elif k in action_maps.action_types[argparse._AppendAction]:
-                values = ws_proc(ini_config[k])
-                final_args_list.extend(
-                    [i for j in list(itertools.product([arg_key], values)) for i in j]
-                )
-
-            else:
-                final_args_list.extend([arg_key, ini_config[k]])
-
-    return final_args_list
 
 
 ####################################################################################################
@@ -1000,12 +785,11 @@ def exception_processing(n_survivors: int, trial_results: list[MutantTrialResult
 def cli_args(args: Sequence[str], search_config_files: bool = True) -> argparse.Namespace:
     """Command line arguments as parsed args.
 
-    Settings in ``pyproject.toml`` replace the default values, and the arguments replace both. The
-    files in ``SETTINGS_FILES`` are only used if ``pyproject.toml`` has no settings.
+    Settings in ``pyproject.toml`` replace the default values, and the arguments replace both.
 
     Args:
         args: the argument sequence from the command line
-        search_config_files: flag for looking for settings in files
+        search_config_files: flag for reading the settings in ``pyproject.toml``
 
     Returns:
         Parsed args from ArgumentParser. The extra attribute ``set_in_file`` maps the options that
@@ -1029,37 +813,11 @@ def cli_args(args: Sequence[str], search_config_files: bool = True) -> argparse.
                 | {"set_in_file": dict.fromkeys(from_file, PYPROJECT_FILE.resolve())}
             )
 
-        ini_config_file: SettingsFile
-        for ini_config_file in SETTINGS_FILES:
-            if ini_config_file.path.exists():
-                try:
-                    ini_config: configparser.SectionProxy = read_ini_config(
-                        ini_config_file.path, ini_config_file.sections
-                    )
-                    name: str
-                    for name in given:
-                        ini_config.pop(name, None)
-                    ini_cli_args: list[str] = parse_ini_config_with_cli(parser, ini_config, args)
-                    parsed_args: argparse.Namespace = parser.parse_args(ini_cli_args)
-                    # The settings from the file come after the original arguments.
-                    parsed_args.set_in_file = {
-                        arg.removeprefix("--"): ini_config_file.path.resolve()
-                        for arg in ini_cli_args[len(args) :]
-                        if arg.startswith("--")
-                    }
-                    return parsed_args
-
-                except KeyError:
-                    # read_ini_config will raise KeyError if the section is not valid
-                    continue
-
     return parser.parse_args(args)
 
 
 def log_commands_and_output(args: argparse.Namespace) -> None:
     """Show the test command and the output file, and whether they come from a configuration file.
-
-    Also warn about settings in one of the older configuration files.
 
     A configuration file that somebody else wrote can run any command and overwrite any file.
     Show this before it happens.
@@ -1080,17 +838,6 @@ def log_commands_and_output(args: argparse.Namespace) -> None:
     for option, (name, value) in shown.items():
         file: Any = args.set_in_file.get(option)
         LOGGER.info("%s: %s%s", name, value, f" (set in {file})" if file else "")
-
-    old_file: Any
-    for old_file in set(args.set_in_file.values()) - {PYPROJECT_FILE.resolve()}:
-        LOGGER.info(
-            "%s",
-            run.colorize_output(
-                f"Move the settings in {old_file} to the [tool.mutatest2] table of pyproject.toml. "
-                f"mutatest2 6 will no longer read them. See {HOMEPAGE}usage/#save-the-settings",
-                "yellow",
-            ),
-        )
 
 
 def cli_main() -> None:
@@ -1306,10 +1053,11 @@ def main(args: argparse.Namespace) -> None:
     saved: resume.SavedResults = saved_results(args, src_loc)
     percentage: float | None = percentage_of_locations(args.nlocations)
     # The number of jobs decides, if there is one.
-    parallel: bool = bool(args.parallel if args.jobs is None else args.jobs > 1)
-    warm_cache: Path | None = None
-    if parallel:
-        warm_cache = run.PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
+    # None stands for one trial for each available processor. The number of jobs decides.
+    workers: int | None = None if args.parallel else 1
+    if args.jobs is not None:
+        workers = int(args.jobs)
+    warm_cache: Path = run.PARALLEL_PYCACHE_DIR / uuid.uuid4().hex
     try:
         test_times: dict[str, float] = {}
         with selection.record_times(test_times) if args.select else contextlib.nullcontext():
@@ -1323,7 +1071,7 @@ def main(args: argparse.Namespace) -> None:
                     # A percentage usually gives more locations than there are processors.
                     n_locations=args.nlocations if percentage is None else sys.maxsize,
                     warm_cache=warm_cache,
-                    workers=args.jobs,
+                    workers=workers,
                 ),
             )
 
@@ -1352,8 +1100,7 @@ def main(args: argparse.Namespace) -> None:
             all_replacements=args.mode == "f",
             ignore_coverage=args.nocov,
             max_runtime=args.timeout_factor * clean_runtime.total_seconds(),
-            multi_processing=parallel,
-            workers=args.jobs,
+            workers=workers,
             warm_cache=warm_cache,
             select_tests=args.select,
             recheck=args.recheck,
@@ -1370,9 +1117,8 @@ def main(args: argparse.Namespace) -> None:
                 src_loc=src_loc, test_cmds=args.testcmds, config=config
             )
     finally:
-        if warm_cache:
-            shutil.rmtree(warm_cache, ignore_errors=True)
-            run.remove_parallel_cache_folder()
+        shutil.rmtree(warm_cache, ignore_errors=True)
+        run.remove_parallel_cache_folder()
 
     try:
         report_results(

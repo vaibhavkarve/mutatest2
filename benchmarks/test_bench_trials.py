@@ -54,7 +54,7 @@ def test_trials(
         ignore_coverage=True,
         break_on_detected=True,
         break_on_survival=True,
-        multi_processing=mode == "parallel",
+        workers=None if mode == "parallel" else 1,
     )
     summary: ResultsSummary = benchmark.pedantic(
         run_mutation_trials, args=(small_project / "add.py", command, config), rounds=3

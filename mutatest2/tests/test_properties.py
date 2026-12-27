@@ -10,7 +10,7 @@ import hypothesis.strategies as st
 from hypothesis import given, settings
 
 from mutatest2.api import Genome
-from mutatest2.filters import CategoryCodeFilter
+from mutatest2.filters import filter_by_codes
 from mutatest2.tests.strategies import MODULES
 from mutatest2.transformers import CATEGORIES, LocIndex, MutateAST, get_mutations_for_target
 
@@ -88,16 +88,10 @@ def test_genome_mutate_leaves_the_source_and_the_genome_alone(source: str) -> No
 
 
 @given(MODULES, st.sets(st.sampled_from(sorted(CATEGORIES.values())), min_size=1))
-def test_category_filter_splits_the_targets_in_two(source: str, codes: set[str]) -> None:
-    """Property:
-    1. The filter keeps exactly the targets whose category is in the codes.
-    2. Inverting it gives the others.
-    """
+def test_category_filter_keeps_the_targets_of_the_codes(source: str, codes: set[str]) -> None:
+    """Property: the filter keeps exactly the targets whose category is in the codes."""
     targets: set[LocIndex] = targets_of(ast.parse(source))
-    category_filter: CategoryCodeFilter = CategoryCodeFilter(codes=codes)
 
-    kept: set[LocIndex] = category_filter.filter(targets)
-    dropped: set[LocIndex] = category_filter.filter(targets, invert=True)
+    kept: set[LocIndex] = filter_by_codes(targets, codes)
 
     assert kept == {t for t in targets if CATEGORIES[t.ast_class] in codes}
-    assert dropped == targets - kept
