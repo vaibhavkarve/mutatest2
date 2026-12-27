@@ -64,6 +64,8 @@ class Config:
     spread: bool = False
     # Whether a comparison gets all of its replacements, and not only two.
     all_replacements: bool = False
+    # Whether to leave out mutations that tests can rarely detect.
+    skip_likely_equivalent: bool = False
     # The percentage of all locations to mutate, which replaces n_locations.
     percentage: float | None = None
     exclude_files: list[Path] = field(default_factory=list)
@@ -858,6 +860,7 @@ def get_genome_group(src_loc: Path, config: Config) -> GenomeGroup:
 
     genome: Genome
     for genome in ggrp.values():
+        genome.skip_likely_equivalent = config.skip_likely_equivalent
         LOGGER.info(
             "%s",
             colorize_output(

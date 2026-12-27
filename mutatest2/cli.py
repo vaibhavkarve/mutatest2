@@ -304,6 +304,11 @@ def cli_parser() -> argparse.ArgumentParser:
         "--nocov", action="store_true", help="Ignore coverage files for optimization."
     )
     parser.add_argument(
+        "--skip-likely-equivalent",
+        action="store_true",
+        help="Leave out mutants that tests can rarely detect, such as strict= of zip.",
+    )
+    parser.add_argument(
         "--select",
         action="store_true",
         help="Run only the tests that reach the mutated line, according to the coverage file.",
@@ -980,6 +985,7 @@ def saved_results(args: argparse.Namespace, src_loc: Path) -> resume.SavedResult
         "select": args.select,
         "all_failures": args.all_failures,
         "recheck": args.recheck,
+        "skip_likely_equivalent": args.skip_likely_equivalent,
     }
     mark: str = resume.fingerprint([Path.cwd(), src_loc], options)
     saved: resume.SavedResults = resume.SavedResults(mark, args.rseed, args.resume)
@@ -1104,6 +1110,7 @@ def main(args: argparse.Namespace) -> None:
             break_on_unknown=run_mode.break_on_unknown,
             break_on_timeout=run_mode.break_on_timeout,
             all_replacements=args.mode == "f",
+            skip_likely_equivalent=args.skip_likely_equivalent,
             ignore_coverage=args.nocov,
             max_runtime=args.timeout_factor * clean_runtime.total_seconds(),
             workers=workers,

@@ -11,13 +11,16 @@ from pathlib import Path
 from typing import Any, Final
 
 import pytest
+from coverage import CoverageData
 
 from mutatest2.api import Genome
 from mutatest2.transformers import (
     FEWER_COMPARISONS,
     LocIndex,
     MutateAST,
+    as_code,
     get_mutations_for_target,
+    likely_equivalent,
     mutated_line,
 )
 
@@ -669,3 +672,60 @@ def test_mutated_line_that_would_not_be_code() -> None:
     location: LocIndex = LocIndex("BinOp", 2, 9, ast.Add, 2, 15)
 
     assert mutated_line(source, location, ast.Mult) == "1 * 2j"
+
+
+@pytest.mark.parametrize(
+    "source, left_out",
+    [
+        ("zip(a, b, strict=True)", {"False"}),
+        ("@dataclasses.dataclass(slots=False, frozen=True)\nclass A: pass", {"True"}),
+        ("zip(a, b, strict=flag)", set()),
+        ("other(strict=True)", set()),
+        ("len(a) == len(b)", {">="}),
+        ("n == len(b)", {">="}),
+        ("len(a) == 0", {"<="}),
+        ("0 == len(a)", {">="}),
+        ("len(a) != 0", {">"}),
+        ("len(a) > 0", {"!="}),
+        ("len(a) <= 0", {"=="}),
+        ("len(a) >= 0", set()),
+        ("len(a) < b", set()),
+        ("a == 0", set()),
+        ("len(a) == 1", {">="}),
+        ("0 < len(a)", {"!="}),
+        ("max(a) == 0", set()),
+        ("abs(a) == b", set()),
+        ("zip(a, b, xyz=True)", set()),
+        ("len(a) == b == 0", {">="}),
+        ("len(a) > b == c", set()),
+    ],
+)
+def test_likely_equivalent(source: str, left_out: set[str]) -> None:
+    found: dict[Any, set[Any]] = likely_equivalent(ast.parse(source))
+
+    assert {as_code(mutation) for mutations in found.values() for mutation in mutations} == left_out
+
+
+def test_genome_without_likely_equivalent_mutants(tmp_path: Path) -> None:
+    source: Path = tmp_path / "source.py"
+    source.write_text(
+        "a = zip(b, c, strict=True)\n"
+        "d = len(e) == 0\n"
+        "f = len(g) == 0  # pragma: no mutate[== -> !=, == -> <, == -> >, == -> >=]\n"
+        "h = i < j\n"
+    )
+    genome: Genome = Genome(source, coverage_file=None)
+    assert {target.lineno for target in genome.targets} == {1, 2, 3, 4}
+    assert not genome.skip_likely_equivalent
+    genome.coverage_file = tmp_path / ".coverage"
+    data: CoverageData = CoverageData(str(genome.coverage_file))
+    data.add_lines({str(source.resolve()): [1, 2, 3, 4]})
+    data.write()
+    assert len(genome.covered_targets) == len(genome.targets)
+
+    genome.skip_likely_equivalent = True
+    assert genome.covered_targets == genome.targets
+
+    targets: dict[int, LocIndex] = {target.lineno: target for target in genome.targets}
+    assert set(targets) == {2, 4}
+    assert genome.ignored_mutations == {targets[2]: {ast.LtE}}
