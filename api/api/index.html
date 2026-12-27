@@ -1801,8 +1801,8 @@ of multiple source files.</p>
 <p>The class describes a single .py file and has properties for the abstract syntax tree (AST)
 and the viable mutation targets. You can initialize without any arguments. If the
 <code>source_file</code> is changed the ast and targets properties will be recalculated for that file.</p>
-<p>Locations in the Genome may be mutated and written to the <code>__pycache__</code> using the mutate
-method.</p>
+<p>The mutate method creates a mutant of one of these locations, without writing anything to
+disk.</p>
 
 
 
@@ -2218,8 +2218,8 @@ method.</p>
 <a id="mutatest2.api.Genome--source--__codelineno-0-94" name="mutatest2.api.Genome--source--__codelineno-0-94"></a><span class="sd">    and the viable mutation targets. You can initialize without any arguments. If the</span>
 <a id="mutatest2.api.Genome--source--__codelineno-0-95" name="mutatest2.api.Genome--source--__codelineno-0-95"></a><span class="sd">    ``source_file`` is changed the ast and targets properties will be recalculated for that file.</span>
 <a id="mutatest2.api.Genome--source--__codelineno-0-96" name="mutatest2.api.Genome--source--__codelineno-0-96"></a>
-<a id="mutatest2.api.Genome--source--__codelineno-0-97" name="mutatest2.api.Genome--source--__codelineno-0-97"></a><span class="sd">    Locations in the Genome may be mutated and written to the ``__pycache__`` using the mutate</span>
-<a id="mutatest2.api.Genome--source--__codelineno-0-98" name="mutatest2.api.Genome--source--__codelineno-0-98"></a><span class="sd">    method.</span>
+<a id="mutatest2.api.Genome--source--__codelineno-0-97" name="mutatest2.api.Genome--source--__codelineno-0-97"></a><span class="sd">    The mutate method creates a mutant of one of these locations, without writing anything to</span>
+<a id="mutatest2.api.Genome--source--__codelineno-0-98" name="mutatest2.api.Genome--source--__codelineno-0-98"></a><span class="sd">    disk.</span>
 <a id="mutatest2.api.Genome--source--__codelineno-0-99" name="mutatest2.api.Genome--source--__codelineno-0-99"></a><span class="sd">    """</span>
 <a id="mutatest2.api.Genome--source--__codelineno-0-100" name="mutatest2.api.Genome--source--__codelineno-0-100"></a>
 <a id="mutatest2.api.Genome--source--__codelineno-0-101" name="mutatest2.api.Genome--source--__codelineno-0-101"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>

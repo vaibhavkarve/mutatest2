@@ -1136,10 +1136,14 @@ becomes <code>&gt;</code>:</p>
 <ul>
 <li>Mutates the syntax tree of your code, so every mutant is valid Python.</li>
 <li>Never changes your source files. Mutants are only written to cache folders in <code>.mutatest2_cache</code>.</li>
-<li>Uses <code>coverage</code>, if you have it on, to skip code that no test runs.</li>
+<li>With pytest and pytest-cov, runs only the tests that reach each mutant, and skips code that no
+  test runs.</li>
+<li>Names the test that detected each mutant, and shows each survivor in its line of code.</li>
 <li>Takes a random sample of the possible mutations, so you choose how long it runs.</li>
 <li>Runs trials in parallel with <code>--jobs</code>.</li>
+<li>Goes on after a stop with <code>--resume</code>, and checks only the survivors again with <code>--rerun</code>.</li>
 <li>Works on a whole package or a single file, with any test command.</li>
+<li>Writes reports as text or JSON, and reads its settings from <code>pyproject.toml</code>.</li>
 <li>Has a typed Python API for your own experiments.</li>
 </ul>
 <h2 id="documentation">Documentation<a class="headerlink" href="#documentation" title="Permanent link">&para;</a></h2>

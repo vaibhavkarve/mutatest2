@@ -1093,11 +1093,11 @@
 <h1 id="benchmarks">Benchmarks<a class="headerlink" href="#benchmarks" title="Permanent link">&para;</a></h1>
 <p>This page shows where the time goes when you run mutatest2, and which options save the most.</p>
 <p><strong>In short:</strong> almost all of the time is spent running your tests. Finding and creating mutants takes
-milliseconds for ordinary files. <code>--parallel</code> helps even with a very fast test suite, and more with a
+milliseconds for ordinary files. <code>--jobs</code> helps even with a very fast test suite, and more with a
 slow one.</p>
 <h2 id="how-these-were-measured">How these were measured<a class="headerlink" href="#how-these-were-measured" title="Permanent link">&para;</a></h2>
 <ul>
-<li>mutatest2 4.0.2 (for parallel trials, the version after it) on Python 3.11 and a 4-core Intel Xeon cloud machine, on 24 December 2026.</li>
+<li>mutatest2 7.0.0 on Python 3.11 and a 4-core Intel Xeon cloud machine, on 27 December 2026.</li>
 <li>The source files are generated. Each function in them has 9 lines and 11 places to mutate.</li>
 <li>Each time is the fastest of several rounds, in milliseconds. This machine is shared, and times
   varied by up to a factor of 2 between runs. Use them as a guide to scale.</li>
@@ -1115,34 +1115,32 @@ slow one.</p>
 <tbody>
 <tr>
 <td>The tests alone, once</td>
-<td style="text-align: right;">244</td>
+<td style="text-align: right;">179</td>
 </tr>
 <tr>
 <td>The tests alone, once, with an empty cache</td>
-<td style="text-align: right;">832</td>
+<td style="text-align: right;">654</td>
 </tr>
 <tr>
 <td>8 trials, one by one</td>
-<td style="text-align: right;">2,310</td>
+<td style="text-align: right;">2,430</td>
 </tr>
 <tr>
-<td>8 trials with <code>--parallel</code></td>
-<td style="text-align: right;">1,370</td>
+<td>8 trials with <code>--jobs auto</code></td>
+<td style="text-align: right;">1,310</td>
 </tr>
 <tr>
 <td>8 trials of a command that does nothing, one by one</td>
-<td style="text-align: right;">83</td>
+<td style="text-align: right;">87</td>
 </tr>
 </tbody>
 </table>
 <ul>
 <li><strong>A trial costs about as much as running your tests.</strong> Without tests to run, mutatest2 needs about
   10 ms for each trial, and most of that is starting a process.</li>
-<li><strong>Parallel runs start with one extra run of the tests</strong>, with an <a href="../theory/#running-trials-side-by-side">empty
-  cache</a>. That run took about 850 ms of the time above. The more
-  trials there are, the less it matters.</li>
-<li><strong>Before this, each trial had an empty cache.</strong> Python compiled pytest and everything else again for
-  every mutant, and the 8 trials took 1,920 ms on the same machine, as long as one by one.</li>
+<li><strong>Trials start with one extra run of the tests</strong>, with an <a href="../theory/#running-trials-side-by-side">empty
+  cache</a>, and copy the cache that it fills. That run takes about
+  650 ms of each time above with pytest. The more trials there are, the less it matters.</li>
 </ul>
 <h2 id="finding-what-to-mutate">Finding what to mutate<a class="headerlink" href="#finding-what-to-mutate" title="Permanent link">&para;</a></h2>
 <table>
@@ -1157,25 +1155,25 @@ slow one.</p>
 <tbody>
 <tr>
 <td>Parse a file and find its locations</td>
-<td style="text-align: right;">1.6</td>
-<td style="text-align: right;">16.9</td>
-<td style="text-align: right;">102</td>
+<td style="text-align: right;">1.1</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">70</td>
 </tr>
 <tr>
 <td>The same, and keep only covered lines</td>
-<td style="text-align: right;">2.4</td>
-<td style="text-align: right;">23</td>
-<td style="text-align: right;">208</td>
+<td style="text-align: right;">2.7</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">144</td>
 </tr>
 <tr>
 <td>Filter known locations by category</td>
-<td style="text-align: right;">1.0</td>
-<td style="text-align: right;">10.8</td>
-<td style="text-align: right;">55</td>
+<td style="text-align: right;">0.01</td>
+<td style="text-align: right;">0.03</td>
+<td style="text-align: right;">0.21</td>
 </tr>
 </tbody>
 </table>
-<p>A folder of 50 files with 99 lines each takes 113 ms.</p>
+<p>A folder of 50 files with 99 lines each takes 72 ms.</p>
 <h2 id="creating-a-mutant">Creating a mutant<a class="headerlink" href="#creating-a-mutant" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1189,17 +1187,19 @@ slow one.</p>
 <tbody>
 <tr>
 <td>Mutate one location and compile the file</td>
-<td style="text-align: right;">4.0</td>
-<td style="text-align: right;">47</td>
-<td style="text-align: right;">296</td>
+<td style="text-align: right;">1.3</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">77</td>
 </tr>
 </tbody>
 </table>
-<p>This grows with the length of the file, because mutatest2 copies and compiles the whole file for each
+<p>This grows with the length of the file, because mutatest2 parses and compiles the whole file for each
 mutant. It only matters for files of several thousand lines with very fast tests.</p>
 <h2 id="speedups">Speedups<a class="headerlink" href="#speedups" title="Permanent link">&para;</a></h2>
 <p>Each row is a change that made mutatest2 faster. The two times in a row come from the same machine, one
-right after the other. Other rows may come from other machines, so only compare within a row.</p>
+right after the other. Other rows may come from other machines, so only compare within a row.
+The rows use the option names of their time. Today <code>--jobs</code> does what <code>--parallel</code> did, and <code>--select</code>
+is on by default.</p>
 <table>
 <thead>
 <tr>
@@ -1321,7 +1321,7 @@ fail a pull request on.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 27, 2026 11:17:02 UTC">December 27, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 27, 2026 19:19:35 UTC">December 27, 2026</span>
   </span>
 
     
