@@ -390,9 +390,9 @@ def test_trials_with_few_tests_get_a_shorter_timeout(
         return run_with_timeout(cmds, timeout, env)
 
     monkeypatch.setattr(run, "run_with_timeout", spy)
-    options: list[str] = ["-s", "source.py", "-n", "1", "-m", "sd", "--select"]
+    options: list[str] = ["-s", "source.py", "-n", "1", "--select"]
     if parallel:
-        options.append("--parallel")
+        options.append("--jobs=auto")
     cli.main(cli.cli_args([*options, "-t", shlex.join(PYTEST)], search_config_files=False))
 
     check: float
@@ -469,20 +469,15 @@ def test_other_tests_do_not_run_for_a_mutant_that_is_detected(project: Path) -> 
 
 def test_half_a_line_of_a_stopped_trial_is_ignored(tmp_path: Path) -> None:
     file: Path = tmp_path / "tests.jsonl"
-    file.write_text('[true, "a"]\n[false, "b"]\n[true, "a"]\n[tr', encoding="utf-8")
-    tests: selection.RecordedTests = selection.RecordedTests([], [])
-    selection.read_tests(file, tests)
-    assert tests == (["a", "b"], ["a"])
+    file.write_text('"a"\n"b"\n"a"\n"tr', encoding="utf-8")
+    assert selection.read_failures(file) == ["a", "b"]
 
 
-@pytest.mark.parametrize("stop", [True, False])
-def test_only_run_stops_at_a_failure_unless_told_not_to(
-    stop: bool, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_only_run_stops_at_a_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PYTEST_ADDOPTS", "-q")
-    with selection.only_run(frozenset({"t::a"}), stop=stop):
+    with selection.only_run(frozenset({"t::a"})):
         options: list[str] = selection.trial_environment()["PYTEST_ADDOPTS"].split()
-    assert options == ["-q", *(["-x"] if stop else []), "-p", "mutatest2.pytest_plugin"]
+    assert options == ["-q", "-x", "-p", "mutatest2.pytest_plugin"]
 
 
 @pytest.mark.parametrize("before", [None, "-q"])

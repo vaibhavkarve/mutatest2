@@ -53,7 +53,7 @@ Getting this to work found problems that no test had shown:
   that isn't in the package, and used setuptools without declaring it. It is fixed, and CI now starts
   the built package in an empty environment.
 - **A run where every mutant was detected.** The first run looked perfect, because some tests failed for
-  *every* mutant. They assumed that cache files are next to the source, and `--parallel` moves them.
+  *every* mutant. They assumed that cache files are next to the source, and trials move them.
   A score that is too good deserves the same suspicion as a bad one. To check for this, run your tests
   without a mutant [in the same conditions](usage.md#if-something-goes-wrong). `just mutate` does this
   first.

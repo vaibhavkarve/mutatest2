@@ -86,7 +86,7 @@ No test has an order of exactly 50. Add `assert shipping(50) == 0`, and this mut
 - Never changes your source files. Mutants are only written to cache folders in `.mutatest2_cache`.
 - Uses `coverage`, if you have it on, to skip code that no test runs.
 - Takes a random sample of the possible mutations, so you choose how long it runs.
-- Runs trials in parallel with `--parallel`.
+- Runs trials in parallel with `--jobs`.
 - Works on a whole package or a single file, with any test command.
 - Has a typed Python API for your own experiments.
 

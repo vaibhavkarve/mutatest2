@@ -19,7 +19,7 @@ import tempfile
 from collections.abc import Callable, Generator, Mapping, MutableMapping
 from contextvars import ContextVar, Token
 from pathlib import Path
-from typing import Any, Final, NamedTuple
+from typing import Any, Final
 
 from coverage.data import CoverageData
 from coverage.exceptions import CoverageException
@@ -53,16 +53,9 @@ def trial_environment() -> dict[str, str]:
     return {**os.environ, **(EXTRA_VARIABLES.get() or {})}
 
 
-class RecordedTests(NamedTuple):
-    """The names of the tests that a test command ran and that failed, each once."""
-
-    ran: list[str]
-    failed: list[str]
-
-
 @contextlib.contextmanager
-def record_tests(environment: MutableMapping[str, str]) -> Generator[RecordedTests, None, None]:
-    """Collect the names of the tests in the test commands of this block.
+def record_failures(environment: MutableMapping[str, str]) -> Generator[list[str], None, None]:
+    """Collect the names of the tests that fail in the test commands of this block.
 
     This needs the plugin in ``mutatest2._plugin`` to be loaded. Without it, or with another test
     command than pytest, there are no names.
@@ -72,36 +65,33 @@ def record_tests(environment: MutableMapping[str, str]) -> Generator[RecordedTes
             of the block
 
     Yields:
-        Empty lists, which hold the names after the block, in the order in which the tests ran
+        An empty list, which holds the names after the block, each once
     """
-    tests: RecordedTests = RecordedTests([], [])
+    failed: list[str] = []
     folder: str
     with tempfile.TemporaryDirectory(prefix="mutatest2-") as folder:
-        file: Path = Path(folder) / "tests.jsonl"
+        file: Path = Path(folder) / "failed.jsonl"
         environment[RECORD_VARIABLE] = str(file)
         try:
-            yield tests
+            yield failed
         finally:
             del environment[RECORD_VARIABLE]
             if file.exists():
-                read_tests(file, tests)
+                failed.extend(read_failures(file))
 
 
-def read_tests(file: Path, tests: RecordedTests) -> None:
+def read_failures(file: Path) -> list[str]:
     """Read the names of the tests from the file that the plugin writes.
 
     Args:
         file: the file
-        tests: the lists to add the names to
 
     Returns:
-        None
+        The names, each once, in the order in which the tests failed
     """
     # A trial that runs out of time can leave half a line behind.
     lines: list[str] = file.read_text(encoding="utf-8").split("\n")[:-1]
-    records: list[list[Any]] = [json.loads(line) for line in lines]
-    tests.ran.extend(dict.fromkeys(name for _, name in records))
-    tests.failed.extend(dict.fromkeys(name for failed, name in records if failed))
+    return list(dict.fromkeys(json.loads(line) for line in lines))
 
 
 def can_record_coverage() -> bool:
@@ -276,12 +266,11 @@ def time_limit(
 
 
 @contextlib.contextmanager
-def only_run(tests: frozenset[str], stop: bool = True) -> Generator[None, None, None]:
+def only_run(tests: frozenset[str]) -> Generator[None, None, None]:
     """Make the test command of a trial in this block run only some tests, and stop at a failure.
 
     Args:
         tests: the names of the tests in the form that pytest uses
-        stop: whether to stop at the first failure
 
     Yields:
         None, while ``trial_environment`` includes the settings
@@ -291,10 +280,7 @@ def only_run(tests: frozenset[str], stop: bool = True) -> Generator[None, None, 
         file: Path = Path(folder) / "tests.json"
         file.write_text(json.dumps(sorted(tests)), encoding="utf-8")
 
-        first_failure: str = " -x" if stop else ""
-        options: str = (
-            f"{os.environ.get('PYTEST_ADDOPTS', '')}{first_failure} -p {pytest_plugin.__name__}"
-        )
+        options: str = f"{os.environ.get('PYTEST_ADDOPTS', '')} -x -p {pytest_plugin.__name__}"
         token: Token[Mapping[str, str] | None] = EXTRA_VARIABLES.set(
             {"PYTEST_ADDOPTS": options.strip(), pytest_plugin.FILE: str(file)}
         )

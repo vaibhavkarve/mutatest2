@@ -13,7 +13,6 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
-from contextvars import Token
 from datetime import timedelta
 from io import StringIO
 from pathlib import Path
@@ -598,23 +597,6 @@ def test_reason_of_a_detection_is_logged(
     assert f"Result: {text} a.py" in caplog.text
 
 
-def test_a_flaky_result_is_logged_and_does_not_stop_the_location(
-    mock_Mutant: MutantReport, mock_LocIdx: LocIndex, caplog: pytest.LogCaptureFixture
-) -> None:
-    caplog.set_level("INFO", logger="mutatest2.run")
-    trial: MutantTrialResult = MutantTrialResult(mock_Mutant, 1, flaky=True)
-    config: Config = Config(
-        break_on_survival=True,
-        break_on_detected=True,
-        break_on_error=True,
-        break_on_timeout=True,
-        break_on_unknown=True,
-    )
-
-    assert not run.trial_output_check_break(trial, config, Path("a.py"), mock_LocIdx)
-    assert "Result: Flaky at a.py" in caplog.text
-
-
 @pytest.mark.usefixtures("default_pycache")
 @pytest.mark.parametrize("trial_runner", [run.create_mutation_run_trial])
 def test_interrupted_trial_leaves_no_mutant(
@@ -750,7 +732,7 @@ def test_no_more_trials_after_a_request_to_stop(
 
 @pytest.mark.slow
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows can't send these signals.")
-@pytest.mark.parametrize("options", [[], ["--parallel"]], ids=["serial", "parallel"])
+@pytest.mark.parametrize("options", [[], ["--jobs=auto"]], ids=["serial", "parallel"])
 @pytest.mark.parametrize(
     "name, whole_group", [("SIGINT", True), ("SIGTERM", True), ("SIGTERM", False)]
 )
@@ -828,32 +810,18 @@ def test_colorize_output_invariant_valid(color: str, o: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "terminal, variable, allowed, colored",
-    [
-        (True, None, True, True),
-        (True, "", True, True),
-        (True, "1", True, False),
-        (True, None, False, False),
-        (False, None, True, False),
-    ],
-    ids=["terminal", "empty NO_COLOR", "NO_COLOR", "--no-color", "file"],
+    "terminal, variable, colored",
+    [(True, None, True), (True, "", True), (True, "1", False), (False, None, False)],
+    ids=["terminal", "empty NO_COLOR", "NO_COLOR", "file"],
 )
 def test_colors_only_for_a_terminal(
-    terminal: bool,
-    variable: str | None,
-    allowed: bool,
-    colored: bool,
-    monkeypatch: pytest.MonkeyPatch,
+    terminal: bool, variable: str | None, colored: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("NO_COLOR", raising=False)
     if variable is not None:
         monkeypatch.setenv("NO_COLOR", variable)
     monkeypatch.setattr(sys.stdout, "isatty", lambda: terminal)
-    token: Token[bool] = run.COLOR.set(allowed)
-    try:
-        assert (run.colorize_output("a", "red") != "a") == colored
-    finally:
-        run.COLOR.reset(token)
+    assert (run.colorize_output("a", "red") != "a") == colored
 
 
 ####################################################################################################
@@ -1394,38 +1362,6 @@ def test_comparisons_get_two_replacements_unless_all_are_asked_for(
     )
 
     assert {call.args[2] for call in trial.call_args_list} == expected
-
-
-@pytest.mark.parametrize(
-    "return_code, failed, fails_again, status",
-    [
-        (1, ("t::a",), True, "FLAKY"),
-        (1, ("t::a",), False, "DETECTED"),
-        (1, (), True, "DETECTED"),
-        (2, ("t::a",), True, "DETECTED"),
-        (0, ("t::a",), True, "SURVIVED"),
-    ],
-    ids=["flaky", "sound", "no names", "broken import", "survived"],
-)
-def test_recheck_detection(
-    return_code: int, failed: tuple[str, ...], fails_again: bool, status: str
-) -> None:
-    result: MutantTrialResult = MutantTrialResult(
-        MutantReport(Path("source.py"), LocIndex("BinOp", 1, 0, ast.Add), ast.Sub),
-        return_code,
-        failed,
-    )
-    trial: mock.Mock = mock.Mock(return_value=result)
-    fails_unchanged: mock.Mock = mock.Mock(return_value=fails_again)
-
-    checked: MutantTrialResult = run.recheck_detection(
-        trial, fails_unchanged, mock.Mock(), result.mutant.src_idx, ast.Sub, ["test"], 3.0
-    )
-
-    assert checked.status == status
-    assert checked.failed_tests == failed
-    if status == "FLAKY":
-        fails_unchanged.assert_called_once_with(frozenset(failed), 3.0)
 
 
 @pytest.mark.parametrize("workers, buffer", [(1, 0), (2, run.MULTI_PROC_TIMEOUT_BUFFER)])

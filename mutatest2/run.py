@@ -24,7 +24,6 @@ import threading
 import time
 import uuid
 from collections.abc import Callable, Collection, Generator, Mapping
-from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from multiprocessing.pool import IMapIterator, ThreadPool
@@ -39,9 +38,6 @@ from mutatest2.progress import ProgressBar, progress_bar
 from mutatest2.transformers import FEWER_COMPARISONS, LocIndex, get_mutations_for_target
 
 LOGGER: logging.Logger = logging.getLogger(__name__)
-
-# Whether colors are allowed at all. The command line turns them off with --no-color.
-COLOR: ContextVar[bool] = ContextVar("COLOR", default=True)
 
 # Where Linux keeps the processor time that a container gets.
 CPU_MAX_FILE: Final[Path] = Path("/sys/fs/cgroup/cpu.max")
@@ -104,8 +100,6 @@ class Config:
     workers: int | None = 1
     show_progress: bool = False
     select_tests: bool = False
-    # Whether to run the failed test of a detected mutant again without the mutant.
-    recheck: bool = False
     # Wraps the trial runner, to save the results and take saved ones.
     reuse_trials: Callable[[Callable[..., Any]], Callable[..., Any]] | None = None
     # Seconds that all tests took, and each of them by its name. They shorten the timeout of trials
@@ -136,7 +130,6 @@ STATUSES: Final[dict[str, StatusStyle]] = {
     "TIMEOUT": StatusStyle("yellow", "break_on_timeout"),
     "MEMORY": StatusStyle("yellow", "break_on_timeout"),
     "DETECTED": StatusStyle("green", "break_on_detected"),
-    "FLAKY": StatusStyle("yellow"),
     "ERROR": StatusStyle("yellow", "break_on_error"),
     "UNKNOWN": StatusStyle("yellow", "break_on_unknown"),
 }
@@ -148,15 +141,11 @@ class MutantTrialResult(NamedTuple):
     mutant: MutantReport
     return_code: int
     failed_tests: tuple[str, ...] = ()  # In the order in which they failed, if they are known.
-    ran_tests: tuple[str, ...] = ()
-    flaky: bool = False  # The tests that failed also fail without the mutant.
     by_confirm: bool = False  # Only the second test command noticed the mutant.
 
     @property
     def status(self) -> str:
         """The status that the return code stands for, based on pytest return codes."""
-        if self.flaky:
-            return "FLAKY"
         if self.reason:
             return "DETECTED"
         trial_status: dict[int, str] = {
@@ -207,8 +196,8 @@ TRIAL_RUNNER_TYPE: TypeAlias = Callable[
 def colorize_output(output: str, color: str) -> str:
     """Color output for the terminal display as either red or green.
 
-    There are no color codes if stdout is not a terminal, if the environment variable ``NO_COLOR``
-    is set, or after ``--no-color``. Codes make a log in a file hard to read and to search.
+    There are no color codes if stdout is not a terminal, or if the environment variable
+    ``NO_COLOR`` is set. Codes make a log in a file hard to read and to search.
 
     Args:
         output: string to colorize
@@ -224,7 +213,7 @@ def colorize_output(output: str, color: str) -> str:
         "blue": f"\033[94m{output}\033[0m",  # Blue text
     }
 
-    wanted: bool = bool(COLOR.get() and not os.environ.get("NO_COLOR") and sys.stdout.isatty())
+    wanted: bool = bool(not os.environ.get("NO_COLOR") and sys.stdout.isatty())
     return colors.get(color, output) if wanted else output
 
 
@@ -1082,8 +1071,8 @@ def create_mutation_run_trial(
     copy_env["PYTHONPYCACHEPREFIX"] = str(parallel_cache)
     create_parallel_cache_folder()
 
-    tests: selection.RecordedTests
-    with STOPPING.after_trial(), selection.record_tests(copy_env) as tests:
+    failed: list[str]
+    with STOPPING.after_trial(), selection.record_failures(copy_env) as failed:
         try:
             if warm_cache:
                 # Links are safe because Python, pytest and the function below never write into a
@@ -1114,8 +1103,7 @@ def create_mutation_run_trial(
             src_file=mutant.src_file, src_idx=mutant.src_idx, mutation=mutant.mutation
         ),
         return_code=return_code,
-        failed_tests=tuple(tests.failed),
-        ran_tests=tuple(tests.ran),
+        failed_tests=tuple(failed),
     )
 
 
@@ -1210,47 +1198,6 @@ def mutation_sample_dispatch(
             break
 
     return results
-
-
-def recheck_detection(
-    trial_runner: Callable[..., MutantTrialResult],
-    fails_unchanged: Callable[[frozenset[str], float], bool],
-    genome: Genome,
-    target_idx: LocIndex,
-    mutation_op: Any,
-    test_cmds: list[str],
-    max_runtime: float,
-) -> MutantTrialResult:
-    """Run a trial, and check that the test that detected the mutant passes without it.
-
-    With the first two arguments set, this takes the place of the trial runner. It can only check if
-    the names of the failed tests are known, which needs pytest.
-
-    Args:
-        trial_runner: the function that runs the trial
-        fails_unchanged: tells whether all of some tests fail without a mutant
-        genome: the genome to mutate
-        target_idx: the mutation location
-        mutation_op: the mutation operation
-        test_cmds: the test command
-        max_runtime: the timeout
-
-    Returns:
-        The result of the trial, marked as flaky if the tests fail without the mutant too
-    """
-    result: MutantTrialResult = trial_runner(
-        genome, target_idx, mutation_op, test_cmds, max_runtime
-    )
-    # A crash or a broken import has a reason of its own.
-    if result.status != "DETECTED" or result.reason or not result.failed_tests:
-        return result
-    if not fails_unchanged(frozenset(result.failed_tests), max_runtime):
-        return result
-    LOGGER.warning(
-        "These tests fail without a mutant too, so they may be flaky: %s",
-        ", ".join(result.failed_tests),
-    )
-    return result._replace(flaky=True)
 
 
 def create_parallel_cache_folder() -> None:
@@ -1529,28 +1476,6 @@ def run_mutation_trials(src_loc: Path, test_cmds: list[str], config: Config) -> 
         max_memory=config.max_memory,
         buffer=MULTI_PROC_TIMEOUT_BUFFER if workers > 1 else 0,
     )
-    if config.recheck:
-
-        def fails_unchanged(cmds: list[str], names: frozenset[str], timeout: float) -> bool:
-            """Run some tests without a mutant, and tell whether all of them fail."""
-            environment: dict[str, str]
-            tests: selection.RecordedTests
-            with selection.only_run(names, stop=False):
-                environment = selection.trial_environment()
-                with selection.record_tests(environment) as tests:
-                    run_with_timeout(cmds, timeout + MULTI_PROC_TIMEOUT_BUFFER, environment)
-            return names <= set(tests.failed)
-
-        trial_runner = functools.partial(
-            recheck_detection, trial_runner, functools.partial(fails_unchanged, test_cmds)
-        )
-        if config.confirm_cmds:
-            confirm_runner = functools.partial(
-                recheck_detection,
-                confirm_runner,
-                functools.partial(fails_unchanged, config.confirm_cmds),
-            )
-
     if config.reuse_trials:
         trial_runner = config.reuse_trials(trial_runner)
 

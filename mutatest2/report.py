@@ -32,8 +32,6 @@ class DisplayResults(NamedTuple):
     survived: str
     timedout: str
     detected: str
-    tests: str = ""
-    flaky: str = ""
     memory: str = ""
 
 
@@ -67,25 +65,8 @@ def get_status_summary(trial_results: list[MutantTrialResult]) -> dict[str, str 
     return status
 
 
-def count_detections(trial_results: list[MutantTrialResult]) -> dict[str, int]:
-    """Count the mutants that each test detects.
-
-    Args:
-        trial_results: list of mutant trials, each of which ran all tests
-
-    Returns:
-        The number for each test that ran, also for those that detect none. The tests that detect
-        the most mutants come first.
-    """
-    counts: Counter[str] = Counter(
-        name for trial in trial_results if trial.status == "DETECTED" for name in trial.failed_tests
-    )
-    names: set[str] = {name for trial in trial_results for name in trial.ran_tests}
-    return {name: counts[name] for name in sorted(names, key=lambda n: (-counts[n], n))}
-
-
 def analyze_mutant_trials(
-    trial_results: list[MutantTrialResult], count_tests: bool = False
+    trial_results: list[MutantTrialResult],
 ) -> tuple[str, DisplayResults]:
     """Create the analysis text report string for the trials.
 
@@ -113,7 +94,6 @@ def analyze_mutant_trials(
 
     Args:
         trial_results: list of ``MutantTrial`` results
-        count_tests: whether to add the number of mutants that each test detects
 
     Returns:
         Tuple: (text report, ``DisplayResults``)
@@ -138,11 +118,10 @@ def analyze_mutant_trials(
 
     # prepare display of summary results, no color applied
     display_summary: str = "\n".join(report_sections)
-    display_tests: str = ""
     detected_by: dict[MutantReport, str] = {
         t.mutant: t.failed_tests[0]
         for t in trial_results
-        if t.status in {"DETECTED", "FLAKY"} and t.failed_tests
+        if t.status == "DETECTED" and t.failed_tests
     }
 
     # build the breakout sections for each type
@@ -158,18 +137,10 @@ def analyze_mutant_trials(
                 name,
                 results.mutants,
                 show_source=name == "SURVIVED",
-                detected_by=detected_by if name in {"DETECTED", "FLAKY"} else None,
+                detected_by=detected_by if name == "DETECTED" else None,
             )
             report_sections.append(section)
             colored[name] = run.colorize_output(section, style.color)
-
-    counts: dict[str, int] = count_detections(trial_results) if count_tests else {}
-    if counts:
-        title: str = "Mutants that each test detects"
-        lines: list[str] = [title, "=" * len(title)]
-        lines.extend(f" - {count}: {name}" for name, count in counts.items())
-        display_tests = "\n".join(lines)
-        report_sections.append(f"\n\n{display_tests}")
 
     return (
         "\n".join(report_sections),
@@ -178,8 +149,6 @@ def analyze_mutant_trials(
             detected=colored.get("DETECTED", ""),
             timedout=colored.get("TIMEOUT", ""),
             survived=colored.get("SURVIVED", ""),
-            tests=display_tests,
-            flaky=colored.get("FLAKY", ""),
             memory=colored.get("MEMORY", ""),
         ),
     )
@@ -288,16 +257,13 @@ def lines_by_source_line(mutants: list[MutantReport]) -> list[str]:
     return result
 
 
-def json_report(
-    results_summary: ResultsSummary, details: dict[str, Any], count_tests: bool = False
-) -> str:
+def json_report(results_summary: ResultsSummary, details: dict[str, Any]) -> str:
     """Write the results of the trials as JSON, for other programs to read.
 
     Args:
         results_summary: the results of the trials
         details: what else to say about the run, such as the source location and the random seed.
             Values that JSON has no type for are written as text.
-        count_tests: whether to add ``tests``, with the number of mutants that each test detects
 
     Returns:
         The JSON text. ``results`` has one entry for each trial, with the file as the text report
@@ -339,8 +305,6 @@ def json_report(
         "summary": dict(Counter(trial.status for trial in results_summary.results)),
         "results": results,
     }
-    if count_tests:
-        report["tests"] = count_detections(results_summary.results)
     return json.dumps(report, indent=2, default=str) + "\n"
 
 

@@ -51,7 +51,7 @@ def same_environment() -> Iterator[None]:
 def default_pycache() -> Iterator[None]:
     """Put cache files next to the source, as Python does by default.
 
-    ``mutatest2 --parallel`` sets ``PYTHONPYCACHEPREFIX``, so without this the tests of the default
+    A trial of mutatest2 sets ``PYTHONPYCACHEPREFIX``, so without this the tests of the default
     location fail for every mutant when mutatest2 is run on itself. Don't use this for tests that
     start mutatest2 as a command: the command would not see the mutant.
     """
@@ -151,8 +151,7 @@ class MockArgs(argparse.Namespace):
     mode: str | None
     nlocations: int | None
     spread: bool
-    no_color: bool
-    jobs: int | None
+    jobs: int | str
     output: Path
     rseed: int | None
     src: Path
@@ -162,15 +161,12 @@ class MockArgs(argparse.Namespace):
     debug: bool | None
     quiet: bool | None
     nocov: bool | None
-    parallel: bool | None
     select: bool | None
-    recheck: bool | None
     skip_likely_equivalent: bool | None
     rerun: str | None
     max_memory: int | None
     confirm_cmd: list[str] | None
     resume: bool | None
-    all_failures: bool | None
     timeout_factor: int
     set_in_file: dict[str, Path]
     cleanenv: bool
@@ -193,8 +189,7 @@ def mock_args(tmp_path_factory: pytest.TempPathFactory, binop_file: Path) -> Moc
         mode="s",
         nlocations=10,
         spread=False,
-        no_color=False,
-        jobs=None,
+        jobs=1,
         output=folder / "mock_mutation_report.rst",
         rseed=314,
         src=binop_file,
@@ -204,15 +199,12 @@ def mock_args(tmp_path_factory: pytest.TempPathFactory, binop_file: Path) -> Moc
         debug=False,
         quiet=False,
         nocov=True,
-        parallel=False,
         select=False,
-        recheck=False,
         skip_likely_equivalent=False,
         rerun=None,
         max_memory=None,
         confirm_cmd=None,
         resume=False,
-        all_failures=False,
         timeout_factor=2,
         set_in_file={},
         cleanenv=False,

@@ -10,7 +10,6 @@ import os
 import sys
 import tempfile
 from collections.abc import Callable
-from contextvars import ContextVar
 from datetime import timedelta
 from pathlib import Path
 from textwrap import dedent
@@ -47,20 +46,17 @@ def mock_TrialTimes() -> TrialTimes:
 
 
 @pytest.mark.parametrize(
-    "mode, bod, bos, boe, bou",
+    "mode, bos, boe, bou",
     [
-        ("f", False, False, True, True),
-        ("s", False, True, True, True),
-        ("d", True, False, True, True),
-        ("sd", True, True, True, True),
-        ("x", False, False, True, True),  # invalid entry defaults to same as 'f'
+        ("f", False, True, True),
+        ("s", True, True, True),
+        ("x", False, True, True),  # invalid entry defaults to same as 'f'
     ],
 )
-def test_RunMode(mode: str, bod: bool, bos: bool, boe: bool, bou: bool) -> None:
+def test_RunMode(mode: str, bos: bool, boe: bool, bou: bool) -> None:
     """Various run mode configurations based onv v0.1.0 settings."""
     result: RunMode = RunMode(mode)
 
-    assert result.break_on_detection == bod
     assert result.break_on_survival == bos
     assert result.break_on_error == boe
     assert result.break_on_unknown == bou
@@ -366,7 +362,8 @@ def test_help_names_version_license_and_authors() -> None:
         (["--timeout_factor", "0.5"], "must be a number no smaller than 1"),
         (["--timeout_factor", "nan"], "must be a number no smaller than 1"),
         (["--timeout_factor", "some"], "must be a number no smaller than 1"),
-        (["--jobs", "some"], "must be a non-zero positive integer"),
+        (["--jobs", "some"], "must be a non-zero positive integer or auto"),
+        (["--jobs", "0"], "must be a non-zero positive integer or auto"),
         (["--only", "zz"], "invalid choice: 'zz'"),
         (["--skip", "bn", "zz"], "invalid choice: 'zz'"),
     ],
@@ -472,11 +469,11 @@ def test_timeout_factor_limits() -> None:
 
 def test_config_files_can_be_ignored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The config file is not read if it is turned off."""
-    (tmp_path / "pyproject.toml").write_text("[tool.mutatest2]\nparallel = true\n")
+    (tmp_path / "pyproject.toml").write_text("[tool.mutatest2]\nspread = true\n")
     monkeypatch.chdir(tmp_path)
 
-    assert cli.cli_args([]).parallel
-    assert not cli.cli_args([], search_config_files=False).parallel
+    assert cli.cli_args([]).spread
+    assert not cli.cli_args([], search_config_files=False).spread
 
 
 @pytest.mark.parametrize(
@@ -552,9 +549,9 @@ def test_number_of_locations(
     Path("source.py").write_text("a = 1 + 2\nb = 1 + 2\nc = 1 + 2\nd = 1 + 2\n")
     Path("pyproject.toml").write_text(f"[tool.mutatest2]\nnlocations = '{value}'\n")
     command: str = f'"{Path(sys.executable).as_posix()}" -c "import source; source.a // 3 or 1 / 0"'
-    options: list[str] = ["-s", "source.py", "-t", command, "--nocov", "-m", "sd", "-o", "r.rst"]
+    options: list[str] = ["-s", "source.py", "-t", command, "--nocov", "-o", "r.rst"]
 
-    cli.main(cli.cli_args([*options, "--parallel"] if parallel else options))
+    cli.main(cli.cli_args([*options, "--jobs=auto"] if parallel else options))
 
     text: str = Path("r.rst").read_text()
     assert f" - N locations input: {shown}\n" in text
@@ -587,21 +584,6 @@ def test_report_format_follows_the_name_of_the_file(
         assert text.startswith("mutatest2 diagnostic summary")
 
 
-@pytest.mark.parametrize("options, allowed", [([], True), (["--no-color"], False)])
-def test_no_color_option(
-    options: list[str], allowed: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    Path("source.py").touch()
-    monkeypatch.setattr(cli.run, "first_test_run", mock.Mock(side_effect=BaselineTestException))
-    monkeypatch.setattr(cli.run, "COLOR", ContextVar("COLOR", default=None))
-
-    with pytest.raises(BaselineTestException):
-        cli.main(cli.cli_args(["-s", "source.py", *options], search_config_files=False))
-
-    assert cli.run.COLOR.get() is allowed
-
-
 @pytest.mark.parametrize("options, spread", [([], False), (["--spread"], True)])
 def test_spread_option(
     options: list[str], spread: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -619,10 +601,10 @@ def test_spread_option(
     assert trials.call_args.kwargs["config"].spread is spread
 
 
-def write_record(*lines: tuple[bool, str]) -> None:
+def write_record(*names: str) -> None:
     """Do what the plugin does in a test run."""
     record: Path = Path(os.environ[selection.RECORD_VARIABLE])
-    record.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+    record.write_text("".join(json.dumps(name) + "\n" for name in names), encoding="utf-8")
 
 
 @pytest.mark.parametrize(
@@ -646,7 +628,7 @@ def test_a_flaky_test_is_named_and_the_run_goes_on(
     def fail_once() -> timedelta:
         calls.append(os.environ["PYTEST_ADDOPTS"])
         if len(calls) == 1:
-            write_record((False, "test_a.py::test_a"), *[(True, name) for name in names * 2])
+            write_record(*names * 2)
             raise BaselineTestException
         return timedelta(seconds=len(calls))
 
@@ -655,7 +637,6 @@ def test_a_flaky_test_is_named_and_the_run_goes_on(
     assert calls[0] == calls[1]
     assert selection.RECORD_VARIABLE not in os.environ
     assert expected in caplog.text
-    assert "test_a.py::test_a" not in caplog.text
 
 
 @pytest.mark.parametrize("names", [["test_a.py::test_b"], []], ids=["named", "no plugin"])
@@ -668,7 +649,7 @@ def test_tests_that_always_fail_are_named(
 
     def always_fail() -> timedelta:
         if not calls:
-            write_record(*[(True, name) for name in names])
+            write_record(*names)
         calls.append(True)
         raise BaselineTestException
 
@@ -769,7 +750,7 @@ def test_run_stops_if_the_tests_do_not_load_the_mutants(
     trials: mock.Mock = mock.Mock()
     monkeypatch.setattr(mutatest2.cli.run, "run_mutation_trials", trials)
     command: str = f'"{Path(sys.executable).as_posix()}" -O -c "import source"'
-    options: list[str] = ["-s", "source.py", "-t", command, "--nocov"] + ["--parallel"] * parallel
+    options: list[str] = ["-s", "source.py", "-t", command, "--nocov"] + ["--jobs=auto"] * parallel
 
     with pytest.raises(BaselineTestException, match="broken on purpose"):
         cli.main(cli.cli_args(options, search_config_files=False))
@@ -908,7 +889,7 @@ def test_quiet_run_prints_neither_the_command_nor_its_output(
     )
     command: str = f'"{Path(sys.executable).as_posix()}" -c "{code}" password'
     options: list[str] = ["-s", "source.py", "-t", command, "-n", "1", "--nocov"] + [
-        "--parallel"
+        "--jobs=auto"
     ] * parallel
 
     # Without this, pytest's own handler stays in place and nothing sets the level.
@@ -949,12 +930,12 @@ SETTINGS: Final[st.SearchStrategy[dict[str, Any]]] = st.fixed_dictionaries(
         "only": CODES,
         "exclude": st.lists(WORDS),
         "keepenv": st.lists(WORDS),
-        "mode": st.sampled_from(["f", "s", "d", "sd"]),
+        "mode": st.sampled_from(["f", "s"]),
         "nlocations": st.integers(1, 1000),
         "timeout_factor": st.floats(1, 100),
         "output": WORDS,
         "testcmds": WORDS,
-        "parallel": st.booleans(),
+        "spread": st.booleans(),
         "select": st.booleans(),
     },
 )
@@ -1034,7 +1015,7 @@ def test_every_spelling_of_an_option_replaces_the_setting(
     [
         ("nlocatoins = 7", "there is no setting called nlocatoins"),
         ("set_in_file = 7", "there is no setting called set_in_file"),
-        ("parallel = 'yes'", "parallel must be true or false"),
+        ("spread = 'yes'", "spread must be true or false"),
         ("exclude = 'a.py'", "exclude must be a list of strings"),
         ("exclude = [1]", "exclude must be a list of strings"),
         ("nlocations = true", "nlocations must be a string or a number"),
@@ -1082,11 +1063,11 @@ def test_quiet_replaces_debug_in_pyproject(tmp_path: Path, monkeypatch: pytest.M
     "options, runs",
     [
         ([], 1),
-        (["--parallel"], 3),
+        (["--jobs", "auto"], 3),
         (["-n", "2"], 1),
         (["-j", "2"], 2),
-        (["--parallel", "--jobs", "4"], 4),
-        (["--parallel", "--jobs", "1"], 1),
+        (["--jobs", "4"], 4),
+        (["--jobs", "1"], 1),
     ],
 )
 def test_unchanged_tests_run_once(
@@ -1121,9 +1102,9 @@ def test_unchanged_tests_run_once(
     "options, workers",
     [
         ([], 1),
-        (["--parallel"], None),
+        (["--jobs", "auto"], None),
+        (["-jAUTO"], None),
         (["-j", "1"], 1),
-        (["--parallel", "-j1"], 1),
         (["--jobs", "2"], 2),
     ],
 )
@@ -1224,9 +1205,7 @@ def test_no_select_is_not_a_setting(
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("options", [[], ["--all-failures"]], ids=["first", "all"])
 def test_tests_are_named_in_the_report(
-    options: list[str],
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
@@ -1241,102 +1220,16 @@ def test_tests_are_named_in_the_report(
         "def test_nothing():\n    pass\n"
     )
     command: str = f'"{Path(sys.executable).as_posix()}" -m pytest -q'
-    arguments: list[str] = ["-s", "source.py", "-t", command, "-m", "f", "--nocov", *options]
+    arguments: list[str] = ["-s", "source.py", "-t", command, "-m", "f", "--nocov"]
     caplog.set_level(logging.INFO)
 
     cli.main(cli.cli_args([*arguments, "-o", "report.json"], search_config_files=False))
 
     report: dict[str, Any] = json.loads(Path("report.json").read_text(encoding="utf-8"))
-    names: list[str] = [f"test_source.py::test_{name}" for name in ["add", "sum"]]
     assert report["results"]
     result: dict[str, Any]
     for result in report["results"]:
-        assert result["failed_tests"] == (names if options else names[:1])
-    if options:
-        total: int = len(report["results"])
-        assert report["tests"] == {
-            names[0]: total,
-            names[1]: total,
-            "test_source.py::test_nothing": 0,
-        }
-        assert f" - {total}: {names[0]}" in caplog.text
-    else:
-        assert "tests" not in report
-    assert "names of the tests are not known" not in caplog.text
-
-
-def test_missing_names_are_reported(
-    tmp_path: Path,
-    mock_args: MockArgs,
-    mock_results_summary: ResultsSummary,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    args: argparse.Namespace = argparse.Namespace(**vars(mock_args))
-    args.output = None
-    args.all_failures = True
-
-    cli.report_results(
-        tmp_path,
-        args,
-        mock_results_summary,
-        cli.TrialTimes(timedelta(seconds=1), None, timedelta(seconds=2)),
-    )
-
-    assert "names of the tests are not known" in caplog.text
-
-
-def flaky_test(name: str) -> str:
-    """A test that passes only the first time that it runs."""
-    return (
-        f"def test_{name}():\n"
-        f"    source.add(1, 2)\n"
-        f"    with Path('{name}').open('a') as runs:\n"
-        f"        runs.write('x')\n"
-        f"    assert len(Path('{name}').read_text()) < 2\n\n\n"
-    )
-
-
-SOUND_TEST: str = "def test_sound():\n    assert source.add(2, 3) == 5\n"
-
-
-@pytest.mark.slow
-@pytest.mark.parametrize(
-    "tests, options, flaky",
-    [
-        (flaky_test("a"), ["--recheck"], True),
-        # With all failures, the mutant is only flaky if every test that detects it is.
-        (flaky_test("a") + flaky_test("b"), ["--recheck", "--all-failures"], True),
-        (flaky_test("a") + SOUND_TEST, ["--recheck", "--all-failures"], False),
-        (SOUND_TEST, ["--recheck"], False),
-        (flaky_test("a"), [], False),
-    ],
-    ids=["flaky", "two flaky", "flaky and sound", "sound", "not asked"],
-)
-def test_a_test_that_fails_on_its_own_makes_a_detection_flaky(
-    tests: str,
-    options: list[str],
-    flaky: bool,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("PYTEST_ADDOPTS", "")
-    Path("source.py").write_text("def add(a, b):\n    return a + b\n")
-    Path("test_source.py").write_text("from pathlib import Path\n\nimport source\n\n\n" + tests)
-    command: str = f'"{Path(sys.executable).as_posix()}" -m pytest -q'
-    arguments: list[str] = ["-s", "source.py", "-t", command, "-m", "d", "--nocov", *options]
-    # Selection has its own check of this kind, which would get in the way.
-    arguments += ["--no-select"]
-    caplog.set_level(logging.INFO)
-
-    cli.main(cli.cli_args([*arguments, "-o", "report.json"], search_config_files=False))
-
-    summary: dict[str, int] = json.loads(Path("report.json").read_text(encoding="utf-8"))["summary"]
-    assert ("FLAKY" in summary) == flaky
-    assert ("DETECTED" in summary) != flaky
-    assert ("fail without a mutant too" in caplog.text) == flaky
-    assert ("Flaky detections:" in caplog.text) == flaky
+        assert result["failed_tests"] == ["test_source.py::test_add"]
 
 
 @pytest.mark.slow
@@ -1418,9 +1311,7 @@ def test_first_test_runs_record_coverage_for_select(
     monkeypatch.setattr(cli.selection, "can_record_coverage", lambda: installed)
     calls: list[bool] = []
 
-    def stop_at_first_failure(
-        run_tests: Callable[[], timedelta], more_options: str, stop: bool
-    ) -> timedelta:
+    def stop_at_first_failure(run_tests: Callable[[], timedelta], more_options: str) -> timedelta:
         assert ("mutatest2.pytest_plugin" in more_options) == select
         return run_tests()
 
@@ -1474,9 +1365,9 @@ def test_older_settings_files_are_not_read(
 def test_settings_with_dashes(tmp_path: Path) -> None:
     """The name of a setting is the long name of its option, also if that has dashes."""
     pyproject: Path = tmp_path / "pyproject.toml"
-    pyproject.write_text("[tool.mutatest2]\nall-failures = true\nno-color = true\n")
+    pyproject.write_text("[tool.mutatest2]\nskip-likely-equivalent = true\nmax-memory = 5\n")
 
-    assert cli.read_pyproject(pyproject) == {"all_failures": True, "no_color": True}
+    assert cli.read_pyproject(pyproject) == {"skip_likely_equivalent": True, "max_memory": 5}
 
 
 def test_max_memory_needs_linux(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1511,9 +1402,8 @@ def test_runaway_mutant_is_stopped(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("recheck", [False, True], ids=["plain", "recheck"])
 def test_survivors_are_tried_with_a_second_command(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recheck: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Only what both commands miss is reported as survived."""
     monkeypatch.chdir(tmp_path)
@@ -1525,7 +1415,6 @@ def test_survivors_are_tried_with_a_second_command(
         "from source import add\n\ndef test_full():\n    assert add(3, 2) == 5\n"
     )
     options: list[str] = ["-s", "source.py", "-n", "all", "-m", "f", "-o", "report.json"]
-    options += ["--recheck"] if recheck else []
 
     cli.main(
         cli.cli_args(

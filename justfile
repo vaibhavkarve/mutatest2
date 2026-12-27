@@ -43,7 +43,7 @@ test flags="-n auto":
 mutate locations="40" *flags:
     uv run pytest -q -m "not slow" --cov-fail-under=0
     PYTHONPYCACHEPREFIX=$(mktemp -d) uv run pytest -q -x -m "not slow" --no-cov -p no:cacheprovider
-    uv run mutatest2 --parallel --src mutatest2 --nlocations {{ locations }} \
+    uv run mutatest2 --jobs auto --src mutatest2 --nlocations {{ locations }} \
         --exclude mutatest2/__init__.py \
         --testcmds "pytest -q -x -m 'not slow' --no-cov -p no:cacheprovider" {{ flags }}
 
