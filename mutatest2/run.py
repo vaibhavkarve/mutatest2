@@ -141,7 +141,6 @@ class MutantTrialResult(NamedTuple):
     mutant: MutantReport
     return_code: int
     failed_tests: tuple[str, ...] = ()  # In the order in which they failed, if they are known.
-    ran_tests: tuple[str, ...] = ()
     by_confirm: bool = False  # Only the second test command noticed the mutant.
 
     @property
@@ -1072,8 +1071,8 @@ def create_mutation_run_trial(
     copy_env["PYTHONPYCACHEPREFIX"] = str(parallel_cache)
     create_parallel_cache_folder()
 
-    tests: selection.RecordedTests
-    with STOPPING.after_trial(), selection.record_tests(copy_env) as tests:
+    failed: list[str]
+    with STOPPING.after_trial(), selection.record_failures(copy_env) as failed:
         try:
             if warm_cache:
                 # Links are safe because Python, pytest and the function below never write into a
@@ -1104,8 +1103,7 @@ def create_mutation_run_trial(
             src_file=mutant.src_file, src_idx=mutant.src_idx, mutation=mutant.mutation
         ),
         return_code=return_code,
-        failed_tests=tuple(tests.failed),
-        ran_tests=tuple(tests.ran),
+        failed_tests=tuple(failed),
     )
 
 

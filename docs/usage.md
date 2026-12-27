@@ -358,14 +358,7 @@ one that failed, because pytest stops there.
 ### Which tests detect the mutants
 
 With pytest, the report names below each detected mutant the test that failed, and the JSON output has it in
-`failed_tests`. pytest stops there, so other tests may detect the same mutant. With `--all-failures`, all
-tests run for every mutant, and the report ends with the number of mutants that each test detects. A test
-that detects none may be redundant, or check something that isn't mutated. This takes longer, because no
-test is [left out](#run-only-the-tests-that-matter).
-
-```shell
-mutatest2 --all-failures -n all
-```
+`failed_tests`. pytest stops there, so other tests may detect the same mutant.
 
 ### Go on after a stop
 

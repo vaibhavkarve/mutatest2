@@ -601,10 +601,10 @@ def test_spread_option(
     assert trials.call_args.kwargs["config"].spread is spread
 
 
-def write_record(*lines: tuple[bool, str]) -> None:
+def write_record(*names: str) -> None:
     """Do what the plugin does in a test run."""
     record: Path = Path(os.environ[selection.RECORD_VARIABLE])
-    record.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+    record.write_text("".join(json.dumps(name) + "\n" for name in names), encoding="utf-8")
 
 
 @pytest.mark.parametrize(
@@ -628,7 +628,7 @@ def test_a_flaky_test_is_named_and_the_run_goes_on(
     def fail_once() -> timedelta:
         calls.append(os.environ["PYTEST_ADDOPTS"])
         if len(calls) == 1:
-            write_record((False, "test_a.py::test_a"), *[(True, name) for name in names * 2])
+            write_record(*names * 2)
             raise BaselineTestException
         return timedelta(seconds=len(calls))
 
@@ -637,7 +637,6 @@ def test_a_flaky_test_is_named_and_the_run_goes_on(
     assert calls[0] == calls[1]
     assert selection.RECORD_VARIABLE not in os.environ
     assert expected in caplog.text
-    assert "test_a.py::test_a" not in caplog.text
 
 
 @pytest.mark.parametrize("names", [["test_a.py::test_b"], []], ids=["named", "no plugin"])
@@ -650,7 +649,7 @@ def test_tests_that_always_fail_are_named(
 
     def always_fail() -> timedelta:
         if not calls:
-            write_record(*[(True, name) for name in names])
+            write_record(*names)
         calls.append(True)
         raise BaselineTestException
 
@@ -1206,9 +1205,7 @@ def test_no_select_is_not_a_setting(
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("options", [[], ["--all-failures"]], ids=["first", "all"])
 def test_tests_are_named_in_the_report(
-    options: list[str],
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
@@ -1223,48 +1220,16 @@ def test_tests_are_named_in_the_report(
         "def test_nothing():\n    pass\n"
     )
     command: str = f'"{Path(sys.executable).as_posix()}" -m pytest -q'
-    arguments: list[str] = ["-s", "source.py", "-t", command, "-m", "f", "--nocov", *options]
+    arguments: list[str] = ["-s", "source.py", "-t", command, "-m", "f", "--nocov"]
     caplog.set_level(logging.INFO)
 
     cli.main(cli.cli_args([*arguments, "-o", "report.json"], search_config_files=False))
 
     report: dict[str, Any] = json.loads(Path("report.json").read_text(encoding="utf-8"))
-    names: list[str] = [f"test_source.py::test_{name}" for name in ["add", "sum"]]
     assert report["results"]
     result: dict[str, Any]
     for result in report["results"]:
-        assert result["failed_tests"] == (names if options else names[:1])
-    if options:
-        total: int = len(report["results"])
-        assert report["tests"] == {
-            names[0]: total,
-            names[1]: total,
-            "test_source.py::test_nothing": 0,
-        }
-        assert f" - {total}: {names[0]}" in caplog.text
-    else:
-        assert "tests" not in report
-    assert "names of the tests are not known" not in caplog.text
-
-
-def test_missing_names_are_reported(
-    tmp_path: Path,
-    mock_args: MockArgs,
-    mock_results_summary: ResultsSummary,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    args: argparse.Namespace = argparse.Namespace(**vars(mock_args))
-    args.output = None
-    args.all_failures = True
-
-    cli.report_results(
-        tmp_path,
-        args,
-        mock_results_summary,
-        cli.TrialTimes(timedelta(seconds=1), None, timedelta(seconds=2)),
-    )
-
-    assert "names of the tests are not known" in caplog.text
+        assert result["failed_tests"] == ["test_source.py::test_add"]
 
 
 @pytest.mark.slow
@@ -1346,9 +1311,7 @@ def test_first_test_runs_record_coverage_for_select(
     monkeypatch.setattr(cli.selection, "can_record_coverage", lambda: installed)
     calls: list[bool] = []
 
-    def stop_at_first_failure(
-        run_tests: Callable[[], timedelta], more_options: str, stop: bool
-    ) -> timedelta:
+    def stop_at_first_failure(run_tests: Callable[[], timedelta], more_options: str) -> timedelta:
         assert ("mutatest2.pytest_plugin" in more_options) == select
         return run_tests()
 

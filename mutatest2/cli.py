@@ -343,12 +343,6 @@ def cli_parser() -> argparse.ArgumentParser:
         help="Run all tests for every mutant.",
     )
     parser.add_argument(
-        "--all-failures",
-        action="store_true",
-        help="Run all tests for every mutant, and count the mutants that each test detects. "
-        "Only with pytest.",
-    )
-    parser.add_argument(
         "--resume",
         action="store_true",
         help=f"Go on with a run that was stopped, with the results in {resume.RESULTS_FILE}.",
@@ -895,9 +889,7 @@ def cli_main() -> None:
             signal.signal(number, handler)
 
 
-def stop_at_first_failure(
-    run_tests: Callable[[], timedelta], more_options: str = "", stop: bool = True
-) -> timedelta:
+def stop_at_first_failure(run_tests: Callable[[], timedelta], more_options: str = "") -> timedelta:
     """Make pytest stop at the first failure from now on, and leave its cache folder alone.
 
     One failure is enough to detect a mutant. The options go into the environment of this process,
@@ -907,7 +899,6 @@ def stop_at_first_failure(
     Args:
         run_tests: runs the unchanged tests, to check that they pass with the options
         more_options: other options for pytest to add
-        stop: whether to stop at the first failure. False for ``--all-failures``.
 
     Returns:
         The time that the tests took
@@ -917,13 +908,12 @@ def stop_at_first_failure(
     """
     before: str = os.environ.get(PYTEST_OPTIONS, "")
     path_before: str | None = os.environ.get("PYTHONPATH")
-    first_failure: str = "-x " if stop else ""
-    options: str = f"{first_failure}-p no:cacheprovider {more_options}".strip()
+    options: str = f"-x -p no:cacheprovider {more_options}".strip()
     with_plugin: str = f"{options} -p {EXIT_PLUGIN}"
     os.environ[PYTEST_OPTIONS] = f"{before} {with_plugin}".strip()
     os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [path_before, str(PLUGIN_FOLDER)]))
-    tests: selection.RecordedTests
-    with selection.record_tests(os.environ) as tests:
+    failed: list[str]
+    with selection.record_failures(os.environ) as failed:
         try:
             return run_tests()
         except run.BaselineTestException:
@@ -942,7 +932,7 @@ def stop_at_first_failure(
             options,
         )
     else:
-        warn_of_flaky_tests(tests.failed)
+        warn_of_flaky_tests(failed)
         return seconds
     os.environ[PYTEST_OPTIONS] = f"{before} {options}".strip()
     try:
@@ -959,8 +949,8 @@ def stop_at_first_failure(
         return run_tests()
     except run.BaselineTestException:
         # The message of the exception can't name them, and --quiet hides the output.
-        if tests.failed:
-            LOGGER.error("Failed in the first run:\n%s", "\n".join(tests.failed))
+        if failed:
+            LOGGER.error("Failed in the first run:\n%s", "\n".join(failed))
         raise
 
 
@@ -1009,7 +999,6 @@ def saved_results(args: argparse.Namespace, src_loc: Path) -> resume.SavedResult
         "timeout_factor": args.timeout_factor,
         "pytest": os.environ.get(PYTEST_OPTIONS, ""),
         "select": args.select,
-        "all_failures": args.all_failures,
         "skip_likely_equivalent": args.skip_likely_equivalent,
         "max_memory": args.max_memory,
     }
@@ -1059,7 +1048,6 @@ def first_test_runs(
         BaselineTestException: if the tests don't pass.
     """
     more_options: str = f"-p {pytest_plugin.__name__}" if args.select else ""
-    stop: bool = not args.all_failures
 
     def recorded() -> timedelta:
         """Run the tests with coverage, by test."""
@@ -1074,11 +1062,11 @@ def first_test_runs(
         )
     elif args.select:
         try:
-            return stop_at_first_failure(recorded, more_options, stop)
+            return stop_at_first_failure(recorded, more_options)
         except run.BaselineTestException:
             # The tests may run in another environment, which doesn't have pytest-cov.
             LOGGER.info("The tests fail while their coverage is recorded. Trying without.")
-    return stop_at_first_failure(run_tests, more_options, stop)
+    return stop_at_first_failure(run_tests, more_options)
 
 
 def main(args: argparse.Namespace) -> None:
@@ -1090,9 +1078,6 @@ def main(args: argparse.Namespace) -> None:
     Returns:
         None, reports output
     """
-    if args.all_failures:
-        # It counts every test that detects a mutant, so none can be left out.
-        args.select = False
     earlier: rerun.Report | None = rerun_report(args)
     if args.max_memory and not run.PROC.is_dir():
         sys.exit("--max-memory needs Linux.")
@@ -1245,11 +1230,7 @@ def report_results(
 
     trial_report: str
     display_results: DisplayResults
-    trial_report, display_results = report.analyze_mutant_trials(
-        results_summary.results, count_tests=args.all_failures
-    )
-    if args.all_failures and not any(trial.ran_tests for trial in results_summary.results):
-        LOGGER.warning("The names of the tests are not known, which needs pytest as test command.")
+    trial_report, display_results = report.analyze_mutant_trials(results_summary.results)
 
     LOGGER.info("CLI Report:\n\n%s", cli_report)
     LOGGER.info("Trial Summary Report:\n\n%s\n", display_results.summary)
@@ -1258,8 +1239,6 @@ def report_results(
     LOGGER.info("Surviving mutations:%s\n", display_results.survived)
     if display_results.memory:
         LOGGER.info("Stopped for using too much memory:%s\n", display_results.memory)
-    if display_results.tests:
-        LOGGER.info("%s\n", display_results.tests)
 
     missing: str = ""
     if not_found:
@@ -1287,5 +1266,5 @@ def report_results(
             }
             if args.rerun:
                 details["not_found"] = list(not_found)
-            text = report.json_report(results_summary, details, count_tests=args.all_failures)
+            text = report.json_report(results_summary, details)
         report.write_report(text, output)

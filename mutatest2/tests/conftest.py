@@ -167,7 +167,6 @@ class MockArgs(argparse.Namespace):
     max_memory: int | None
     confirm_cmd: list[str] | None
     resume: bool | None
-    all_failures: bool | None
     timeout_factor: int
     set_in_file: dict[str, Path]
     cleanenv: bool
@@ -206,7 +205,6 @@ def mock_args(tmp_path_factory: pytest.TempPathFactory, binop_file: Path) -> Moc
         max_memory=None,
         confirm_cmd=None,
         resume=False,
-        all_failures=False,
         timeout_factor=2,
         set_in_file={},
         cleanenv=False,

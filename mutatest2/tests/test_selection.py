@@ -469,10 +469,8 @@ def test_other_tests_do_not_run_for_a_mutant_that_is_detected(project: Path) -> 
 
 def test_half_a_line_of_a_stopped_trial_is_ignored(tmp_path: Path) -> None:
     file: Path = tmp_path / "tests.jsonl"
-    file.write_text('[true, "a"]\n[false, "b"]\n[true, "a"]\n[tr', encoding="utf-8")
-    tests: selection.RecordedTests = selection.RecordedTests([], [])
-    selection.read_tests(file, tests)
-    assert tests == (["a", "b"], ["a"])
+    file.write_text('"a"\n"b"\n"a"\n"tr', encoding="utf-8")
+    assert selection.read_failures(file) == ["a", "b"]
 
 
 def test_only_run_stops_at_a_failure(monkeypatch: pytest.MonkeyPatch) -> None:

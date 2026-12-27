@@ -18,7 +18,7 @@ from typing import Any, Final
 # The exit statuses of pytest for a failed test, and for an interrupted run such as a failed import.
 FAILED: Final[tuple[int, ...]] = (1, 2)
 
-# A variable that names the file in which to note the tests that run and fail.
+# A variable that names the file in which to note the tests that fail.
 RECORD: Final[str] = "MUTATEST2_TESTS"
 
 # The runs of pytest in this process. Tests of a pytest plugin can start pytest inside pytest.
@@ -40,11 +40,10 @@ def pytest_configure(config: Any) -> None:
         config.mutatest2_record = os.environ.pop(RECORD, None)
 
 
-def note(failed: bool, name: str) -> None:
+def note(name: str) -> None:
     """Add a test to the file for them, if there is one.
 
     Args:
-        failed: whether the test failed
         name: the name of the test, as pytest takes it
 
     Returns:
@@ -54,11 +53,11 @@ def note(failed: bool, name: str) -> None:
     if file:
         lines: Any
         with open(file, "a", encoding="utf-8") as lines:
-            lines.write(json.dumps([failed, name]) + "\n")
+            lines.write(json.dumps(name) + "\n")
 
 
 def pytest_runtest_logreport(report: Any) -> None:
-    """Note a test that ran, or whose setup or teardown failed.
+    """Note a test that failed, also in its setup or teardown.
 
     Args:
         report: the result of one phase of a test
@@ -66,8 +65,8 @@ def pytest_runtest_logreport(report: Any) -> None:
     Returns:
         None
     """
-    if report.failed or report.when == "call":
-        note(report.failed, report.nodeid)
+    if report.failed:
+        note(report.nodeid)
 
 
 def pytest_collectreport(report: Any) -> None:
@@ -80,7 +79,7 @@ def pytest_collectreport(report: Any) -> None:
         None
     """
     if report.failed:
-        note(True, report.nodeid)
+        note(report.nodeid)
 
 
 def pytest_sessionfinish(session: Any, exitstatus: int) -> None:

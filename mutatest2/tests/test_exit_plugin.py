@@ -115,13 +115,8 @@ def test_tests_are_noted(inside: bool, tmp_path: Path, monkeypatch: pytest.Monke
     if inside:
         assert not record.exists()
     else:
-        tests: selection.RecordedTests = selection.RecordedTests([], [])
-        selection.read_tests(record, tests)
-        assert tests.failed == ["test_b.py", "test_a.py::test_2", "test_a.py::test_3"]
-        assert tests.ran == ["test_b.py", "test_a.py::test_1", *tests.failed[1:]]
-        # A test that passes is noted once, for its call.
-        assert record.read_text().count('[false, "test_a.py::test_1"]') == 1
-        assert len(record.read_text().splitlines()) == 5
+        failed: list[str] = selection.read_failures(record)
+        assert failed == ["test_b.py", "test_a.py::test_2", "test_a.py::test_3"]
 
 
 def test_nothing_is_noted_without_a_file(
@@ -129,9 +124,9 @@ def test_nothing_is_noted_without_a_file(
 ) -> None:
     monkeypatch.delenv(plugin.RECORD, raising=False)
     monkeypatch.setattr(plugin, "RUNS", [])
-    plugin.note(True, "before any run")
+    plugin.note("before any run")
     plugin.pytest_configure(types.SimpleNamespace())
-    plugin.note(True, "test_a.py::test_a")
+    plugin.note("test_a.py::test_a")
 
     assert capfd.readouterr().out == ""
 

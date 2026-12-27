@@ -16,9 +16,7 @@ LOCATION: LocIndex = LocIndex("BinOp", 1, 4, ast.Add, 1, 9)
 
 
 def result(mutation: type = ast.Sub, code: int = 1) -> MutantTrialResult:
-    return MutantTrialResult(
-        MutantReport(Path("source.py"), LOCATION, mutation), code, ("t::a",), ("t::a", "t::b")
-    )
+    return MutantTrialResult(MutantReport(Path("source.py"), LOCATION, mutation), code, ("t::a",))
 
 
 def run(
