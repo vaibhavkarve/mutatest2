@@ -1530,3 +1530,36 @@ def test_memory_is_a_status_of_its_own(mock_Mutant: MutantReport) -> None:
 
     assert result.status == "MEMORY"
     assert not result.reason
+
+
+@pytest.mark.parametrize("stopping", [False, True], ids=["running", "told to stop"])
+def test_confirm_survivors(stopping: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A survivor keeps its result unless the second command notices it."""
+    path: Path = Path("source.py")
+    location: LocIndex = LocIndex("BinOp", 1, 0, ast.Add)
+
+    def result(mutation: type, return_code: int) -> MutantTrialResult:
+        return MutantTrialResult(MutantReport(path, location, mutation), return_code)
+
+    results: list[MutantTrialResult] = [result(ast.Sub, 0), result(ast.Mult, 0), result(ast.Div, 1)]
+    tried: list[type] = []
+
+    def runner(
+        genome: object, target: LocIndex, mutation: type, cmds: list[str], limit: float
+    ) -> MutantTrialResult:
+        tried.append(mutation)
+        return result(mutation, 1 if mutation is ast.Mult else 0)
+
+    if stopping:
+        monkeypatch.setattr(run.Stopping, "requested", True)
+
+    confirmed: list[MutantTrialResult] = run.confirm_survivors(
+        mock.MagicMock(), results, ["test"], Config(), runner, 5
+    )
+
+    if stopping:
+        assert confirmed == results
+        assert not tried
+    else:
+        assert confirmed == [results[0], result(ast.Mult, 1)._replace(by_confirm=True), results[2]]
+        assert sorted(tried, key=str) == sorted([ast.Sub, ast.Mult], key=str)

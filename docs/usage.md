@@ -337,6 +337,18 @@ it didn't get to stop, and Python would wait for it until the trial times out. S
 [small plugin](api/exit_plugin.md) that ends pytest in this case. If your tests don't pass with these options,
 mutatest2 runs them without. To let pytest go on after a failure, use `--maxfail=1000` in `--testcmds`.
 
+A faster command finds fewer mutants. With `--confirm-cmd`, each survivor is tried again with a
+second command, and is reported as survived only if that passes too. So slow tests can be left out of
+`--testcmds`:
+
+```shell
+mutatest2 --testcmds "pytest -m 'not slow'" --confirm-cmd "pytest"
+```
+
+The second command must pass without a mutant, which is checked before the trials start. The report
+counts the mutants that only it detected. Its results are not saved for `--resume`, so it tries the
+survivors again.
+
 ### Flaky tests
 
 If the tests fail without a mutant, mutatest2 runs them once more. If they then pass, it names the tests

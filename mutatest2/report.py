@@ -132,6 +132,9 @@ def analyze_mutant_trials(
         if s == "DETECTED":
             reasons: Counter[str] = Counter(t.reason for t in trial_results if t.reason)
             report_sections.extend(f"   - {reason}: {k}" for reason, k in sorted(reasons.items()))
+            confirmed: int = sum(t.by_confirm and t.status == "DETECTED" for t in trial_results)
+            if confirmed:
+                report_sections.append(f"   - only by --confirm-cmd: {confirmed}")
 
     # prepare display of summary results, no color applied
     display_summary: str = "\n".join(report_sections)
@@ -324,6 +327,8 @@ def json_report(
                 "failed_tests": list(trial.failed_tests),
             }
         )
+        if trial.by_confirm:
+            results[-1]["only_by_confirm_cmd"] = True
     report: dict[str, Any] = {
         **details,
         "locations": {

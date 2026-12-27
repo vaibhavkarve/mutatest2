@@ -277,6 +277,12 @@ def cli_parser() -> argparse.ArgumentParser:
         help="Test command string to execute. (default: 'pytest')",
     )
     parser.add_argument(
+        "--confirm-cmd",
+        type=lambda x: shlex.split(x),
+        metavar="STR_CMDS",
+        help="Try each survivor again with this command, and report it only if that passes too.",
+    )
+    parser.add_argument(
         "-y",
         "--only",
         choices=sorted(transformers.CATEGORIES.values()),
@@ -853,6 +859,8 @@ def log_commands_and_output(args: argparse.Namespace) -> None:
         None, logs the settings
     """
     shown: dict[str, tuple[str, str]] = {"testcmds": ("Test command", shlex.join(args.testcmds))}
+    if args.confirm_cmd:
+        shown["confirm_cmd"] = ("Confirm command", shlex.join(args.confirm_cmd))
     if args.output:
         shown["output"] = ("Report file", str(Path(args.output).resolve()))
 
@@ -1160,6 +1168,8 @@ def main(args: argparse.Namespace) -> None:
             skip_likely_equivalent=args.skip_likely_equivalent,
             ignore_coverage=args.nocov,
             max_runtime=args.timeout_factor * clean_runtime.total_seconds(),
+            confirm_cmds=args.confirm_cmd,
+            confirm_timeout_factor=args.timeout_factor,
             workers=workers,
             max_memory=args.max_memory,
             warm_cache=warm_cache,
