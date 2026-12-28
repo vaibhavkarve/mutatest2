@@ -532,3 +532,95 @@ def test_unreadable_coverage_file_runs_all_tests(
 
     assert found == {}
     assert "All tests run" in caplog.text
+
+
+def test_lines_of_a_statement_over_several_lines_are_in_the_function() -> None:
+    source: str = "def f():\n    return (\n        1,\n    )\n"
+    assert selection.lines_in_functions(ast.parse(source)) == {2, 3, 4}
+
+
+def test_find_tests_without_a_coverage_file_for_the_genome(tmp_path: Path) -> None:
+    path: Path = tmp_path / "source.py"
+    path.write_text("def f():\n    return 1 + 1\n")
+    genome: Genome = Genome(path, coverage_file=tmp_path / "gone")
+    genome.coverage_file = None
+    targets: list[GenomeGroupTarget] = [GenomeGroupTarget(path, t) for t in genome.targets]
+
+    assert selection.find_tests(targets, {path: genome}) == {}
+
+
+def test_each_location_gets_the_tests_of_its_own_file(project: Path) -> None:
+    """The same line number in another file says nothing."""
+    data: CoverageData = CoverageData(basename=str(project / ".coverage"))
+    paths: list[Path] = [Path("one.py"), Path("two.py"), Path("three.py")]
+    column: int
+    path: Path
+    for column, path in enumerate(paths):
+        path.write_text(f"def f(a):\n    return {'-' * column}a + 1\n")
+        data.set_context(f"tests.py::test_{path.stem}|run")
+        data.add_lines({str(path.resolve()): [2]})
+    data.write()
+    genomes: GenomeGroup = GenomeGroup()
+    for path in paths:
+        genomes.add_file(path)
+
+    tests: dict[tuple[Path, LocIndex], frozenset[str]] = selection.find_tests(
+        sorted(genomes.targets, key=str), genomes
+    )
+
+    assert set(tests) == {(t.source_path, t.loc_idx) for t in genomes.targets}
+
+
+def test_times_that_the_tests_write_are_kept() -> None:
+    times: dict[str, float] = {}
+    with selection.record_times(times):
+        Path(os.environ[pytest_plugin.TIMES_FILE]).write_text('{"a": 1.5}')
+
+    assert times == {"a": 1.5}
+
+
+def test_time_limit_keeps_fractions_of_a_second() -> None:
+    times: dict[str, float] = {"a": 1.0, "b": 2.0}
+    assert selection.time_limit(frozenset({"b"}), times, total=3.0, limit=100) == pytest.approx(
+        100 * 2 / 3
+    )
+
+
+@pytest.mark.parametrize("return_code", [1, -9])
+@pytest.mark.parametrize("checked", [False, True], ids=["trusted", "checked"])
+def test_failing_selection_is_trusted_without_a_check(return_code: int, checked: bool) -> None:
+    """The timeout is for the selected tests. A crash is a failure too."""
+    path: Path = Path("source.py")
+    location: LocIndex = LocIndex("BinOp", 1, 0, ast.Add)
+    genome: mock.Mock = mock.Mock(source_file=path)
+    runner: mock.Mock = mock.Mock(return_value=mock.Mock(return_code=return_code))
+    check: mock.Mock = mock.Mock(return_value=True)
+
+    selection.run_selected_tests(
+        runner,
+        {(path, location): frozenset({"a"})},
+        genome,
+        location,
+        ast.Sub,
+        ["test"],
+        10,
+        passes_unchanged=check if checked else None,
+        limit_for=lambda names: 3,
+    )
+
+    runner.assert_called_once_with(genome, location, ast.Sub, ["test"], 3)
+    assert check.called == checked
+
+
+@pytest.mark.parametrize("path", [None, ""])
+def test_plugin_writes_no_times_without_a_file(
+    path: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv(pytest_plugin.TIMES_FILE, raising=False)
+    if path is not None:
+        monkeypatch.setenv(pytest_plugin.TIMES_FILE, path)
+
+    pytest_plugin.pytest_sessionfinish(SimpleNamespace(config=SimpleNamespace()))
+
+    assert not list(tmp_path.iterdir())

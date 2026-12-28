@@ -133,3 +133,42 @@ def test_nothing_is_noted_without_a_file(
 
 def test_plugin_and_mutatest2_use_the_same_variable() -> None:
     assert plugin.RECORD == selection.RECORD_VARIABLE
+
+
+def test_only_the_outer_run_takes_the_name_of_the_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run inside a test leaves the variable alone, and notes nothing."""
+    monkeypatch.setattr(plugin, "RUNS", [])
+    monkeypatch.delenv(plugin.RECORD, raising=False)
+    plugin.pytest_configure(types.SimpleNamespace())
+    monkeypatch.setenv(plugin.RECORD, str(tmp_path / "inner"))
+    inner: types.SimpleNamespace = types.SimpleNamespace()
+    plugin.pytest_configure(inner)
+
+    assert os.environ[plugin.RECORD] == str(tmp_path / "inner")
+    assert not hasattr(inner, "mutatest2_record")
+
+
+def test_a_run_without_a_record_writes_no_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(plugin, "RUNS", [types.SimpleNamespace()])
+
+    plugin.note("test_a.py::test_a")
+
+    assert not list(tmp_path.iterdir())
+
+
+def test_a_run_inside_a_test_takes_no_name_at_any_depth(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(plugin, "RUNS", [])
+    monkeypatch.setenv(plugin.RECORD, str(tmp_path / "record"))
+    inner: types.SimpleNamespace = types.SimpleNamespace()
+
+    plugin.pytest_configure(types.SimpleNamespace())
+    plugin.pytest_configure(inner)
+
+    assert not hasattr(inner, "mutatest2_record")

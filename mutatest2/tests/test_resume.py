@@ -135,3 +135,20 @@ def test_fingerprint_changes_with_code_and_options(tmp_path: Path) -> None:
     changed: str = mark()
     (tmp_path / "pytest.ini").write_text("[pytest]\n")
     assert mark() != changed
+
+
+def test_every_result_of_a_run_is_kept(tmp_path: Path) -> None:
+    file: Path = tmp_path / "results.jsonl"
+    first: resume.SavedResults = resume.SavedResults("mark", None, False, file)
+    first.save("a", result())
+    first.save("b", result())
+
+    again: resume.SavedResults = resume.SavedResults("mark", None, True, file)
+
+    assert isinstance(first.seed, int)
+    assert again.seed == first.seed
+    assert set(again.results) == {"a", "b"}
+
+
+def test_fingerprint_does_not_depend_on_the_order_of_the_options(tmp_path: Path) -> None:
+    assert resume.fingerprint([], {"a": 1, "b": 2}) == resume.fingerprint([], {"b": 2, "a": 1})

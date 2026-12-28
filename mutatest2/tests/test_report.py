@@ -405,3 +405,59 @@ def test_whole_percent_only_says_100_if_nothing_is_missing() -> None:
     """A percentage is rounded down."""
     assert whole_percent(99.99) == "99%"
     assert whole_percent(100 * 7 / 100) == "7%"
+
+
+def test_metrics_of_a_sample_without_spread_by_default() -> None:
+    metrics: MutationMetrics | None = mutation_metrics(summary_of([[1]], identified=3, total=4))
+
+    assert metrics is not None
+    assert metrics.mutation_coverage == pytest.approx(75)
+    assert metrics.locations_checked == 50
+
+
+def test_metrics_keep_fractions() -> None:
+    metrics: MutationMetrics | None = mutation_metrics(
+        summary_of([[1], [4], [0]], identified=4, total=7)
+    )
+
+    assert metrics is not None
+    assert metrics.mutation_coverage == pytest.approx(100 * 0.5 * (8 / 3) / (3 + 8 / 3))
+    assert metrics.locations_checked == pytest.approx(600 / 7)
+
+
+def test_location_with_every_kind_of_detection_is_detected() -> None:
+    codes: list[int] = [1, TIMEOUT_RETURN_CODE, run.MEMORY_RETURN_CODE]
+
+    metrics: MutationMetrics | None = mutation_metrics(summary_of([codes], 1, total=1))
+
+    assert metrics is not None
+    assert metrics.detected == 1
+    assert "categories" not in metrics_section(metrics)
+
+
+def test_report_names_the_test_that_detected_a_mutant(mock_Mutant: MutantReport) -> None:
+    other: MutantReport = mock_Mutant._replace(mutation=ast.Pow)
+
+    section: str = build_report_section(
+        "DETECTED", [mock_Mutant, other], detected_by={mock_Mutant: "test_a"}
+    )
+
+    lines: list[str] = section.splitlines()
+    assert lines.count("       detected by test_a") == 1
+    assert lines.index("       detected by test_a") == len(lines) - 2
+
+
+def test_end_column_is_left_out_if_unknown(mock_Mutant: MutantReport) -> None:
+    location: LocIndex = mock_Mutant.src_idx._replace(end_col_offset=None)
+    mutant: MutantReport = mock_Mutant._replace(src_idx=location)._replace(src_file=Path("gone.py"))
+    assert "None" not in build_report_section("SURVIVED", [mutant], show_source=True)
+
+
+def test_json_report_marks_detections_by_the_second_command(mock_Mutant: MutantReport) -> None:
+    result: MutantTrialResult = MutantTrialResult(mock_Mutant, 1)
+    confirmed: MutantTrialResult = result._replace(by_confirm=True)
+    summary: ResultsSummary = ResultsSummary([result, result, confirmed], 1, 1, timedelta())
+
+    results: list[dict[str, Any]] = json.loads(json_report(summary, {}))["results"]
+
+    assert [r.get("only_by_confirm_cmd") for r in results] == [None, None, True]

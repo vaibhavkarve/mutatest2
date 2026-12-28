@@ -756,3 +756,32 @@ def test_genome_without_likely_equivalent_mutants(tmp_path: Path) -> None:
     targets: dict[int, LocIndex] = {target.lineno: target for target in genome.targets}
     assert set(targets) == {2, 4}
     assert genome.ignored_mutations == {targets[2]: {ast.LtE}}
+
+
+def test_nothing_changes_without_a_mutation() -> None:
+    tree: ast.Module = ast.parse("a = 1 + 2\n")
+    reader: MutateAST = MutateAST(readonly=True)
+    reader.visit(tree)
+    target: LocIndex
+    [target] = reader.locs
+
+    changer: MutateAST = MutateAST(target_idx=target)
+    changer.visit(tree)
+
+    assert changer.replaced is None
+
+
+def test_first_operator_of_a_chain_is_the_location() -> None:
+    reader: MutateAST = MutateAST(readonly=True)
+    reader.visit(ast.parse("a < b == c\n"))
+    assert [target.op_type for target in reader.locs] == [ast.Lt]
+
+
+def test_the_rest_of_a_line_with_a_subscript_stays_as_it_is() -> None:
+    source: bytes = b"y = (x)[1:]  # why\n"
+    reader: MutateAST = MutateAST(readonly=True)
+    reader.visit(ast.parse(source))
+    target: LocIndex
+    [target] = reader.locs
+
+    assert mutated_line(source, target, "Slice_Unbounded") == "y = (x)[:]  # why"

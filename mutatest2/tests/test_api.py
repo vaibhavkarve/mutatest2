@@ -488,3 +488,45 @@ def test_covered_targets_follow_the_filter_and_the_source_file(
 
     genome.source_file = second
     assert {target.op_type for target in genome.covered_targets} == {ast.Sub}
+
+
+def test_covered_targets_need_a_source_file() -> None:
+    genome: Genome = Genome()
+    with pytest.raises(TypeError, match="Source_file property"):
+        genome.covered_targets  # noqa: B018
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has other permissions.")
+@pytest.mark.parametrize("mode", [0o644, 0o444])
+def test_cache_of_a_mutant_has_the_permissions_of_the_source(mode: int, tmp_path: Path) -> None:
+    """The owner can also write it."""
+    source: Path = tmp_path / "source.py"
+    source.write_text("a = 1 + 2\n")
+    source.chmod(mode)
+    genome: Genome = Genome(source)
+    target: LocIndex
+    [target] = genome.targets
+
+    assert genome.mutate(target, ast.Mult).mode & 0o777 == 0o644
+
+
+@pytest.mark.parametrize(
+    "named, possible",
+    [("==->>=", True), ("==->!=", True)],
+    ids=["also likely equivalent", "another"],
+)
+def test_named_and_likely_equivalent_mutants_add_up(
+    named: str, possible: bool, tmp_path: Path
+) -> None:
+    old: str
+    new: str
+    old, new = named.split("->")
+    source: Path = tmp_path / "source.py"
+    source.write_text(f"len(a) == b  # pragma: no mutate[{old} -> {new}]\n")
+    genome: Genome = Genome(source)
+    genome.skip_likely_equivalent = True
+    target: LocIndex
+    [target] = genome.targets
+
+    assert {ast.GtE, ast.Eq if new == "!=" else ast.NotEq} - genome.ignored_mutations[target]
+    assert ast.GtE in genome.ignored_mutations[target]

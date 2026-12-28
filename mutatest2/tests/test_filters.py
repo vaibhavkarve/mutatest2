@@ -179,3 +179,43 @@ def test_constants_without_a_line_of_their_own_are_covered(
     covered: set[int] = {target.lineno for target in genome.covered_targets}
     assert covered >= expected
     assert not covered & others
+
+
+@pytest.mark.parametrize(
+    "source, expected",
+    [
+        # A constant on a line of its own stands behind the statement around it.
+        ("x = (\n    1,\n    2,\n)\n", {2: {1}, 3: {1}}),
+        # A statement doesn't stand behind the one around it.
+        ("if x:\n    pass\n", {}),
+        ("def f():\n    return (\n        1,\n        2,\n    )\n", {3: {2}, 4: {2}}),
+    ],
+    ids=["tuple", "lines with code", "in a function"],
+)
+def test_lines_that_stand_for_others(source: str, expected: dict[int, set[int]]) -> None:
+    assert filters.lines_that_stand_for_others(source.encode()) == expected
+
+
+def test_lines_of_nested_functions_have_code() -> None:
+    code: str = "def f():\n    def g():\n        return 1\n"
+    assert {1, 2, 3} <= filters.lines_with_code(compile(code, "a", "exec"))
+
+
+def test_constant_counts_as_covered_with_its_statement(tmp_path: Path) -> None:
+    source: Path = tmp_path / "source.py"
+    source.write_text("x = (\n    True,\n    None,\n)\n")
+    location: LocIndex = LocIndex("NameConstant", 2, 4, True)
+    data: mock.Mock = mock.Mock()
+    data.lines.return_value = [1]
+
+    assert filter_by_coverage({location}, source, data) == {location}
+
+
+def test_constant_of_a_statement_that_did_not_run_is_not_covered(tmp_path: Path) -> None:
+    source: Path = tmp_path / "source.py"
+    source.write_text("a = 1\nx = (\n    True,\n    None,\n)\n")
+    location: LocIndex = LocIndex("NameConstant", 3, 4, True)
+    data: mock.Mock = mock.Mock()
+    data.lines.return_value = [1]
+
+    assert filter_by_coverage({location}, source, data) == set()
