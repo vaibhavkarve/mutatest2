@@ -649,6 +649,9 @@ def run_at_the_same_time(
             for folder, output in zip(cache_folders, outputs, strict=True):
                 target: IO[bytes] | None = None if show_output and not processes else output
                 env: dict[str, str] = os.environ | {"PYTHONPYCACHEPREFIX": str(folder)}
+                # The cache files show which modules pytest rewrites, and save the trials time. They
+                # don't go next to the source, so write them even if Python is told not to.
+                env.pop("PYTHONDONTWRITEBYTECODE", None)
                 # Trials copy the first folder, also if the tests write no cache files.
                 folder.mkdir(parents=True, exist_ok=True)
                 if processes:
@@ -743,9 +746,16 @@ def check_mutants_are_loaded(src_loc: Path, test_cmds: list[str], config: Config
                 cache_file: Path = parallel_cache.joinpath(*source.resolve().parent.parts[1:], name)
                 stats: os.stat_result = source.stat()
                 cache.create_cache_dirs(cache_file)
-                cache.write_cache_file(
-                    cache_file, code, stats.st_mtime, stats.st_size, stats.st_mode | 0o200
-                )
+                mode: int = stats.st_mode | 0o200
+                cache.write_cache_file(cache_file, code, stats.st_mtime, stats.st_size, mode)
+                if config.warm_cache:
+                    cache.write_rewritten_cache_files(
+                        config.warm_cache.joinpath(*source.resolve().parent.parts[1:]),
+                        cache_file.parent,
+                        name,
+                        code,
+                        mode,
+                    )
             return_code: int | None = run_with_timeout(
                 test_cmds, config.max_runtime + MULTI_PROC_TIMEOUT_BUFFER, env
             )
@@ -1090,6 +1100,15 @@ def create_mutation_run_trial(
                 size=mutant.source_stats["size"],
                 mode=mutant.mode,
             )
+            if warm_cache:
+                # The unchanged tests have filled it, so it shows which files pytest rewrites.
+                cache.write_rewritten_cache_files(
+                    warm_cache.joinpath(*resolved_source_parts),
+                    parallel_cfile.parent,
+                    parallel_cfile.name,
+                    mutant.mutant_code,
+                    mutant.mode,
+                )
             return_code: int | None = run_with_timeout(
                 test_cmds, timeout=max_runtime + buffer, env=copy_env, max_memory=max_memory
             )
@@ -1371,7 +1390,7 @@ def prepare_confirmation(
             cache_folder, test_cmds, config.show_output, copies
         ).total_seconds()
     confirm_config: Config = dataclasses.replace(
-        config, max_runtime=config.confirm_timeout_factor * seconds
+        config, max_runtime=config.confirm_timeout_factor * seconds, warm_cache=cache_folder
     )
     check_memory_limit(test_cmds, confirm_config)
     check_mutants_are_loaded(src_loc, test_cmds, confirm_config)

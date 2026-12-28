@@ -1841,3 +1841,34 @@ def test_tests_are_looked_for_if_asked(
     run.run_mutation_trials(Path("source.py"), ["test"], config)
 
     find.assert_called_once()
+
+
+@pytest.mark.parametrize("no_bytecode", [False, True], ids=["usual", "no bytecode"])
+@pytest.mark.parametrize("options", [["-p", "plug"], []], ids=["plugin", "test file name"])
+def test_mutants_of_modules_that_pytest_rewrites_run(
+    options: list[str], no_bytecode: bool, change_to_tmp: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """pytest compiles these from their source, into cache files of its own."""
+    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
+    # The name matches the pattern of test files in the second case, which pytest rewrites too.
+    name: str = "plug" if options else "plug_test"
+    Path(f"{name}.py").write_text("def add(a):\n    return a + 2\n")
+    Path("pytest.ini").write_text("[pytest]\npython_files = test_*.py *_test.py\n")
+    Path("test_add.py").write_text(
+        f"from {name} import add\n\n\ndef test_add():\n    assert add(1) == 3\n"
+    )
+    monkeypatch.setenv("PYTHONPATH", str(Path.cwd()))
+    monkeypatch.delenv("PYTHONDONTWRITEBYTECODE", raising=False)
+    if no_bytecode:
+        monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")
+    command: list[str] = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *options]
+    warm_cache: Path = Path("warm").resolve()
+    config: Config = Config(n_locations=1, ignore_coverage=True, warm_cache=warm_cache)
+    run.clean_trial(warm_cache, command, show_output=False)
+
+    assert list(warm_cache.rglob(f"{name}.*-pytest-*.pyc"))
+
+    run.check_mutants_are_loaded(Path(f"{name}.py"), command, config)
+    summary: ResultsSummary = run.run_mutation_trials(Path(f"{name}.py"), command, config)
+
+    assert {trial.status for trial in summary.results} == {"DETECTED"}

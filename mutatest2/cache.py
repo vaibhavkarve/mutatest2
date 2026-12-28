@@ -3,6 +3,7 @@
 The folder of each trial is set up in ``run.create_mutation_run_trial()``.
 """
 
+import glob
 import importlib.util
 import logging
 import marshal
@@ -111,14 +112,58 @@ def write_cache_file(cache_file: Path, code: CodeType, mtime: float, size: int, 
         (number & 0xFFFFFFFF).to_bytes(4, "little") for number in numbers
     )
 
-    # Write to another file and rename it, so that the cache file is never there half written.
+    replace_cache_file(cache_file, header + marshal.dumps(code), mode)
+
+
+def replace_cache_file(cache_file: Path, data: bytes, mode: int) -> None:
+    """Put a cache file in place in one step, so that it is never there half written.
+
+    A file that was there before is replaced and not changed, so a hard link to it keeps its
+    content.
+
+    Args:
+        cache_file: the cache file to write, whose folder must exist
+        data: the header and the code
+        mode: the permissions of the cache file
+
+    Returns:
+        None, creates the cache file on disk.
+    """
     temporary: Path = cache_file.with_name(f"{cache_file.name}.{os.getpid()}")
     try:
-        temporary.write_bytes(header + marshal.dumps(code))
+        temporary.write_bytes(data)
         temporary.chmod(mode & 0o666)
         temporary.replace(cache_file)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def write_rewritten_cache_files(
+    originals: Path, folder: Path, name: str, code: CodeType, mode: int
+) -> None:
+    """Put code in the cache files that pytest has of its own for a source file, if it has any.
+
+    For the modules whose ``assert`` statements it rewrites, such as plugins and ``conftest.py``,
+    pytest doesn't use the cache file of Python. It has one next to it, with its version in the
+    name.
+
+    Args:
+        originals: the cache folder where pytest wrote its files for the unchanged source
+        folder: the cache folder to write to, which must exist
+        name: the name of the cache file of Python for the source file
+        code: the compiled code
+        mode: the permissions of the cache files
+
+    Returns:
+        None, creates the cache files on disk.
+    """
+    pattern: str = f"{glob.escape(name.removesuffix('.pyc'))}-pytest-*.py[co]"
+    original: Path
+    for original in originals.glob(pattern):
+        # The 16 bytes of the header say which source the code belongs to, in a way that depends on
+        # the version of pytest. The source is the same, so keep them.
+        header: bytes = original.read_bytes()[:16]
+        replace_cache_file(folder / original.name, header + marshal.dumps(code), mode)
 
 
 def remove_existing_cache_files(src_loc: Path) -> None:
