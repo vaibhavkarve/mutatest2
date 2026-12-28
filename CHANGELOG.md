@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 7.1.2 (2026-12-28)
+
+- test: catch more of what survives when mutatest2 runs on itself ([#180](https://github.com/vaibhavkarve/mutatest2/pull/180)).
+
 ### 7.1.1 (2026-12-27)
 
 - ci: run the mutation badges by hand only, and name the measured version ([#177](https://github.com/vaibhavkarve/mutatest2/pull/177)).
