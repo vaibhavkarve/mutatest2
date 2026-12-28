@@ -150,3 +150,13 @@ def test_named_mutants_are_left_out(tmp_path: Path, caplog: pytest.LogCaptureFix
         ast.Gt,
         ast.GtE,
     } - {ast.Eq, ast.GtE}
+
+
+@pytest.mark.parametrize(
+    "source",
+    ["x = 1  # pragma: no cover\n", "if x:  # pragma: no cover\n    y = 1\nz = 2\n"],
+)
+def test_marked_lines_start_at_the_first_statement(source: str) -> None:
+    lines: set[int] = pragmas.read_marks(source.encode()).lines
+    assert lines == set(range(1, len(lines) + 1))
+    assert len(lines) == source.count("\n") - ("z = 2" in source)

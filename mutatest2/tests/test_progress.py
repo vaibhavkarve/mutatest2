@@ -77,3 +77,10 @@ def test_log_messages_stay_on_stdout(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "a message\n" in stdout.getvalue()
     assert "Mutating" in terminal.getvalue()
     assert "a message" not in terminal.getvalue()
+
+
+def test_bar_follows_the_width_of_the_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
+    open_terminal(monkeypatch)
+    bar: ProgressBar
+    with progress_bar(1, show=True) as bar:
+        assert bar.dynamic_ncols

@@ -179,3 +179,21 @@ def test_only_survivors_are_read(tmp_path: Path) -> None:
     found: rerun.Report = rerun.read_report(tmp_path / "report.json")
 
     assert [mutant.file for mutant in found.survivors] == ["SURVIVED"]
+
+
+def test_mutant_of_another_operation_is_not_found(folder: Path) -> None:
+    """The mutation fits the place, but the code there is not what it was."""
+    (folder / "source.py").write_text(SOURCE.replace("a + b", "a - b"))
+    not_found: list[str] = []
+
+    mutant: rerun.SavedMutant = saved(mutation="*", source=None)
+
+    assert rerun.find_mutants([mutant], not_found, GenomeGroup(Path("source.py"))) == {}
+    assert len(not_found) == 1
+
+
+@pytest.mark.parametrize(
+    "line, column, expected", [("    a + b", 8, 4), ("  abc", 4, 2), ("a", 0, 0)]
+)
+def test_column_from_the_end_of_the_indentation(line: str, column: int, expected: int) -> None:
+    assert rerun.indented_column(line, column) == expected

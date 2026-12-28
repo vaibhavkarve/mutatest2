@@ -613,6 +613,10 @@ Don't use `--debug` where others can read the logs. It also prints what the test
   such as a port, a fixed file name or a database, so trials side by side would fail with or without a
   mutant. Let each run use its own, for example with pytest's `tmp_path` or port 0. You can also leave
   these tests out in `--testcmds`, or run with `--jobs 1`.
+- **Every mutant of a pytest plugin or of `conftest.py` survives.** pytest compiles these files from
+  their source, to show more detail when an `assert` fails, so their mutants never run. This also
+  covers the modules of an installed package that registers a pytest plugin. Add `--assert=plain` to
+  `--testcmds`.
 - **The tests still pass when all code is broken on purpose.** Before the trials, mutatest2 replaces all
   your code in the cache with code that only raises an error. If the tests still pass, they can't
   detect any mutant, so mutatest2 stops. Check that your tests import the code from the folder you gave

@@ -1506,3 +1506,338 @@ def test_confirm_survivors(stopping: bool, monkeypatch: pytest.MonkeyPatch) -> N
     else:
         assert confirmed == [results[0], result(ast.Mult, 1)._replace(by_confirm=True), results[2]]
         assert sorted(tried, key=str) == sorted([ast.Sub, ast.Mult], key=str)
+
+
+def test_config_defaults() -> None:
+    """Without settings, nothing extra is mutated, selected or left out."""
+    config: Config = Config()
+    assert not config.all_replacements
+    assert not config.ignore_coverage
+    assert not config.select_tests
+    assert config.show_output
+
+
+@pytest.mark.parametrize("used, expected", [(1024, None), (1025, run.MEMORY_RETURN_CODE)])
+def test_memory_limit_is_passed_only_above_it(
+    used: int, expected: int | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The limit is in MiB, and using exactly that much is fine. The wait ends after the timeout."""
+    clock: Iterator[float] = iter([100.0, 100.0, 109.0, 111.0])
+    monkeypatch.setattr(run.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(run, "memory_used", lambda group: used * 1024 * 1024)
+    process: mock.Mock = mock.Mock()
+    process.wait.side_effect = subprocess.TimeoutExpired("test", 1)
+
+    assert run.wait_within_memory(process, timeout=10, max_memory=1024) == expected
+
+
+def test_output_for_debugging_keeps_its_streams(
+    capfd: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(run.LOGGER, "level", logging.DEBUG)
+    code: str = "import sys; print('out'); print('err', file=sys.stderr)"
+    run.run_with_timeout([sys.executable, "-c", code], timeout=60)
+    out: str
+    err: str
+    out, err = capfd.readouterr()
+    assert (out.strip(), err.strip()) == ("out", "err")
+
+
+def test_a_command_that_ended_is_not_stopped(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its process group number could belong to another process by now."""
+    stop: mock.Mock = mock.Mock()
+    monkeypatch.setattr(run, "stop_process_group", stop)
+
+    assert run.run_with_timeout([sys.executable, "-c", ""], timeout=60) == 0
+    assert run.run_at_the_same_time([sys.executable, "-c", ""], [Path("a")], False) is None
+    stop.assert_not_called()
+
+
+@pytest.fixture
+def _in_tmp(change_to_tmp: None) -> None:
+    """Run in an empty folder."""
+
+
+@pytest.mark.usefixtures("_in_tmp")
+def test_windows_command_keeps_its_output_to_itself(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake: mock.Mock = mock.Mock()
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(subprocess, "run", fake)
+
+    run.stop_process_group(mock.Mock(pid=123))
+
+    assert fake.call_args.kwargs == {"capture_output": True}
+
+
+def test_only_the_main_thread_puts_off_stopping(stopping: run.Stopping) -> None:
+    left: list[bool] = []
+
+    def trial() -> None:
+        with stopping.after_trial():
+            pass
+
+    stopping.request(lambda: left.append(True))
+    left.clear()  # Outside of a trial, the request itself leaves at once.
+    thread: threading.Thread = threading.Thread(target=trial)
+    thread.start()
+    thread.join()
+    assert not left
+
+    # Nor does a trial in a thread make the main thread wait.
+    stopping.reset()
+    thread = threading.Thread(target=trial)
+    thread.start()
+    thread.join()
+    stopping.request(lambda: left.append(True))
+    assert left == [True]
+
+
+def test_signal_after_a_trial_ends_at_once(stopping: run.Stopping) -> None:
+    left: list[bool] = []
+    with stopping.after_trial():
+        pass
+
+    stopping.request(lambda: left.append(True))
+
+    assert left == [True]
+
+
+@pytest.mark.usefixtures("_in_tmp")
+def test_clean_trial_shows_output_by_default(capfd: pytest.CaptureFixture[str]) -> None:
+    run.clean_trial(Path("cache"), [sys.executable, "-c", "print('shown')"])
+    assert capfd.readouterr().out.strip() == "shown"
+
+
+@pytest.mark.usefixtures("_in_tmp")
+@pytest.mark.parametrize("copies", [1, 2])
+def test_clean_trial_says_how_many_copies_run(
+    copies: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO", logger="mutatest2.run")
+    run.clean_trial(Path("cache"), [sys.executable, "-c", ""], False, copies)
+    assert ("at the same time," in caplog.text) == (copies > 1)
+
+
+@pytest.mark.usefixtures("_in_tmp")
+def test_error_of_a_copy_that_cannot_start_is_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The folders of the other copies were never made, so there is nothing to remove."""
+    monkeypatch.setattr(subprocess, "Popen", mock.Mock(side_effect=PermissionError("no")))
+
+    with pytest.raises(PermissionError, match="no"):
+        run.clean_trial(Path("cache"), ["test"], False, 2)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Needs signals.")
+@pytest.mark.usefixtures("_in_tmp")
+def test_copy_that_a_signal_ends_has_failed() -> None:
+    """The return code is negative then, both for the copy and for the run as usual."""
+    code: str = "import os, signal; os.kill(os.getpid(), signal.SIGKILL)"
+    command: list[str] = [sys.executable, "-c", code]
+
+    assert run.run_at_the_same_time(command, [Path("a")], False) == (-signal.SIGKILL, b"")
+    with pytest.raises(BaselineTestException, match="fail without any mutation"):
+        run.clean_trial(Path("b"), command, False)
+
+
+@pytest.mark.parametrize("return_code", [-9, 1])
+def test_check_passes_if_the_tests_end_with_a_failure(
+    return_code: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The broken code is writable, and each check has its timeout. A crash is a failure too."""
+    monkeypatch.chdir(tmp_path)
+    Path("source.py").write_text("a = 1 + 2\n")
+    Path("source.py").chmod(0o644)
+    seen: list[tuple[float, list[int]]] = []
+
+    def fake(
+        cmds: list[str], timeout: float, env: dict[str, str] | None = None, **kwargs: object
+    ) -> int:
+        folder: str = (env or {}).get("PYTHONPYCACHEPREFIX", "none")
+        seen.append((timeout, [f.stat().st_mode & 0o200 for f in Path(folder).rglob("*.pyc")]))
+        return return_code
+
+    monkeypatch.setattr(run, "run_with_timeout", fake)
+    config: Config = Config(max_runtime=7, max_memory=5)
+
+    run.check_mutants_are_loaded(Path("source.py"), ["test"], config)
+    run.check_memory_limit(["test"], config)
+
+    timeout: float = 7 + run.MULTI_PROC_TIMEOUT_BUFFER
+    assert seen == [(timeout, [0o200]), (timeout, [])]
+
+
+def test_sample_is_not_spread_by_default(
+    mock_LocIdx: LocIndex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spread: mock.Mock = mock.Mock()
+    monkeypatch.setattr(run, "spread_sample", spread)
+    target: GenomeGroupTarget = GenomeGroupTarget(Path("a.py"), mock_LocIdx)
+
+    assert run.get_mutation_sample_locations([target], 1) == [target]
+    spread.assert_not_called()
+
+
+def test_sample_of_all_locations_is_drawn_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    """As many locations as there are make a sample, with a random order."""
+    draw: mock.Mock = mock.Mock(return_value=[])
+    monkeypatch.setattr(random, "sample", draw)
+    space: list[GenomeGroupTarget] = [mock.Mock(), mock.Mock()]
+
+    run.get_mutation_sample_locations(space, 2)
+
+    draw.assert_called_once_with(space, k=2)
+
+
+@pytest.mark.parametrize("codes", [[], ["bn"]])
+def test_category_restriction_is_only_logged_if_there_is_one(
+    codes: list[str], binop_file: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO", logger="mutatest2.run")
+    run.get_genome_group(binop_file, Config(filter_codes=codes))
+    assert ("Category restriction" in caplog.text) == bool(codes)
+
+
+@pytest.mark.parametrize("chosen", [{ast.Mult}, None])
+def test_only_the_chosen_mutations_run(chosen: set[type] | None) -> None:
+    target: GenomeGroupTarget = GenomeGroupTarget(
+        Path("source.py"), LocIndex("BinOp", 1, 0, ast.Add)
+    )
+    ggrp: mock.MagicMock = mock.MagicMock()
+    ggrp.__getitem__.return_value.ignored_mutations = {}
+    trial: mock.Mock = mock.Mock(
+        return_value=MutantTrialResult(MutantReport(Path("source.py"), target.loc_idx, None), 1)
+    )
+    config: Config = Config(only_mutations={target: chosen} if chosen else None)
+
+    run.mutation_sample_dispatch(target, ggrp, ["test"], config, trial)
+
+    assert (len(trial.call_args_list) == 1) == bool(chosen)
+
+
+@pytest.mark.usefixtures("_in_tmp")
+def test_empty_cache_folder_without_gitignore_is_removed() -> None:
+    run.PARALLEL_PYCACHE_DIR.mkdir()
+    run.remove_parallel_cache_folder()
+    assert not run.PARALLEL_PYCACHE_DIR.exists()
+
+
+@pytest.mark.parametrize("code", [run.TIMEOUT_RETURN_CODE, 3, 4])
+def test_only_survivors_are_confirmed(code: int) -> None:
+    """Other results stay, and a survivor gets any other result of the second command."""
+    location: LocIndex = LocIndex("BinOp", 1, 0, ast.Add)
+    mutant: MutantReport = MutantReport(Path("source.py"), location, ast.Sub)
+    other: MutantTrialResult = MutantTrialResult(mutant, code)
+    survivor: MutantTrialResult = MutantTrialResult(mutant, 0)
+    runner: mock.Mock = mock.Mock(return_value=other)
+
+    confirmed: list[MutantTrialResult] = run.confirm_survivors(
+        mock.MagicMock(), [other, survivor], ["test"], Config(), runner, 5
+    )
+
+    assert confirmed == [other, other._replace(by_confirm=True)]
+    runner.assert_called_once()
+
+
+@pytest.fixture
+def trial_timeouts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """The timeouts of the trials of a file with one location, where nothing detects a mutant."""
+    monkeypatch.chdir(tmp_path)
+    Path("source.py").write_text("a = 1 + 2\n")
+    timeouts: list[float] = []
+
+    def fake(cmds: list[str], timeout: float, **kwargs: object) -> int:
+        timeouts.append(timeout)
+        return 0
+
+    monkeypatch.setattr(run, "run_with_timeout", fake)
+    skip_clean_trial(monkeypatch)
+    return timeouts
+
+
+def test_plain_trials_select_and_reuse_nothing(
+    trial_timeouts: list[float], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    find: mock.Mock = mock.Mock()
+    monkeypatch.setattr(run.selection, "find_tests", find)
+
+    run.run_mutation_trials(Path("source.py"), ["test"], Config(n_locations=1))
+
+    find.assert_not_called()
+
+
+def test_saved_trials_are_reused(trial_timeouts: list[float]) -> None:
+    mutant: MutantReport = MutantReport(Path("source.py"), LocIndex("BinOp", 1, 4, ast.Add), None)
+    saved: mock.Mock = mock.Mock(return_value=MutantTrialResult(mutant, 1))
+    config: Config = Config(n_locations=1, reuse_trials=lambda runner: saved)
+
+    summary: ResultsSummary = run.run_mutation_trials(Path("source.py"), ["test"], config)
+
+    assert {trial.status for trial in summary.results} == {"DETECTED"}
+    assert not trial_timeouts
+    assert summary.n_locs_total == 1
+
+
+def test_chosen_mutants_run_and_have_no_total(trial_timeouts: list[float]) -> None:
+    def choose(genomes: GenomeGroup) -> dict[GenomeGroupTarget, set[Any]]:
+        target: GenomeGroupTarget
+        [target] = genomes.targets
+        return {target: {ast.Mult}}
+
+    config: Config = Config(select_mutants=choose)
+
+    summary: ResultsSummary = run.run_mutation_trials(Path("source.py"), ["test"], config)
+
+    assert [trial.mutant.mutation for trial in summary.results] == [ast.Mult]
+    assert summary.n_locs_total is None
+
+
+@pytest.mark.parametrize("workers", [1, 2])
+def test_survivors_are_confirmed_after_the_trials(
+    workers: int, trial_timeouts: list[float], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The second command gets more time only if its trials run together."""
+
+    def prepare(src_loc: Path, cmds: list[str], cache_folder: Path, *args: object) -> float:
+        cache_folder.mkdir(parents=True)
+        return 2.0
+
+    monkeypatch.setattr(run, "prepare_confirmation", prepare)
+    config: Config = Config(
+        n_locations=1,
+        workers=workers,
+        max_runtime=7,
+        break_on_survival=True,
+        confirm_cmds=["confirm"],
+        confirm_timeout_factor=3,
+    )
+
+    run.run_mutation_trials(Path("source.py"), ["test"], config)
+
+    buffer: float = run.MULTI_PROC_TIMEOUT_BUFFER if workers > 1 else 0
+    assert trial_timeouts == [7 + buffer, 6 + buffer]
+
+
+def test_chosen_mutants_are_not_limited_to_two_comparisons(trial_timeouts: list[float]) -> None:
+    Path("source.py").write_text("a = 1 >= 2\n")
+
+    def choose(genomes: GenomeGroup) -> dict[GenomeGroupTarget, set[Any]]:
+        target: GenomeGroupTarget
+        [target] = genomes.targets
+        return {target: {ast.Gt, ast.Eq, ast.NotEq, ast.Lt, ast.LtE}}
+
+    config: Config = Config(select_mutants=choose)
+    summary: ResultsSummary = run.run_mutation_trials(Path("source.py"), ["test"], config)
+
+    assert len(summary.results) == 5
+
+
+def test_tests_are_looked_for_if_asked(
+    trial_timeouts: list[float], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    find: mock.Mock = mock.Mock(return_value={})
+    monkeypatch.setattr(run.selection, "find_tests", find)
+
+    config: Config = Config(n_locations=1, select_tests=True)
+    run.run_mutation_trials(Path("source.py"), ["test"], config)
+
+    find.assert_called_once()

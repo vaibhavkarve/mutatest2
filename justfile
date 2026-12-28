@@ -40,13 +40,15 @@ test flags="-n auto":
 # the coverage would fail the run and look detected. The first also records which test runs which
 # line, so that trials run only the tests that reach the mutant. The second command checks that the tests pass
 # without a mutant in the same conditions as in a trial. If they didn't, every mutant would look
-# detected. Example: just mutate 20 --rseed 7
+# detected. --assert=plain stops pytest from compiling the plugin in mutatest2/pytest_plugin.py from
+# its source, which would hide its mutants. Example: just mutate 20 --rseed 7
 mutate locations="40" *flags:
     uv run pytest -q -m "not slow" --cov-fail-under=0 --cov-context=test
-    PYTHONPYCACHEPREFIX=$(mktemp -d) uv run pytest -q -x -m "not slow" --no-cov -p no:cacheprovider
+    PYTHONPYCACHEPREFIX=$(mktemp -d) uv run pytest -q -x -m "not slow" --no-cov -p no:cacheprovider --assert=plain
     uv run mutatest2 --jobs auto --src mutatest2 --nlocations {{ locations }} \
         --exclude mutatest2/__init__.py \
-        --testcmds "pytest -q -x -m 'not slow' --no-cov -p no:cacheprovider" {{ flags }}
+        --testcmds "pytest -q -x -m 'not slow' --no-cov -p no:cacheprovider --assert=plain" \
+        {{ flags }}
 
 # Run the benchmarks once and print their timings. Example: just bench "-k mutate"
 bench flags="":

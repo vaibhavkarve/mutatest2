@@ -22,7 +22,7 @@ from freezegun import freeze_time
 from hypothesis import given
 
 import mutatest2.cli
-from mutatest2 import cli, report, run, selection
+from mutatest2 import cli, report, rerun, run, selection
 from mutatest2.cli import RunMode, SurvivingMutantException, TrialTimes
 from mutatest2.run import (
     BaselineTestException,
@@ -1502,3 +1502,159 @@ def test_second_command_keeps_to_the_memory_limit(
                 + ["--max-memory", "200"]
             )
         )
+
+
+def test_cli_run_mode_leaves_a_location_after_a_timeout() -> None:
+    mode: RunMode = RunMode("s")
+    assert mode.break_on_timeout
+    assert mode.break_on_unknown
+
+
+def test_confirm_command_is_shown(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO", logger="mutatest2.cli")
+    cli.log_commands_and_output(
+        cli.cli_args(["--confirm-cmd", "pytest -x"], search_config_files=False)
+    )
+    assert "Confirm command: pytest -x" in caplog.text
+
+
+class MainRun(NamedTuple):
+    """What a run of ``main`` passed on."""
+
+    first: list[dict[str, Any]]
+    configs: list[Config]
+
+
+@pytest.fixture
+def main_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mock_results_summary: ResultsSummary
+) -> MainRun:
+    """``main`` in an empty folder, without any test runs or trials."""
+    monkeypatch.chdir(tmp_path)
+    Path("source.py").write_text("a = 1 + 2\n")
+    passed: MainRun = MainRun([], [])
+
+    def first_test_run(**kwargs: Any) -> timedelta:
+        passed.first.append(kwargs)
+        return timedelta(seconds=3)
+
+    def trials(src_loc: Path, test_cmds: list[str], config: Config) -> ResultsSummary:
+        passed.configs.append(config)
+        return mock_results_summary._replace(n_locs_total=mock_results_summary.n_locs_identified)
+
+    monkeypatch.setattr(run, "first_test_run", first_test_run)
+    monkeypatch.setattr(run, "run_mutation_trials", trials)
+    monkeypatch.setattr(run, "check_mutants_are_loaded", lambda **kwargs: None)
+    return passed
+
+
+def test_memory_limit_is_only_needed_if_asked_for(
+    main_run: MainRun, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without --max-memory, the run doesn't need Linux."""
+    monkeypatch.setattr(run, "PROC", tmp_path / "proc")
+
+    cli.main(cli.cli_args(["-s", "source.py", "--nocov"], search_config_files=False))
+
+    assert len(main_run.configs) == 1
+
+
+@pytest.mark.parametrize("nlocations, drawn", [("7", 7), ("50%", sys.maxsize)])
+def test_first_test_run_knows_the_number_of_locations(
+    nlocations: str, drawn: int, main_run: MainRun
+) -> None:
+    arguments: list[str] = ["-s", "source.py", "--nocov", "-n", nlocations]
+
+    cli.main(cli.cli_args(arguments, search_config_files=False))
+
+    assert [kwargs["n_locations"] for kwargs in main_run.first] == [drawn]
+
+
+@pytest.mark.parametrize("rerun", [False, True], ids=["plain", "rerun"])
+def test_rerun_runs_every_listed_mutant_and_names_the_missing_ones(
+    rerun: bool, main_run: MainRun, caplog: pytest.LogCaptureFixture
+) -> None:
+    """No result of a rerun leaves a location, and what is not found is in the report."""
+    survivor: dict[str, Any] = {
+        "file": "source.py",
+        "line": 1,
+        "column": 4,
+        "end_line": 1,
+        "end_column": 9,
+        "original": "+",
+        "mutation": "-",
+        "status": "SURVIVED",
+    }
+    Path("earlier.json").write_text(json.dumps({"results": [survivor]}))
+    options: list[str] = ["-s", "source.py", "--nocov", "-o", "report.json"]
+    options += ["--rerun", "earlier.json"] if rerun else []
+
+    cli.main(cli.cli_args(options, search_config_files=False))
+
+    config: Config
+    [config] = main_run.configs
+    assert (config.break_on_error, config.break_on_unknown, config.break_on_timeout) == (
+        (not rerun,) * 3
+    )
+    report_data: dict[str, Any] = json.loads(Path("report.json").read_text())
+    assert report_data.get("not_found") == ([] if rerun else None)
+    assert report_data["metrics"]["categories"] is None
+
+
+@pytest.mark.parametrize("name", ["report.rst", "report.json"])
+def test_mutants_that_are_not_found_are_listed(
+    name: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mock_results_summary: ResultsSummary,
+    mock_TrialTimes: TrialTimes,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    caplog.set_level("INFO", logger="mutatest2.cli")
+    args: argparse.Namespace = cli.cli_args(
+        ["--rerun", "earlier.json", "-o", name], search_config_files=False
+    )
+
+    cli.report_results(
+        Path("source.py"), args, mock_results_summary, mock_TrialTimes, ["gone.py: + to -"], []
+    )
+
+    text: str = Path(name).read_text()
+    assert "gone.py: + to -" in text
+    assert "were not found and did not run:\n - gone.py" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "found, message",
+    [(rerun.Report(None, []), "has no survivors"), (rerun.Report(None, [mock.Mock()]), None)],
+    ids=["none", "some"],
+)
+def test_rerun_needs_survivors(
+    found: rerun.Report, message: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(rerun, "read_report", lambda path: found)
+    args: argparse.Namespace = cli.cli_args(["--rerun", "r.json"], search_config_files=False)
+
+    if message:
+        with pytest.raises(SystemExit, match=message):
+            cli.rerun_report(args)
+    else:
+        assert cli.rerun_report(args) is found
+
+
+@pytest.mark.parametrize("src", [None, "other.py"])
+def test_rerun_takes_the_source_of_the_report_unless_one_is_given(
+    src: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("source.py").touch()
+    source: str = str(Path("source.py").resolve())
+    found: rerun.Report = rerun.Report(source, [mock.Mock()])
+    monkeypatch.setattr(rerun, "read_report", lambda path: found)
+    arguments: list[str] = ["--rerun", "r.json", *(["-s", src] if src else [])]
+    args: argparse.Namespace = cli.cli_args(arguments, search_config_files=False)
+
+    cli.rerun_report(args)
+
+    assert args.src == Path(src or "source.py")
