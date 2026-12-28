@@ -151,6 +151,11 @@ into your `__pycache__`, and mutatest2 points Python at that folder with
 [`PYTHONPYCACHEPREFIX`](https://docs.python.org/3/using/cmdline.html#envvar-PYTHONPYCACHEPREFIX).
 After the trial, the folder is deleted.
 
+pytest compiles some modules itself, to show more detail when an `assert` fails: test files,
+`conftest.py`, plugins, and the modules of installed packages that register a plugin. It keeps its
+own file for each of them in the same folder, with its version in the name. The first test run shows
+which modules those are, and mutatest2 puts the mutant in both files.
+
 Your source is never written to, so a mutant can't end up in a commit. If a run is killed, the worst
 that is left is a folder in `.mutatest2_cache`, which Python doesn't read by itself.
 
