@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 7.1.3 (2026-12-28)
+
+- fix: run the mutants of modules that pytest compiles itself ([#181](https://github.com/vaibhavkarve/mutatest2/pull/181)).
+
 ### 7.1.2 (2026-12-28)
 
 - test: catch more of what survives when mutatest2 runs on itself ([#180](https://github.com/vaibhavkarve/mutatest2/pull/180)).
