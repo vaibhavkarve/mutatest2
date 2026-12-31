@@ -167,6 +167,8 @@ def test_constants_without_a_line_of_their_own_are_covered(
 ) -> None:
     """Python reports no line for them, but it does for the expression or statement around them."""
     monkeypatch.chdir(tmp_path)
+    # mutatest2 sets it when it runs several copies of the tests at once. The data must go here.
+    monkeypatch.delenv("COVERAGE_FILE", raising=False)
     source: Path = tmp_path / "source.py"
     source.write_text(CONSTANTS_ON_LINES_OF_THEIR_OWN)
     subprocess.run([sys.executable, "-m", "coverage", "run", str(source)], check=True)
