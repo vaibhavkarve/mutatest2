@@ -5,6 +5,10 @@ releases are of the original [`mutatest`](https://github.com/EvanKepner/mutatest
 
 ## Fork releases
 
+### 7.1.4 (2026-12-31)
+
+- test: let the slow coverage test pass when COVERAGE_FILE is set ([#182](https://github.com/vaibhavkarve/mutatest2/pull/182)).
+
 ### 7.1.3 (2026-12-28)
 
 - fix: run the mutants of modules that pytest compiles itself ([#181](https://github.com/vaibhavkarve/mutatest2/pull/181)).
